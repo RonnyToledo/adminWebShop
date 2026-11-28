@@ -1,12 +1,16 @@
 import { progresoHaciaNextNivel } from "@/utils/granos";
 
-export function GranosClientesCard({ clientes = [] }) {
+export function GranosClientesCard({ clientes = [], embedded = false }) {
   if (!clientes.length) return null;
 
   const top = [...clientes].sort((a, b) => b.granos - a.granos).slice(0, 5);
 
   return (
-    <div className="bg-card rounded-xl border border-border p-5">
+    <div
+      className={
+        embedded ? "p-5" : "bg-card rounded-xl border border-border p-5"
+      }
+    >
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-sm font-medium text-foreground">Clientes fieles</h3>
         <span className="text-xs text-muted-foreground">por granos</span>
@@ -35,7 +39,7 @@ export function GranosClientesCard({ clientes = [] }) {
                     {c.nombre}
                   </span>
                   <span
-                    className="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+                    className="text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
                     style={{ background: c.nivel.bg, color: c.nivel.text }}
                   >
                     {c.nivel.nombre}
@@ -52,12 +56,12 @@ export function GranosClientesCard({ clientes = [] }) {
                     />
                   </div>
                   {c.siguiente && (
-                    <span className="text-[10px] text-muted-foreground shrink-0">
+                    <span className="text-[11px] text-muted-foreground shrink-0">
                       {c.siguiente.nombre} en {c.siguiente.min - c.granos}
                     </span>
                   )}
                   {!c.siguiente && (
-                    <span className="text-[10px] text-muted-foreground shrink-0">
+                    <span className="text-[11px] text-muted-foreground shrink-0">
                       tope
                     </span>
                   )}
@@ -68,7 +72,7 @@ export function GranosClientesCard({ clientes = [] }) {
                 <p className="text-sm font-medium text-foreground">
                   {c.granos.toLocaleString("es-CU")}
                 </p>
-                <p className="text-[10px] text-muted-foreground">granos</p>
+                <p className="text-[11px] text-muted-foreground">granos</p>
               </div>
             </div>
           );

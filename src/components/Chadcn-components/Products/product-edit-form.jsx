@@ -3,13 +3,13 @@
 import React from "react";
 import { useContext, useEffect, useMemo, useState } from "react";
 import {
-  AlertCircle,
   BookOpen,
   Eye,
   Layers,
   Sparkles,
   Tag as TagIcon,
 } from "lucide-react";
+import { DirtyStatus, WorkbenchHeader } from "../shared/workbench";
 
 import { ModeToggle } from "./mode-toggle";
 import { QuickEssentials } from "./quick-essentials";
@@ -141,43 +141,30 @@ export function ProductEditForm({
     }
   };
 
+  const isNewProduct = !product.productId || product.productId === "new";
+
   return (
-    <div className="w-full min-w-0 space-y-4 pb-2">
-      {/* Header con toggle de modo */}
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold text-foreground tracking-tight">
-            {!product.productId || product.productId === "new"
-              ? "Nuevo producto"
-              : "Editar producto"}
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            {mode === "rapido"
-              ? "Completá lo esencial y publicá. Después podés agregar más detalles."
-              : "Configurá todos los detalles del producto."}
-          </p>
-        </div>
-        <div>
+    <div className="w-full min-w-0 space-y-6 pb-2">
+      {/* Header con toggle de modo y estado de guardado */}
+      <WorkbenchHeader
+        eyebrow={isNewProduct ? "Catálogo · Nuevo" : "Catálogo · Editar"}
+        title={isNewProduct ? "Nuevo producto" : "Editar producto"}
+        description={
+          mode === "rapido"
+            ? "Completá lo esencial y publicá. Después podés agregar más detalles."
+            : "Configurá todos los detalles del producto."
+        }
+        status={<DirtyStatus dirty={hasChanges} saving={saving} />}
+        actions={
           <ModeToggle
             mode={mode}
             onChange={(m) => {
               setMode(m);
               if (m === "detallado") setShowAdvanced(true);
             }}
-          />{" "}
-        </div>
-      </header>
-
-      {/* Banner de cambios sin guardar */}
-      {hasChanges && (
-        <div
-          role="status"
-          className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"
-        >
-          <AlertCircle size={13} className="shrink-0" />
-          Tenés cambios sin guardar. Recordá guardar antes de salir.
-        </div>
-      )}
+          />
+        }
+      />
 
       {/* TARJETA ESENCIAL — siempre visible */}
       <QuickEssentials
@@ -191,7 +178,7 @@ export function ProductEditForm({
         embalaje={defaultVariant?.embalaje ?? 0}
         onTitleChange={(v) => update("title", v)}
         onCategoryChange={(v) => update("caja", v)}
-        onCurrencyChange={(v) => update("default_moneda", Number(v))}
+        onCurrencyChange={(v) => update("default_moneda", v)}
         onPriceCompraChange={(v) => updateDefaultVariant({ priceCompra: v })}
         onEmbajajeChange={(v) => updateDefaultVariant({ embalaje: v })}
         onStockChange={(v) => updateDefaultVariant({ stock: v })}
@@ -238,9 +225,9 @@ export function ProductEditForm({
         <button
           type="button"
           onClick={() => setShowAdvanced(true)}
-          className="w-full group flex items-center gap-3 px-4 py-4 rounded-2xl border-2 border-dashed border-border bg-card hover:border-primary/40 hover:bg-accent/20 transition-colors text-left"
+          className="group flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
         >
-          <span className="w-10 h-10 rounded-xl bg-secondary text-foreground flex items-center justify-center shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
             <Layers size={16} />
           </span>
           <div className="flex-1 min-w-0">
@@ -251,7 +238,7 @@ export function ProductEditForm({
               Variantes · descripción · combos · etiquetas · visibilidad
             </p>
           </div>
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground hidden sm:block">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground hidden sm:block">
             Opcional
           </span>
         </button>

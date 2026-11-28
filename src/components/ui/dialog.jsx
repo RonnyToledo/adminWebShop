@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
+import { asChildProps } from "@/lib/asChild"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
@@ -14,9 +15,12 @@ function Dialog({
 }
 
 function DialogTrigger({
+  asChild = false,
+  children,
   ...props
 }) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+  const composed = asChildProps({ asChild, children, ...props });
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...composed} />
 }
 
 function DialogPortal({

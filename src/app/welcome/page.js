@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getServerUser } from "@/lib/server-auth";
+import { hasElevatedStoreRole } from "@/lib/permissions";
 import { fetchStoreAccessData } from "@/lib/supabaseApi";
 import { createServerSupabase } from "@/lib/supabase-server";
 import WelcomeComponent from "@/components/Chadcn-components/Welcome/welcome-component";
@@ -27,10 +28,14 @@ export default async function page({ searchParams }) {
       : null;
 
   // Los usuarios con el onboarding completado vuelven al dashboard.
+  // Onboarding completo = rol global elevado (manager/admin) O rol de tienda
+  // con control (owner/admin/manager) vía store_members o Sitios.Editor legacy.
+  // La función create_sitio desplegada no eleva siempre public.user.role, así
+  // que store_role es la señal fiable de "ya tiene tienda".
   if (
     data?.store_role &&
-    data?.user?.role &&
-    data.user.role !== "user"
+    (hasElevatedStoreRole(data.store_role) ||
+      (data?.user?.role && data.user.role !== "user"))
   ) {
     redirect("/");
   }

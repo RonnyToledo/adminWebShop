@@ -1,6 +1,30 @@
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 
+const toNumber = (value, fallback = 0) => {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+// Los pedidos migrados guardan agregados como {cantidad, valor, nombre};
+// los nuevos like {cant, price, name}. Normalizamos para no depender del origen.
+function normalizeAgregado(agregado) {
+  return {
+    cant: toNumber(agregado?.cant ?? agregado?.cantidad, 0),
+    price: toNumber(agregado?.price ?? agregado?.valor, 0),
+    name: agregado?.name ?? agregado?.nombre ?? "Agregado",
+  };
+}
+
+function agregadosDe(producto) {
+  const lista = producto?.agregados;
+  return Array.isArray(lista) ? lista.map(normalizeAgregado) : [];
+}
+
+function conversionRate(store) {
+  return toNumber(store?.moneda_default?.valor, 1) || 1;
+}
+
 export async function exportToPDF(pedidos) {
   const doc = new jsPDF();
 
@@ -21,36 +45,39 @@ export async function exportToPDF(pedidos) {
     let totalPedido = 0; // Variable para el precio total de cada pedido
 
     // Recorrer los productos del pedido
-    pedido.desc.pedido.forEach((producto) => {
-      if (producto.Cant > 0) {
-        const totalProducto = producto.Cant * producto.price;
-        totalPedido += totalProducto; // Agregar al total del pedido
-
-        productos.push([
-          "No disponible", // Columna de imagen que se omite
-          producto.title,
-          `$${producto.price.toFixed(2)}`,
-          producto.Cant,
-          `$${totalProducto.toFixed(2)}`,
-        ]);
-      }
-      // Si el producto tiene agregados, agregarlos a la tabla
-      producto.agregados.forEach((agregado) => {
-        if (agregado.cantidad > 0) {
-          const totalAgregado =
-            agregado.cantidad * (producto.price + agregado.valor);
-          totalPedido += totalAgregado; // Agregar al total del pedido
+    (Array.isArray(pedido.desc?.pedido) ? pedido.desc.pedido : []).forEach(
+      (producto) => {
+        const price = toNumber(producto.price);
+        const cant = toNumber(producto.Cant);
+        if (cant > 0) {
+          const totalProducto = cant * price;
+          totalPedido += totalProducto; // Agregar al total del pedido
 
           productos.push([
             "No disponible", // Columna de imagen que se omite
-            `${producto.title} - ${agregado.nombre} (agregado)`,
-            `$${(producto.price + agregado.valor).toFixed(2)}`,
-            agregado.cantidad,
-            `$${totalAgregado.toFixed(2)}`,
+            producto.title,
+            `$${price.toFixed(2)}`,
+            cant,
+            `$${totalProducto.toFixed(2)}`,
           ]);
         }
-      });
-    });
+        // Si el producto tiene agregados, agregarlos a la tabla
+        agregadosDe(producto).forEach((agregado) => {
+          if (agregado.cant > 0) {
+            const totalAgregado = agregado.cant * (price + agregado.price);
+            totalPedido += totalAgregado; // Agregar al total del pedido
+
+            productos.push([
+              "No disponible", // Columna de imagen que se omite
+              `${producto.title} - ${agregado.name} (agregado)`,
+              `$${(price + agregado.price).toFixed(2)}`,
+              agregado.cant,
+              `$${totalAgregado.toFixed(2)}`,
+            ]);
+          }
+        });
+      },
+    );
 
     // Agregar el total de la venta al final de la tabla
     productos.push([
@@ -87,65 +114,65 @@ export async function exportToPDF(pedidos) {
   doc.save(fileName);
 }
 
-export async function sendToWhatsApp(pedidos, store, setWebshop, setWhatsApp) {
-  await updateEvents(
-    store?.sitioweb,
-    pedidos.map((obj) => obj.UID_Venta),
-    setWebshop,
-    setWhatsApp,
-  );
+export async function sendToWhatsApp(pedidos, store, _setWebshop, _setWhatsApp) {
+  const rate = conversionRate(store);
+  const currency = store?.moneda_default?.moneda ?? "";
   let mensaje = "";
   let totalPedido = 0; // Variable para el precio total de cada pedido
 
-  pedidos.map((compra, index) => {
+  pedidos.forEach((compra, index) => {
+    const desc = compra.desc ?? {};
+    const code = desc.code ?? { discount: 0, name: "" };
+    const discount = toNumber(code.discount) / 100;
+    const total = toNumber(desc.total);
+    const paymentLabel =
+      desc.pago === "cash"
+        ? "Efectivo"
+        : desc.pago === "card"
+          ? "Tarjeta"
+          : "Transferencia";
+
     mensaje += `Pedido #${index + 1} de ${compra.nombre}:\n
     - Metodo de envio: ${
-      compra.desc.envio === "pickup" ? "Recoger en Tienda" : "Envío a Domicilio"
+      desc.envio === "pickup" ? "Recoger en Tienda" : "Envío a Domicilio"
     }\n
-    - Tipo de Pago: ${
-      compra.desc.pago === "cash" ? "Efectivo" : "Transferencia"
-    }\n
+    - Tipo de Pago: ${paymentLabel}\n
     ${
-      compra.desc.envio !== "pickup"
-        ? `- Provincia: ${compra.desc.provincia}\n- Municipio: ${compra.desc.municipio}\n`
+      desc.envio !== "pickup" && (desc.provincia || desc.municipio)
+        ? `- Provincia: ${desc.provincia ?? ""}\n- Municipio: ${desc.municipio ?? ""}\n`
         : ""
     }
     - ID de Venta: ${compra.UID_Venta}\n
     - Productos:\n`;
 
-    compra.desc.pedido.forEach((producto, index) => {
-      if (producto.Cant > 0) {
-        mensaje += `   ${index + 1}. ${producto.title} x${
-          producto.Cant
-        }: ${Number(
-          producto.Cant * producto.price * (1 / store?.moneda_default.valor),
+    (Array.isArray(desc.pedido) ? desc.pedido : []).forEach((producto, i) => {
+      const price = toNumber(producto.price);
+      const cant = toNumber(producto.Cant);
+      if (cant > 0) {
+        mensaje += `   ${i + 1}. ${producto.title} x${cant}: ${(
+          cant *
+          price *
+          rate
         ).toFixed(2)}\n`;
       }
-      producto.agregados.forEach((agregate) => {
-        if (agregate.cantidad > 0) {
-          mensaje += `   . ${producto.title}-${agregate.nombre} x${
-            agregate.cantidad
-          }: ${(
-            (producto.price + Number(agregate.valor)) *
-            agregate.cantidad *
-            (1 / store?.moneda_default.valor)
+      agregadosDe(producto).forEach((agregado) => {
+        if (agregado.cant > 0) {
+          mensaje += `   . ${producto.title}-${agregado.name} x${agregado.cant}: ${(
+            (price + agregado.price) *
+            agregado.cant *
+            rate
           ).toFixed(2)}\n`;
         }
       });
     });
 
-    mensaje += `- Total de la orden: ${Number(
-      compra.desc.total * (1 - compra.desc.code.discount / 100),
-    ).toFixed(2)} ${store?.moneda_default.moneda}\n`;
-    mensaje += `${
-      compra.desc.code.name != ""
-        ? `- Codigo de Descuento: ${compra.desc.code.name}`
-        : ""
-    }\n\n`;
-    totalPedido += compra.desc.total * (1 - compra.desc.code.discount / 100); // Variable para el precio total de cada pedido
+    const lineTotal = total * (1 - discount);
+    mensaje += `- Total de la orden: ${lineTotal.toFixed(2)} ${currency}\n`;
+    mensaje += `${code.name ? `- Codigo de Descuento: ${code.name}` : ""}\n\n`;
+    totalPedido += lineTotal;
   });
 
-  mensaje += `- Total de la orden: ${totalPedido}`;
+  mensaje += `- Total de la orden: ${totalPedido.toFixed(2)} ${currency}`;
   // Codificar el mensaje para la URL
   const encodedMessage = encodeURIComponent(mensaje);
 

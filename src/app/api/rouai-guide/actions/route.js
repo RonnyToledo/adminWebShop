@@ -1,3 +1,4 @@
+//D:\Codigos\Next\adminWebShop\src\app\api\rouai-guide\actions\route.js
 import { NextResponse } from "next/server";
 import { can } from "@/lib/permissions";
 import {
@@ -6,6 +7,8 @@ import {
 } from "@/lib/rouai-guide/server";
 import { DestroyImage } from "@/components/globalFunction/imagesMove";
 import { uploadRemoteImage } from "@/lib/remote-image-upload";
+import { getDarkDominantColor } from "@/lib/color/get-dark-dominant-color";
+import { resolveStoreAccentColor } from "@/lib/color/store-accent";
 
 const ACTIONS = new Set([
   "create_category",
@@ -88,7 +91,10 @@ async function cleanupUploadedImage(imageUrl, context) {
   try {
     await DestroyImage(imageUrl);
   } catch (error) {
-    console.error(`RouAI Guide could not clean up an unused ${context} image:`, error);
+    console.error(
+      `RouAI Guide could not clean up an unused ${context} image:`,
+      error,
+    );
   }
 }
 
@@ -97,7 +103,10 @@ async function destroyReplacedImage(imageUrl, context) {
   try {
     await DestroyImage(imageUrl);
   } catch (error) {
-    console.error(`RouAI Guide could not remove the replaced ${context} image:`, error);
+    console.error(
+      `RouAI Guide could not remove the replaced ${context} image:`,
+      error,
+    );
   }
 }
 
@@ -142,7 +151,9 @@ function markdownToSafeBlogHtml(markdown) {
   };
   const flushQuote = () => {
     if (quote.length) {
-      blocks.push(`<blockquote><p>${quote.map(formatInlineMarkdown).join(" ")}</p></blockquote>`);
+      blocks.push(
+        `<blockquote><p>${quote.map(formatInlineMarkdown).join(" ")}</p></blockquote>`,
+      );
       quote = [];
     }
   };
@@ -155,7 +166,9 @@ function markdownToSafeBlogHtml(markdown) {
   for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
     if (code) {
       if (/^\s*```/.test(line)) {
-        blocks.push(`<pre><code>${code.map(escapeHtml).join("\n")}</code></pre>`);
+        blocks.push(
+          `<pre><code>${code.map(escapeHtml).join("\n")}</code></pre>`,
+        );
         code = null;
       } else {
         code.push(line);
@@ -207,7 +220,8 @@ function markdownToSafeBlogHtml(markdown) {
     paragraph.push(line.trim());
   }
 
-  if (code) blocks.push(`<pre><code>${code.map(escapeHtml).join("\n")}</code></pre>`);
+  if (code)
+    blocks.push(`<pre><code>${code.map(escapeHtml).join("\n")}</code></pre>`);
   flushTextBlocks();
   return blocks.join("\n");
 }
@@ -259,7 +273,9 @@ function normalizeProductInfoSections(value, description) {
       typeof section.label !== "string" ||
       typeof section.content !== "string"
     ) {
-      throw actionError("Cada sección del producto necesita título y contenido.");
+      throw actionError(
+        "Cada sección del producto necesita título y contenido.",
+      );
     }
 
     const label = section.label.trim();
@@ -310,7 +326,10 @@ function normalizeProductInfoSections(value, description) {
     sections.unshift(sections.splice(descriptionIndex, 1)[0]);
   }
 
-  if (description && !sections.some((section) => section.id === "description")) {
+  if (
+    description &&
+    !sections.some((section) => section.id === "description")
+  ) {
     if (sections.length >= 8) {
       throw actionError(
         "La ficha completa supera el máximo de ocho secciones.",
@@ -330,17 +349,18 @@ function normalizeProductInfoSections(value, description) {
 
 async function getCategory(supabase, storeId, categoryId) {
   const { data, error } = await supabase
-    .from("categorias")
+    .from("categories")
     .select("id")
     .eq("id", categoryId)
-    .eq("storeId", storeId)
+    .eq("store_id", storeId)
     .maybeSingle();
 
   if (error) {
     console.error("RouAI Guide category ownership check failed:", error);
     throw actionError("No se pudo verificar la categoría.", 500);
   }
-  if (!data) throw actionError("La categoría no pertenece a este negocio.", 400);
+  if (!data)
+    throw actionError("La categoría no pertenece a este negocio.", 400);
   return data;
 }
 
@@ -352,26 +372,36 @@ async function runAction(access, action, payload) {
     const description =
       typeof payload.description === "string" ? payload.description.trim() : "";
     if (!name || name.length > 80) {
-      throw actionError("El nombre de la categoría debe tener entre 1 y 80 caracteres.");
+      throw actionError(
+        "El nombre de la categoría debe tener entre 1 y 80 caracteres.",
+      );
     }
     if (description.length > 500) {
-      throw actionError("La descripción de la categoría no puede superar 500 caracteres.");
+      throw actionError(
+        "La descripción de la categoría no puede superar 500 caracteres.",
+      );
     }
 
     const { count, error: countError } = await supabase
-      .from("categorias")
+      .from("categories")
       .select("id", { count: "exact", head: true })
-      .eq("storeId", store.UUID);
+      .eq("store_id", store.UUID);
     if (countError) {
-      console.error("RouAI Guide category order could not be determined:", countError);
-      throw actionError("No se pudo verificar el orden de las categorías.", 500);
+      console.error(
+        "RouAI Guide category order could not be determined:",
+        countError,
+      );
+      throw actionError(
+        "No se pudo verificar el orden de las categorías.",
+        500,
+      );
     }
 
     const uploadedImageUrl = Object.hasOwn(payload, "imageUrl")
       ? await uploadActionImage(payload.imageUrl, "category")
       : null;
     const { data, error } = await supabase
-      .from("categorias")
+      .from("categories")
       .insert({
         name,
         description,
@@ -381,7 +411,9 @@ async function runAction(access, action, payload) {
         subtienda: false,
         premium: false,
       })
-      .select("id, name, description, image, storeId, order, subtienda, premium")
+      .select(
+        "id, name, description, image, storeId, order, subtienda, premium",
+      )
       .single();
 
     if (error) {
@@ -397,19 +429,24 @@ async function runAction(access, action, payload) {
     const name = typeof payload.name === "string" ? payload.name.trim() : "";
     const description =
       typeof payload.description === "string" ? payload.description.trim() : "";
-    if (!isUuid(categoryId)) throw actionError("Selecciona una categoría válida.");
+    if (!isUuid(categoryId))
+      throw actionError("Selecciona una categoría válida.");
     if (!name || name.length > 80) {
-      throw actionError("El nombre de la categoría debe tener entre 1 y 80 caracteres.");
+      throw actionError(
+        "El nombre de la categoría debe tener entre 1 y 80 caracteres.",
+      );
     }
     if (description.length > 500) {
-      throw actionError("La descripción de la categoría no puede superar 500 caracteres.");
+      throw actionError(
+        "La descripción de la categoría no puede superar 500 caracteres.",
+      );
     }
 
     const { data: currentCategory, error: currentError } = await supabase
-      .from("categorias")
+      .from("categories")
       .select("id, image")
       .eq("id", categoryId)
-      .eq("storeId", store.UUID)
+      .eq("store_id", store.UUID)
       .maybeSingle();
 
     if (currentError) {
@@ -426,11 +463,13 @@ async function runAction(access, action, payload) {
     const updates = { name, description };
     if (uploadedImageUrl) updates.image = uploadedImageUrl;
     const { data, error } = await supabase
-      .from("categorias")
+      .from("categories")
       .update(updates)
       .eq("id", categoryId)
-      .eq("storeId", store.UUID)
-      .select("id, name, description, image, storeId, order, subtienda, premium")
+      .eq("store_id", store.UUID)
+      .select(
+        "id, name, description, image, storeId, order, subtienda, premium",
+      )
       .maybeSingle();
 
     if (error || !data) {
@@ -475,7 +514,9 @@ async function runAction(access, action, payload) {
       stock = payload.available === false ? 0 : 1;
     }
     if (!title || title.length > 160) {
-      throw actionError("El nombre del producto debe tener entre 1 y 160 caracteres.");
+      throw actionError(
+        "El nombre del producto debe tener entre 1 y 160 caracteres.",
+      );
     }
     if (description.length > 2_000) {
       throw actionError("La descripción no puede superar 2000 caracteres.");
@@ -493,13 +534,19 @@ async function runAction(access, action, payload) {
     const defaultCurrency =
       store.monedas?.find((currency) => currency.defecto) ?? store.monedas?.[0];
     if (!defaultCurrency?.id) {
-      throw actionError("Configura una moneda en la tienda antes de crear productos.", 409);
+      throw actionError(
+        "Configura una moneda en la tienda antes de crear productos.",
+        409,
+      );
     }
 
     let uploadedImageUrl = null;
     if (Object.hasOwn(payload, "imageUrl")) {
       uploadedImageUrl = await uploadActionImage(payload.imageUrl, "product");
     }
+    const imageColor = uploadedImageUrl
+      ? await getDarkDominantColor(uploadedImageUrl)
+      : null;
 
     const cleanProductImage = () =>
       cleanupUploadedImage(uploadedImageUrl, "product");
@@ -525,7 +572,10 @@ async function runAction(access, action, payload) {
     if (createError) {
       await cleanProductImage();
       console.error("RouAI Guide product creation RPC failed:", createError);
-      throw actionError("No se pudo crear el producto. Revisa el límite de tu plan y vuelve a intentarlo.", 400);
+      throw actionError(
+        "No se pudo crear el producto. Revisa el límite de tu plan y vuelve a intentarlo.",
+        400,
+      );
     }
     if (created?.error || !created?.productId) {
       await cleanProductImage();
@@ -545,23 +595,32 @@ async function runAction(access, action, payload) {
         old_price: 0,
         stock,
         image: uploadedImageUrl,
+        color: imageColor,
         default_variant: true,
         force_price: {},
       })
-      .select("id, label, attributes, price, old_price, stock, image, default_variant")
+      .select(
+        "id, label, attributes, price, old_price, stock, image, color, default_variant",
+      )
       .single();
 
     if (variantError || !variants) {
       if (variantError) {
-        console.error("RouAI Guide product variant creation failed:", variantError);
+        console.error(
+          "RouAI Guide product variant creation failed:",
+          variantError,
+        );
       }
       const { error: cleanupError } = await supabase
-        .from("Products")
+        .from("products")
         .delete()
-        .eq("productId", created.productId)
-        .eq("storeId", store.UUID);
+        .eq("product_id", created.productId)
+        .eq("store_id", store.UUID);
       if (cleanupError) {
-        console.error("RouAI Guide could not clean up an incomplete product:", cleanupError);
+        console.error(
+          "RouAI Guide could not clean up an incomplete product:",
+          cleanupError,
+        );
       }
       await cleanProductImage();
       throw actionError(
@@ -590,7 +649,9 @@ async function runAction(access, action, payload) {
       typeof payload.categoryId === "string" ? payload.categoryId : "";
     if (!isUuid(productId)) throw actionError("Selecciona un producto válido.");
     if (!title || title.length > 160) {
-      throw actionError("El nombre del producto debe tener entre 1 y 160 caracteres.");
+      throw actionError(
+        "El nombre del producto debe tener entre 1 y 160 caracteres.",
+      );
     }
     if (description.length > 2_000) {
       throw actionError("La descripción no puede superar 2000 caracteres.");
@@ -599,17 +660,21 @@ async function runAction(access, action, payload) {
 
     let updatedVariant = null;
     let previousImage = null;
+    let previousColor = null;
     let uploadedImageUrl = null;
     if (Object.hasOwn(payload, "imageUrl")) {
       const { data: currentProduct, error: productLookupError } = await supabase
-        .from("Products")
-        .select("productId")
-        .eq("productId", productId)
-        .eq("storeId", store.UUID)
+        .from("products")
+        .select("product_id")
+        .eq("product_id", productId)
+        .eq("store_id", store.UUID)
         .maybeSingle();
       if (productLookupError || !currentProduct) {
         if (productLookupError) {
-          console.error("RouAI Guide product ownership check failed:", productLookupError);
+          console.error(
+            "RouAI Guide product ownership check failed:",
+            productLookupError,
+          );
         }
         throw actionError(
           "El producto no pertenece a este negocio.",
@@ -617,10 +682,11 @@ async function runAction(access, action, payload) {
         );
       }
 
-      const { data: currentVariants, error: variantLookupError } = await supabase
-        .from("product_variants")
-        .select("id, image, default_variant, attributes")
-        .eq("product_id", productId);
+      const { data: currentVariants, error: variantLookupError } =
+        await supabase
+          .from("product_variants")
+          .select("id, image, color, default_variant, attributes")
+          .eq("product_id", productId);
       const currentVariant =
         currentVariants?.find((variant) => variant.default_variant) ??
         currentVariants?.find((variant) => variant.attributes?.es_default) ??
@@ -628,7 +694,10 @@ async function runAction(access, action, payload) {
         null;
       if (variantLookupError || !currentVariant) {
         if (variantLookupError) {
-          console.error("RouAI Guide product variant lookup failed:", variantLookupError);
+          console.error(
+            "RouAI Guide product variant lookup failed:",
+            variantLookupError,
+          );
         }
         throw actionError(
           "No se encontró la variante principal para cambiar la imagen.",
@@ -637,25 +706,30 @@ async function runAction(access, action, payload) {
       }
 
       previousImage = currentVariant.image;
+      previousColor = currentVariant.color ?? null;
       updatedVariant = currentVariant.id;
       uploadedImageUrl = await uploadActionImage(payload.imageUrl, "product");
+      const imageColor = await getDarkDominantColor(uploadedImageUrl);
       const { error: imageUpdateError } = await supabase
         .from("product_variants")
-        .update({ image: uploadedImageUrl })
+        .update({ image: uploadedImageUrl, color: imageColor })
         .eq("id", updatedVariant)
         .eq("product_id", productId);
       if (imageUpdateError) {
         await cleanupUploadedImage(uploadedImageUrl, "product");
-        console.error("RouAI Guide product image update failed:", imageUpdateError);
+        console.error(
+          "RouAI Guide product image update failed:",
+          imageUpdateError,
+        );
         throw actionError("No se pudo actualizar la imagen del producto.", 500);
       }
     }
 
     const { data, error } = await supabase
-      .from("Products")
+      .from("products")
       .update({ title, descripcion: description, caja: categoryId })
-      .eq("productId", productId)
-      .eq("storeId", store.UUID)
+      .eq("product_id", productId)
+      .eq("store_id", store.UUID)
       .select("productId, title, descripcion, caja, storeId")
       .maybeSingle();
 
@@ -663,11 +737,14 @@ async function runAction(access, action, payload) {
       if (updatedVariant) {
         const { error: rollbackError } = await supabase
           .from("product_variants")
-          .update({ image: previousImage })
+          .update({ image: previousImage, color: previousColor })
           .eq("id", updatedVariant)
           .eq("product_id", productId);
         if (rollbackError) {
-          console.error("RouAI Guide product image rollback failed:", rollbackError);
+          console.error(
+            "RouAI Guide product image rollback failed:",
+            rollbackError,
+          );
         }
         await cleanupUploadedImage(uploadedImageUrl, "product");
       }
@@ -678,11 +755,14 @@ async function runAction(access, action, payload) {
       if (updatedVariant) {
         const { error: rollbackError } = await supabase
           .from("product_variants")
-          .update({ image: previousImage })
+          .update({ image: previousImage, color: previousColor })
           .eq("id", updatedVariant)
           .eq("product_id", productId);
         if (rollbackError) {
-          console.error("RouAI Guide product image rollback failed:", rollbackError);
+          console.error(
+            "RouAI Guide product image rollback failed:",
+            rollbackError,
+          );
         }
         await cleanupUploadedImage(uploadedImageUrl, "product");
       }
@@ -703,17 +783,16 @@ async function runAction(access, action, payload) {
       const value = rawValue.trim();
       const maxLength = key === "parrrafo" || key === "history" ? 2_000 : 160;
       if (value.length > maxLength) {
-        throw actionError(`El campo ${key} supera el máximo de ${maxLength} caracteres.`);
+        throw actionError(
+          `El campo ${key} supera el máximo de ${maxLength} caracteres.`,
+        );
       }
       updates[key] = value || null;
     }
     if (Object.hasOwn(updates, "name") && !updates.name) {
       throw actionError("El negocio debe tener un nombre.");
     }
-    if (
-      updates.email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email)
-    ) {
+    if (updates.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email)) {
       throw actionError("El correo electrónico no tiene un formato válido.");
     }
 
@@ -747,11 +826,33 @@ async function runAction(access, action, payload) {
       throw actionError("No se recibieron campos válidos para actualizar.");
     }
 
+    // Si la tienda usa color automático, el énfasis se recalcula desde el
+    // póster (o el banner si no hay póster) cuando cambió alguna imagen.
+    if (uploadedStoreImages.length > 0) {
+      const { data: colorSettings } = await supabase
+        .from("stores")
+        .select("color,colorAutomatic")
+        .eq("id_uuid", store.UUID)
+        .maybeSingle();
+
+      if (colorSettings?.colorAutomatic) {
+        const accentColor = await resolveStoreAccentColor({
+          urlPoster: updates.urlPoster ?? store.urlPoster,
+          banner: updates.banner ?? store.banner,
+          color: colorSettings.color,
+          colorAutomatic: true,
+        });
+        if (accentColor) updates.color = accentColor;
+      }
+    }
+
     const { data, error } = await supabase
-      .from("Sitios")
+      .from("stores")
       .update(updates)
-      .eq("UUID", store.UUID)
-      .select("UUID, name, parrrafo, history, cell, email, direccion, banner, urlPoster")
+      .eq("id_uuid", store.UUID)
+      .select(
+        "UUID, name, parrrafo, history, cell, email, direccion, banner, urlPoster",
+      )
       .single();
     if (error) {
       await Promise.all(
@@ -760,7 +861,10 @@ async function runAction(access, action, payload) {
         ),
       );
       console.error("RouAI Guide store update failed:", error);
-      throw actionError("No se pudo actualizar la información del negocio.", 500);
+      throw actionError(
+        "No se pudo actualizar la información del negocio.",
+        500,
+      );
     }
     await Promise.all(
       uploadedStoreImages.map(({ previousImage, label }) =>
@@ -779,7 +883,9 @@ async function runAction(access, action, payload) {
     const proposedSlug =
       typeof payload.slug === "string" ? payload.slug.trim() : "";
     if (!title || title.length > 160) {
-      throw actionError("El título del post debe tener entre 1 y 160 caracteres.");
+      throw actionError(
+        "El título del post debe tener entre 1 y 160 caracteres.",
+      );
     }
     if (abstract.length > 500) {
       throw actionError("El extracto no puede superar 500 caracteres.");
@@ -835,7 +941,10 @@ async function runAction(access, action, payload) {
       .maybeSingle();
     if (postLookupError || !currentPost) {
       if (postLookupError) {
-        console.error("RouAI Guide blog post ownership check failed:", postLookupError);
+        console.error(
+          "RouAI Guide blog post ownership check failed:",
+          postLookupError,
+        );
       }
       throw actionError(
         "El post no pertenece a este negocio.",
@@ -879,11 +988,17 @@ async function claimRequest(supabase, requestKey, userId, storeId, action) {
 
   if (lookupError) {
     console.error("RouAI Guide action idempotency lookup failed:", lookupError);
-    throw actionError("No se pudo verificar la operación. Confirma que la migración de RouAI Guide esté aplicada.", 503);
+    throw actionError(
+      "No se pudo verificar la operación. Confirma que la migración de RouAI Guide esté aplicada.",
+      503,
+    );
   }
   if (existing) {
     if (existing.action !== action) {
-      throw actionError("La clave de operación ya fue utilizada para otra acción.", 409);
+      throw actionError(
+        "La clave de operación ya fue utilizada para otra acción.",
+        409,
+      );
     }
     return existing;
   }
@@ -912,7 +1027,10 @@ async function claimRequest(supabase, requestKey, userId, storeId, action) {
     throw actionError("No se pudo iniciar la operación.", 500);
   }
   if (raced.action !== action) {
-    throw actionError("La clave de operación ya fue utilizada para otra acción.", 409);
+    throw actionError(
+      "La clave de operación ya fue utilizada para otra acción.",
+      409,
+    );
   }
   return raced;
 }
@@ -927,7 +1045,10 @@ export async function POST(request) {
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(contentLength) && contentLength > 32_768) {
-    return jsonResponse({ error: "La petición excede el tamaño permitido." }, 413);
+    return jsonResponse(
+      { error: "La petición excede el tamaño permitido." },
+      413,
+    );
   }
 
   const access = await getRouAIGuideAccess();
@@ -935,8 +1056,7 @@ export async function POST(request) {
   if (access.guideMode !== "advanced") {
     return jsonResponse(
       {
-        error:
-          "Las acciones administrativas de RouAI requieren el plan Anual.",
+        error: "Las acciones administrativas de RouAI requieren el plan Anual.",
       },
       403,
     );
@@ -950,7 +1070,10 @@ export async function POST(request) {
     return jsonResponse({ error: "No se pudo leer la petición." }, 400);
   }
   if (new TextEncoder().encode(rawBody).byteLength > 32_768) {
-    return jsonResponse({ error: "La petición excede el tamaño permitido." }, 413);
+    return jsonResponse(
+      { error: "La petición excede el tamaño permitido." },
+      413,
+    );
   }
 
   let body;
@@ -969,10 +1092,16 @@ export async function POST(request) {
     return jsonResponse({ error: "La operación no es válida." }, 400);
   }
   if (!validateSameOrigin(request) || body.confirmed !== true) {
-    return jsonResponse({ error: "Confirma la operación antes de continuar." }, 400);
+    return jsonResponse(
+      { error: "Confirma la operación antes de continuar." },
+      400,
+    );
   }
   if (!isUuid(body.requestKey)) {
-    return jsonResponse({ error: "Falta el identificador único de la operación." }, 400);
+    return jsonResponse(
+      { error: "Falta el identificador único de la operación." },
+      400,
+    );
   }
 
   const requiresSettings = body.action === "update_store";
@@ -991,9 +1120,15 @@ export async function POST(request) {
     .maybeSingle();
 
   if (proposalError) {
-    console.error("RouAI Guide action proposal could not be verified:", proposalError);
+    console.error(
+      "RouAI Guide action proposal could not be verified:",
+      proposalError,
+    );
     return jsonResponse(
-      { error: "No se pudo verificar el borrador. Confirma que las migraciones de RouAI estén aplicadas." },
+      {
+        error:
+          "No se pudo verificar el borrador. Confirma que las migraciones de RouAI estén aplicadas.",
+      },
       503,
     );
   }
@@ -1006,7 +1141,9 @@ export async function POST(request) {
     canonicalJson(proposal.payload) !== canonicalJson(body.payload)
   ) {
     return jsonResponse(
-      { error: "El borrador ya no coincide con la propuesta original de RouAI." },
+      {
+        error: "El borrador ya no coincide con la propuesta original de RouAI.",
+      },
       409,
     );
   }
@@ -1054,7 +1191,10 @@ export async function POST(request) {
     );
 
     if (saveError || !saved) {
-      console.error("RouAI Guide action result could not be recorded:", saveError);
+      console.error(
+        "RouAI Guide action result could not be recorded:",
+        saveError,
+      );
       return jsonResponse(
         {
           error:
@@ -1066,7 +1206,9 @@ export async function POST(request) {
 
     return jsonResponse({ ...result, action: body.action });
   } catch (error) {
-    const safeResult = { error: error.message || "No se pudo completar la operación." };
+    const safeResult = {
+      error: error.message || "No se pudo completar la operación.",
+    };
     const { error: recordError } = await access.supabase.rpc(
       "rouai_guide_finish_action",
       {
@@ -1076,7 +1218,10 @@ export async function POST(request) {
       },
     );
     if (recordError) {
-      console.error("RouAI Guide action failure could not be recorded:", recordError);
+      console.error(
+        "RouAI Guide action failure could not be recorded:",
+        recordError,
+      );
     }
     return jsonResponse(safeResult, error.status ?? 500);
   }

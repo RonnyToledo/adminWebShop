@@ -1,3 +1,4 @@
+//D:\Codigos\Next\adminWebShop\src\app\api\rouai-guide\conversations\conversationId
 import { NextResponse } from "next/server";
 import {
   getRouAIGuideAccess,

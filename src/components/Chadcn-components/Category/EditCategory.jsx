@@ -10,6 +10,8 @@ import { logoAdmin } from "@/utils/image";
 import { Loader2, ImageIcon, ArrowRight, Crown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export default function EditCategory({ ThemeContext, uid, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
@@ -28,7 +30,7 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
   const [newImage, setNewImage] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [focused, setFocused] = useState(null);
-
+  const isMobile = useIsMobile();
   useEffect(() => {
     if (!initialData) return;
     setWebshop((previous) => ({
@@ -117,7 +119,7 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Upload */}
           <div className="bg-secondary/30 border border-border rounded-xl p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-[0.1em] font-medium mb-3 flex items-center gap-1.5">
+            <p className="text-[11px] text-muted-foreground uppercase tracking-widest font-medium mb-3 flex items-center gap-1.5">
               <ImageIcon size={11} /> Subir nueva imagen
             </p>
             <ImageUploadDrag setImageNew={setNewImage} imageNew={newImage} />
@@ -227,28 +229,26 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
         </div>
 
         {/* Submit */}
-        <div className="pt-2">
-          <motion.button
+        <div className="sticky bottom-above-nav flex justify-end md:justify-center p-2 backdrop-blur-lg z-50">
+          <Button
             type="submit"
             disabled={downloading}
             whileHover={{ scale: downloading ? 1 : 1.02 }}
             whileTap={{ scale: downloading ? 1 : 0.98 }}
-            className={`w-full flex items-center justify-center gap-2 text-sm py-3.5 rounded-xl font-medium transition-all ${
-              downloading
-                ? "bg-muted text-muted-foreground cursor-not-allowed"
-                : "bg-primary text-primary-foreground hover:bg-primary/90"
-            }`}
+            size={isMobile ? "lg" : "default"}
+            className=" flex items-center justify-center  disabled:opacity-40 disabled:cursor-not-allowed font-medium"
           >
             {downloading ? (
               <>
-                <Loader2 size={14} className="animate-spin" /> Guardando...
+                Guardando...
+                <Loader2 size={14} className="animate-spin" />
               </>
             ) : (
               <>
-                Guardar cambios <ArrowRight size={14} />
+                Guardar <ArrowRight size={14} />
               </>
             )}
-          </motion.button>
+          </Button>
         </div>
       </form>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -17,17 +17,20 @@ export function SectionCard({
 }) {
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const open = forceOpen ?? internalOpen;
+  const contentId = useId();
 
   return (
-    <div className="bg-card border border-border rounded-2xl  transition-shadow hover:shadow-sm">
+    <div className="rounded-xl border border-border bg-card transition-shadow hover:shadow-sm">
       <button
         type="button"
         onClick={() => setInternalOpen((v) => !v)}
-        className="w-full flex items-center gap-3 px-4 sm:px-5 py-4 text-left hover:bg-accent/30 transition-colors"
+        aria-expanded={open}
+        aria-controls={contentId}
+        className="flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:bg-accent/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-5"
       >
         <div
           className={cn(
-            "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+            "flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors",
             open
               ? "bg-primary text-primary-foreground"
               : "bg-secondary text-foreground",
@@ -42,7 +45,7 @@ export function SectionCard({
               {title}
             </h3>
             {badge && (
-              <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-wide">
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-wide">
                 {badge}
               </span>
             )}
@@ -69,11 +72,13 @@ export function SectionCard({
         />
       </button>
 
-      {open && (
-        <div className="border-t border-border px-4 sm:px-5 py-4 sm:py-5 bg-background/40">
-          {children}
-        </div>
-      )}
+      <div
+        id={contentId}
+        hidden={!open}
+        className="rounded-b-xl border-t border-border bg-background/40 px-4 py-4 sm:px-5 sm:py-5"
+      >
+        {children}
+      </div>
     </div>
   );
 }

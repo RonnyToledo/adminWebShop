@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRouteUser } from "@/lib/route-handler-auth";
+import { mapStore } from "@/lib/schema-compat";
 
 export function getRouAIGuidePlanMode(store) {
   const plan = String(store?.plan ?? "")
@@ -38,7 +39,10 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
       };
     }
 
-    console.error("RouAI Guide could not verify the authenticated session:", error);
+    console.error(
+      "RouAI Guide could not verify the authenticated session:",
+      error,
+    );
     return {
       response: NextResponse.json(
         { error: "No se pudo verificar tu sesión. Inténtalo de nuevo." },
@@ -55,15 +59,22 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
     };
   }
 
-  const { data: membership, error: membershipError } = await supabase
+  // Multi-tienda: no usar `.maybeSingle()` (PostgREST error con >1 fila).
+  // Estabilidad: la membresía más reciente gana; `limit(1)`.
+  const { data: memberships, error: membershipError } = await supabase
     .from("store_members")
-    .select("store_id, store_role")
+    .select("store_id, store_role, created_at")
     .eq("user_id", user.id)
     .eq("active", true)
-    .maybeSingle();
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const membership = Array.isArray(memberships) ? memberships[0] : null;
 
   if (membershipError) {
-    console.error("RouAI Guide could not verify store membership:", membershipError);
+    console.error(
+      "RouAI Guide could not verify store membership:",
+      membershipError,
+    );
     return {
       response: NextResponse.json(
         { error: "No se pudo verificar el acceso al negocio." },
@@ -77,13 +88,16 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
 
   if (!storeId) {
     const { data: legacyStore, error: legacyError } = await supabase
-      .from("Sitios")
-      .select("UUID")
-      .eq("Editor", user.id)
+      .from("stores")
+      .select("id_uuid")
+      .eq("editor_id", user.id)
       .maybeSingle();
 
     if (legacyError) {
-      console.error("RouAI Guide could not verify legacy store ownership:", legacyError);
+      console.error(
+        "RouAI Guide could not verify legacy store ownership:",
+        legacyError,
+      );
       return {
         response: NextResponse.json(
           { error: "No se pudo verificar el acceso al negocio." },
@@ -92,7 +106,7 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
       };
     }
 
-    storeId = legacyStore?.UUID ?? null;
+    storeId = legacyStore?.id_uuid ?? legacyStore?.UUID ?? null;
     if (storeId) storeRole = "owner";
   }
 
@@ -106,9 +120,11 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
   }
 
   const { data: store, error: storeError } = await supabase
-    .from("Sitios")
-    .select("UUID, name, plan, plan_vence, sitioweb, stocks, banner, urlPoster, monedas(id, defecto)")
-    .eq("UUID", storeId)
+    .from("stores")
+    .select(
+      "id_uuid, name, plan_id, plan_expires_at, slug, stock_enabled, banner_url, poster_url, monedas(id, defecto)",
+    )
+    .eq("id_uuid", storeId)
     .maybeSingle();
 
   if (storeError || !store) {
@@ -123,7 +139,8 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
     };
   }
 
-  const guideMode = getRouAIGuidePlanMode(store);
+  const mappedStore = mapStore(store);
+  const guideMode = getRouAIGuidePlanMode(mappedStore);
   if (guideMode === "disabled" && !allowDisabledPlan) {
     return {
       response: NextResponse.json(
@@ -139,7 +156,7 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
   return {
     supabase,
     user,
-    store,
+    store: mappedStore,
     storeRole,
     guideMode,
     response: null,

@@ -6,6 +6,7 @@ import QrCode from "@/components/Chadcn-components/Guide/QRcode";
 import { ThemeContext } from "@/context/useContext";
 import { Copy, ArrowRight, ExternalLink, Route } from "lucide-react";
 import dataCards from "@/components/json/card.json";
+import { storefrontUrl } from "@/lib/storefront";
 
 const GuideCard = ({ title, description, steps, link, buttonText, route }) => (
   <div className="bg-background border border-border rounded-xl p-5 flex flex-col gap-4 hover:border-primary/30 transition-colors shadow-sm">
@@ -13,7 +14,7 @@ const GuideCard = ({ title, description, steps, link, buttonText, route }) => (
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-foreground">{title}</h3>
         {route && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-primary">
+          <span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/5 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-primary">
             <Route size={10} />
             {route}
           </span>
@@ -35,7 +36,7 @@ const GuideCard = ({ title, description, steps, link, buttonText, route }) => (
               key={i}
               className="flex items-start gap-2.5 text-xs text-muted-foreground"
             >
-              <span className="text-[10px] font-mono text-primary/70 bg-primary/10 rounded px-1.5 py-0.5 shrink-0 mt-0.5 leading-tight">
+              <span className="text-[11px] font-mono text-primary/70 bg-primary/10 rounded px-1.5 py-0.5 shrink-0 mt-0.5 leading-tight">
                 {String(i + 1).padStart(2, "0")}
               </span>
               {step}
@@ -59,7 +60,7 @@ const GuideCard = ({ title, description, steps, link, buttonText, route }) => (
 
 export default function Guia({ initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const storeUrl = `https://roumenu.vercel.app/t/${webshop?.store?.sitioweb}`;
+  const storeUrl = storefrontUrl(webshop?.store?.sitioweb);
 
   useEffect(() => {
     if (!initialData) return;

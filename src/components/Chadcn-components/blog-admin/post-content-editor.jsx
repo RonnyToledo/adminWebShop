@@ -32,6 +32,11 @@ import { IA, newIA } from "./IA";
 import { HTMLEditor } from "./html-editor";
 import { HTMLPreviewWithLinkPreviews } from "./link-preview";
 import { motion, AnimatePresence } from "framer-motion";
+import {
+  DockButton,
+  SaveStatusText,
+  StickyActionBar,
+} from "@/components/Chadcn-components/shared/workbench";
 
 // ─── Constantes (sin cambios) ─────────────────────────────────────────────────
 const MAX_IA_USES = 3;
@@ -203,7 +208,6 @@ export function PostContentEditor({
     isValid: true,
     errors: [],
   });
-
   const iaUsesRef = useRef(0);
   const [iaUsesDisplay, setIaUsesDisplay] = useState(0);
   const textareaRef = useRef(null);
@@ -282,190 +286,219 @@ export function PostContentEditor({
 
   const iaExhausted = iaUsesDisplay >= MAX_IA_USES;
 
+  const errorCount = htmlValidation.errors.length;
+
   return (
-    <div className="p-6 space-y-5 max-w-6xl mx-auto">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
-            {isEditing ? "Editar post" : "Nuevo post"}
-          </p>
-          <h1 className="text-2xl font-normal text-foreground italic">
-            Editor de contenido
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Escribe el contenido usando HTML semántico
-          </p>
-        </div>
-        {/* Stepper */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 text-primary flex items-center justify-center text-[10px] font-medium">
-            ✓
+    <div className="flex min-h-full flex-col">
+      <div className="w-full flex-1 p-4 space-y-5 max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
+              {isEditing ? "Editar post" : "Nuevo post"}
+            </p>
+            <h1 className="text-2xl font-normal text-foreground italic">
+              Editor de contenido
+            </h1>
+            <p className="text-sm text-muted-foreground mt-0.5">
+              Escribe el contenido usando HTML semántico
+            </p>
           </div>
-          <div className="w-6 h-px bg-primary" />
-          <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-medium">
-            2
+          {/* Stepper */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="w-7 h-7 rounded-full bg-primary/20 border border-primary/30 text-primary flex items-center justify-center text-[11px] font-medium">
+              ✓
+            </div>
+            <div className="w-6 h-px bg-primary" />
+            <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-medium">
+              2
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Toolbar sticky */}
-      <div className="sticky top-4 z-10 bg-background/95 backdrop-blur border border-border rounded-xl p-3">
-        <div className="flex flex-wrap gap-1.5">
-          {HTML_BUTTONS.map((btn) => (
-            <button
-              key={btn.label}
-              type="button"
-              onClick={() => insertHTMLTag(btn.insert, btn.cursorOffset)}
-              className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground hover:bg-secondary/60 hover:border-primary/30 transition-colors"
-              title={btn.label}
-            >
-              <btn.icon size={11} />
-              {btn.label}
-            </button>
-          ))}
+        {/* Toolbar sticky */}
+        <div className="sticky top-4 z-10 bg-background/95 backdrop-blur border border-border rounded-xl p-3">
+          <div className="flex flex-wrap gap-1.5">
+            {HTML_BUTTONS.map((btn) => (
+              <button
+                key={btn.label}
+                type="button"
+                onClick={() => insertHTMLTag(btn.insert, btn.cursorOffset)}
+                className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground hover:bg-secondary/60 hover:border-primary/30 transition-colors"
+                title={btn.label}
+              >
+                <btn.icon size={11} />
+                {btn.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Grid editor / preview */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* Editor */}
-        <div className="space-y-3 md:col-span-1 lg:col-span-2">
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Code2 size={14} className="text-primary" /> Editor HTML
-                </CardTitle>
-                <button
-                  type="button"
-                  onClick={GeminiQuestions}
-                  disabled={isGeminiLoading || iaExhausted}
-                  className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        {/* Grid editor / preview */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Editor */}
+          <div className="space-y-3 md:col-span-1 lg:col-span-2">
+            <Card>
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-medium flex items-center gap-2">
+                    <Code2 size={14} className="text-primary" /> Editor HTML
+                  </CardTitle>
+                  <button
+                    type="button"
+                    onClick={GeminiQuestions}
+                    disabled={isGeminiLoading || iaExhausted}
+                    className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-xl bg-primary/10 border border-primary/20 text-primary hover:bg-primary/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {isGeminiLoading ? (
+                      <Loader2 size={12} className="animate-spin" />
+                    ) : (
+                      <AutoAwesomeIcon sx={{ fontSize: 14 }} />
+                    )}
+                    {content ? "Mejorar" : "Crear"} con IA
+                    {!iaExhausted && (
+                      <span className="opacity-60">
+                        ({MAX_IA_USES - iaUsesDisplay})
+                      </span>
+                    )}
+                  </button>
+                </div>
+                <CardDescription className="text-[11px]">
+                  {'Agrega enlaces con <a href="https://...">texto</a>'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <HTMLEditor
+                  value={content}
+                  onChange={updateContent}
+                  textareaRef={textareaRef}
+                  rows={18}
+                  placeholder={"<p>Escribe HTML...</p>"}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Validación */}
+            <AnimatePresence>
+              {!htmlValidation.isValid && htmlValidation.errors.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
                 >
-                  {isGeminiLoading ? (
-                    <Loader2 size={12} className="animate-spin" />
-                  ) : (
-                    <AutoAwesomeIcon sx={{ fontSize: 14 }} />
-                  )}
-                  {content ? "Mejorar" : "Crear"} con IA
-                  {!iaExhausted && (
-                    <span className="opacity-60">
-                      ({MAX_IA_USES - iaUsesDisplay})
-                    </span>
-                  )}
-                </button>
-              </div>
+                  <Alert variant="destructive" className="py-2">
+                    <AlertCircle size={14} />
+                    <AlertDescription>
+                      <p className="font-medium text-xs mb-1">
+                        Errores de HTML:
+                      </p>
+                      <ul className="list-disc list-inside space-y-0.5 text-xs">
+                        {htmlValidation.errors.map((e, i) => (
+                          <li key={i}>{e}</li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                </motion.div>
+              )}
+              {htmlValidation.isValid && content && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <div className="flex items-center gap-2 text-xs text-primary bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
+                    <CheckCircle2 size={13} /> HTML válido — sin errores
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Preview */}
+          <Card className="lg:sticky lg:top-4 lg:self-start">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium">
+                Vista previa
+              </CardTitle>
               <CardDescription className="text-[11px]">
-                {'Agrega enlaces con <a href="https://...">texto</a>'}
+                Actualización automática
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <HTMLEditor
-                value={content}
-                onChange={updateContent}
-                textareaRef={textareaRef}
-                rows={18}
-                placeholder={"<p>Escribe HTML...</p>"}
-              />
+              <div className="h-125 overflow-y-auto border border-border rounded-xl p-4 bg-background">
+                {content ? (
+                  <HTMLPreviewWithLinkPreviews html={content} />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                    Escribe en el editor para ver la vista previa
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
-
-          {/* Validación */}
-          <AnimatePresence>
-            {!htmlValidation.isValid && htmlValidation.errors.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-              >
-                <Alert variant="destructive" className="py-2">
-                  <AlertCircle size={14} />
-                  <AlertDescription>
-                    <p className="font-medium text-xs mb-1">Errores de HTML:</p>
-                    <ul className="list-disc list-inside space-y-0.5 text-xs">
-                      {htmlValidation.errors.map((e, i) => (
-                        <li key={i}>{e}</li>
-                      ))}
-                    </ul>
-                  </AlertDescription>
-                </Alert>
-              </motion.div>
-            )}
-            {htmlValidation.isValid && content && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-              >
-                <div className="flex items-center gap-2 text-xs text-primary bg-primary/5 border border-primary/20 rounded-xl px-3 py-2">
-                  <CheckCircle2 size={13} /> HTML válido — sin errores
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
 
-        {/* Preview */}
-        <Card className="lg:sticky lg:top-4 lg:self-start">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">Vista previa</CardTitle>
-            <CardDescription className="text-[11px]">
-              Actualización automática
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[500px] overflow-y-auto border border-border rounded-xl p-4 bg-background">
-              {content ? (
-                <HTMLPreviewWithLinkPreviews html={content} />
-              ) : (
-                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
-                  Escribe en el editor para ver la vista previa
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        {/* Error de submit */}
+        {error && (
+          <Alert variant="destructive" className="py-2">
+            <AlertCircle size={14} />
+            <AlertDescription className="text-sm">{error}</AlertDescription>
+          </Alert>
+        )}
       </div>
 
-      {/* Error de submit */}
-      {error && (
-        <Alert variant="destructive" className="py-2">
-          <AlertCircle size={14} />
-          <AlertDescription className="text-sm">{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Acciones */}
-      <div className="flex gap-3 pt-2 border-t border-border">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={isSubmitting}
-          className="flex items-center gap-2 text-sm px-5 py-2.5 rounded-xl border border-border text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-40"
-        >
-          <ArrowLeft size={14} /> Volver
-        </button>
-        <motion.button
-          onClick={handleSubmit}
-          disabled={isSubmitting || !htmlValidation.isValid || !content.trim()}
-          whileHover={{ scale: isSubmitting ? 1 : 1.02 }}
-          whileTap={{ scale: isSubmitting ? 1 : 0.98 }}
-          className="flex-1 flex items-center justify-center gap-2 text-sm py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-medium"
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 size={14} className="animate-spin" />
-              {isEditing ? "Guardando cambios..." : "Creando post..."}
-            </>
-          ) : (
-            <>
-              <Save size={14} />
-              {isEditing ? "Guardar cambios" : "Crear post"}
-            </>
-          )}
-        </motion.button>
-      </div>
+      {/* Dock */}
+      <StickyActionBar
+        status={
+          <SaveStatusText
+            saving={isSubmitting}
+            error={
+              errorCount > 0
+                ? `${errorCount} ${errorCount === 1 ? "error" : "errores"} de HTML`
+                : undefined
+            }
+            missingFields={content.trim() ? [] : ["contenido"]}
+            savedLabel="Listo para guardar"
+          />
+        }
+        actions={
+          <>
+            <DockButton
+              variant="outline"
+              compact
+              icon={ArrowLeft}
+              label="Volver"
+              onClick={onBack}
+              disabled={isSubmitting}
+            />
+            <DockButton
+              icon={Save}
+              label={
+                isSubmitting
+                  ? isEditing
+                    ? "Actualizando..."
+                    : "Guardando..."
+                  : isEditing
+                    ? "Actualizar post"
+                    : "Guardar post"
+              }
+              mobileLabel={
+                isSubmitting
+                  ? "Guardando"
+                  : isEditing
+                    ? "Actualizar"
+                    : "Guardar"
+              }
+              loading={isSubmitting}
+              onClick={handleSubmit}
+              disabled={
+                isSubmitting || !htmlValidation.isValid || !content.trim()
+              }
+            />
+          </>
+        }
+      />
     </div>
   );
 }

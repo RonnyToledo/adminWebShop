@@ -21,5 +21,14 @@ export default defineConfig([
       "react-hooks/immutability": "off",
     },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    "node_modules/**",
+    // Tooling/skills no son código de la app
+    "**/skills/**",
+    ".*/**",
+  ]),
 ]);

@@ -1,87 +1,82 @@
 "use client";
 // ─── AppSidebar.jsx ───────────────────────────────────────────────────────────
-// Igual al original, con dos cambios:
-//  1. El footer de usuario es reemplazado por <AccountSwitcher />
-//  2. handleSignOut se pasa como prop a AccountSwitcher
+// Drawer en móvil (cuando el dock está oculto) y sidebar fijo en escritorio.
+// Mismo lenguaje visual que MobileNav: paleta slate, vidrio con desenfoque,
+// iconos lucide y animaciones que responden a la acción del usuario.
 
-import React, { useContext, useState, useEffect } from "react";
+import React, { useContext, useEffect, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import {
+  Home,
+  Eye,
+  Palette,
+  Database,
+  FolderTree,
+  BarChart3,
+  Newspaper,
+  Bell,
+  CreditCard,
+  PlusCircle,
+  ClipboardList,
+  Users,
+  AppWindow,
+  Package,
+  Puzzle,
+  PenLine,
+  BadgePercent,
+  Settings2,
+  LogOut,
+  AlignHorizontalJustifyStart,
+  ReceiptText,
+} from "lucide-react";
 import navLinks from "@/components/json/link.json";
-import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
-import PreviewRoundedIcon from "@mui/icons-material/PreviewRounded";
-import DatasetLinkedRoundedIcon from "@mui/icons-material/DatasetLinkedRounded";
-import CategoryRoundedIcon from "@mui/icons-material/CategoryRounded";
-import AddCircleRoundedIcon from "@mui/icons-material/AddCircleRounded";
-import AppRegistrationRoundedIcon from "@mui/icons-material/AppRegistrationRounded";
-import ExtensionOffRoundedIcon from "@mui/icons-material/ExtensionOffRounded";
-import EditNoteRoundedIcon from "@mui/icons-material/EditNoteRounded";
-import ColorLensRoundedIcon from "@mui/icons-material/ColorLensRounded";
-import AttachMoneyRoundedIcon from "@mui/icons-material/AttachMoneyRounded";
-import ChecklistIcon from "@mui/icons-material/Checklist";
-import AppSettingsAltRoundedIcon from "@mui/icons-material/AppSettingsAltRounded";
-import LogoutRoundedIcon from "@mui/icons-material/LogoutRounded";
-import AlignHorizontalLeftRoundedIcon from "@mui/icons-material/AlignHorizontalLeftRounded";
-import BarChartIcon from "@mui/icons-material/BarChart";
-import ListIcon from "@mui/icons-material/List";
-import AddCardIcon from "@mui/icons-material/AddCard";
-import EditIcon from "@mui/icons-material/Edit";
-import GroupIcon from "@mui/icons-material/Group";
-import BookIcon from "@mui/icons-material/Book";
-import { Settings, Eye, X } from "lucide-react";
-import { authService } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
 import AccountSwitcher from "@/components/AccountSwitcher";
+import { signOutClient } from "@/lib/signOutClient";
 
 const iconMap = {
-  ChecklistIcon,
-  HomeRoundedIcon,
-  PreviewRoundedIcon,
-  EditIcon,
-  DatasetLinkedRoundedIcon,
-  CategoryRoundedIcon,
-  BarChartIcon,
-  BookIcon,
-  AddCardIcon,
-  AddCircleRoundedIcon,
-  ListIcon,
-  GroupIcon,
-  AppRegistrationRoundedIcon,
-  ExtensionOffRoundedIcon,
-  EditNoteRoundedIcon,
-  ColorLensRoundedIcon,
-  AttachMoneyRoundedIcon,
-  AppSettingsAltRoundedIcon,
-  Settings,
+  ChecklistIcon: ReceiptText,
+  HomeRoundedIcon: Home,
+  PreviewRoundedIcon: Eye,
+  EditIcon: Palette,
+  DatasetLinkedRoundedIcon: Database,
+  CategoryRoundedIcon: FolderTree,
+  BarChartIcon: BarChart3,
+  BookIcon: Newspaper,
+  NotificationsIcon: Bell,
+  AddCardIcon: CreditCard,
+  AddCircleRoundedIcon: PlusCircle,
+  ListIcon: ClipboardList,
+  GroupIcon: Users,
+  AppRegistrationRoundedIcon: AppWindow,
+  Inventory2RoundedIcon: Package,
+  ExtensionOffRoundedIcon: Puzzle,
+  EditNoteRoundedIcon: PenLine,
+  ColorLensRoundedIcon: Palette,
+  AttachMoneyRoundedIcon: BadgePercent,
+  AppSettingsAltRoundedIcon: Settings2,
+  Settings: Settings2,
   Eye,
-  LogoutRoundedIcon,
-  AlignHorizontalLeftRoundedIcon,
+  LogoutRoundedIcon: LogOut,
+  AlignHorizontalLeftRoundedIcon: AlignHorizontalJustifyStart,
 };
 
+// "VENTAS Y ANÁLISIS" → "Ventas y análisis"
+const sentenceCase = (text = "") =>
+  text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+
+const pathOf = (href) => href.split("?")[0];
+
 export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
-  const [activeItem, setActiveItem] = useState("/");
   const { webshop } = useContext(ThemeContext);
   const pathname = usePathname();
   const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
 
-  useEffect(() => {
-    setActiveItem(pathname);
-  }, [pathname]);
-
   const handleSignOut = async () => {
-    try {
-      await authService.signOut();
-      document.cookie = "sb-access-token=; path=/; max-age=0";
-      document.cookie = "sb-refresh-token=; path=/; max-age=0";
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      router.push("/login");
-    } catch (error) {
-      console.error("[handleSignOut] Error:", error);
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      router.push("/login");
-    }
+    await signOutClient(router);
   };
 
   useEffect(() => {
@@ -99,24 +94,48 @@ export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
     };
   }, [isOpen]);
 
-  const filteredNavLinks = navLinks
-    .map((section) => {
-      const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
-      if (!can(storeRole, requiredAction)) return null;
-      const links = section.links.filter(
-        (item) => !item.requiredAction || can(storeRole, item.requiredAction),
-      );
-      return links.length ? { ...section, links } : null;
-    })
-    .filter(Boolean);
+  // Secciones filtradas por permisos; cada enlace lleva un índice global
+  // para escalonar la entrada del drawer en móvil.
+  const sections = useMemo(() => {
+    let index = 0;
+    return navLinks
+      .map((section) => {
+        const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+        if (!can(storeRole, requiredAction)) return null;
+        const links = section.links
+          .filter(
+            (item) =>
+              !item.requiredAction || can(storeRole, item.requiredAction),
+          )
+          .map((item) => ({ ...item, index: index++ }));
+        return links.length ? { ...section, links } : null;
+      })
+      .filter(Boolean);
+  }, [storeRole]);
+
+  // Solo el enlace más específico queda activo (p. ej. /blog/new no enciende /blog)
+  const activeHref = useMemo(() => {
+    let best = null;
+    for (const section of sections) {
+      for (const item of section.links) {
+        const path = pathOf(item.href);
+        const matches =
+          path === "/"
+            ? pathname === "/"
+            : pathname === path || pathname.startsWith(`${path}/`);
+        if (matches && (!best || path.length > best.length)) best = path;
+      }
+    }
+    return best;
+  }, [sections, pathname]);
 
   return (
     <>
-      {/* Overlay móvil */}
+      {/* Velo móvil */}
       <div
         className={cn(
-          "fixed inset-x-0 bottom-0 top-14 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden",
-          isOpen ? "opacity-100" : "opacity-0 pointer-events-none",
+          "fixed inset-x-0 bottom-0 top-14 z-40 bg-slate-900/25 backdrop-blur-md transition-opacity duration-300 motion-reduce:transition-none lg:hidden",
+          isOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         onClick={onClose}
         aria-hidden="true"
@@ -126,53 +145,69 @@ export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
       <aside
         className={cn(
           "fixed bottom-0 left-0 top-14 z-[49] flex h-[calc(100dvh-3.5rem)] w-[220px] shrink-0 flex-col lg:sticky lg:top-14",
-          "bg-slate-50 border-r border-slate-200",
-          "transform transition-transform duration-300 ease-in-out lg:transform-none",
-          isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
+          "border-r border-slate-200/70 bg-slate-50/90 backdrop-blur-xl",
+          "transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:transform-none",
+          isOpen
+            ? "translate-x-0 shadow-2xl shadow-slate-900/20 lg:shadow-none"
+            : "-translate-x-full lg:translate-x-0",
         )}
       >
-        {/* Navegación */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-2">
-          {filteredNavLinks.map((section, sectionIndex) => (
-            <div key={sectionIndex}>
+        {/* Navegación (key: reinicia la entrada escalonada cada vez que se abre) */}
+        <nav
+          key={String(isOpen)}
+          aria-label="Navegación del panel"
+          className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]"
+        >
+          {sections.map((section, sectionIndex) => (
+            <div key={section.group ?? `seccion-${sectionIndex}`}>
               {section.group && (
-                <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                  {section.group}
+                <p className="mb-1.5 px-3 text-xs font-medium text-slate-400">
+                  {sentenceCase(section.group)}
                 </p>
               )}
               <ul className="space-y-0.5">
                 {section.links.map((item) => {
-                  const Icon = iconMap[item.icon] || HomeRoundedIcon;
-                  const isActive =
-                    activeItem === item.href ||
-                    (item.href !== "/" && pathname.startsWith(item.href));
+                  const Icon = iconMap[item.icon] || Home;
+                  const isActive = pathOf(item.href) === activeHref;
                   return (
-                    <li key={item.href}>
+                    <li
+                      key={item.href}
+                      style={
+                        isOpen
+                          ? { animationDelay: `${item.index * 28}ms` }
+                          : undefined
+                      }
+                      className={cn(
+                        isOpen &&
+                          "max-lg:animate-in max-lg:fade-in-0 max-lg:slide-in-from-left-3 max-lg:fill-mode-both max-lg:duration-300",
+                      )}
+                    >
                       <Link
                         href={item.href}
-                        onClick={() => {
-                          setActiveItem(item.href);
-                          onClose?.();
-                        }}
+                        onClick={() => onClose?.()}
+                        aria-current={isActive ? "page" : undefined}
                         className={cn(
-                          "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150",
+                          "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none",
                           isActive
-                            ? "bg-slate-700 text-white shadow-sm shadow-slate-300"
-                            : "text-slate-500 hover:bg-slate-200 hover:text-slate-800",
+                            ? "bg-slate-800 text-white shadow-sm shadow-slate-900/20"
+                            : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
                         )}
                       >
                         <Icon
+                          size={18}
+                          strokeWidth={isActive ? 2.2 : 1.9}
                           className={cn(
-                            "shrink-0",
-                            isActive ? "text-white" : "text-slate-400",
+                            "shrink-0 transition-colors duration-200",
+                            isActive
+                              ? "text-white"
+                              : "text-slate-400 group-hover:text-slate-700",
                           )}
-                          style={{ fontSize: 18 }}
                         />
                         <span className="truncate">{item.label}</span>
                         {item.badge && (
                           <span
                             className={cn(
-                              "ml-auto px-2 py-0.5 text-[10px] font-semibold rounded-full",
+                              "ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold",
                               isActive
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-200 text-slate-600",
@@ -190,8 +225,8 @@ export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
           ))}
         </nav>
 
-        {/* ── Footer con AccountSwitcher (reemplaza la fila de usuario original) ── */}
-        <div className="sticky lg:static bottom-0 p-3 border-t border-slate-200 bg-slate-50">
+        {/* Cuenta */}
+        <div className="sticky bottom-0 border-t border-slate-200/70 bg-slate-50/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static">
           <AccountSwitcher webshop={webshop} onSignOut={handleSignOut} />
         </div>
       </aside>

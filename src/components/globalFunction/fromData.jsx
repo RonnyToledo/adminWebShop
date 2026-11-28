@@ -1,10 +1,15 @@
 "use client";
 import React, { useRef, useState, useContext, useEffect } from "react";
 import apiClient from "@/lib/apiClient";
-import { Button } from "../ui/button";
 import { toast } from "sonner";
 import { serializeForComparison } from "@/utils/hasChanges";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
+import {
+  DockButton,
+  SaveStatusText,
+  StickyActionBar,
+} from "@/components/Chadcn-components/shared/workbench";
 
 function normalizeMonedasForSubmit(monedas) {
   if (!Array.isArray(monedas)) return [];
@@ -161,29 +166,33 @@ export function FromData({ children, store, setStore, ThemeContext }) {
   return (
     <form
       ref={form}
-      className="grid gap-6 min-h-screen"
+      className="flex min-h-screen flex-col gap-6"
       onSubmit={handleSubmit}
     >
       <fieldset
         disabled={downloading}
         aria-busy={downloading}
-        className={`m-0 min-w-0 border-0 p-0 ${
+        className={`m-0 min-w-0 flex-1 border-0 p-0 ${
           downloading ? "pointer-events-none select-none" : ""
         }`}
       >
         {children}
       </fieldset>
-      <div className="backdrop-blur-sm p-2 flex justify-center sticky bottom-0">
-        <Button
-          type="submit"
-          className={`bg-black hover:bg-indigo-700 text-white w-1/2 font-medium py-2 px-4 rounded-3xl disabled:bg-gray-500 ${
-            downloading ? "opacity-50 cursor-not-allowed" : ""
-          }`}
-          disabled={downloading || !hasPendingChanges}
-        >
-          Guardar
-        </Button>
-      </div>
+      <StickyActionBar
+        status={
+          <SaveStatusText dirty={hasPendingChanges} saving={downloading} />
+        }
+        actions={
+          <DockButton
+            type="submit"
+            icon={Check}
+            iconPosition="end"
+            label={downloading ? "Guardando" : "Guardar"}
+            loading={downloading}
+            disabled={downloading || !hasPendingChanges}
+          />
+        }
+      />
     </form>
   );
 }

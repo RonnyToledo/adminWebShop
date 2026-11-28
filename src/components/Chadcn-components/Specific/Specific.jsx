@@ -105,11 +105,26 @@ export default function Specific({ specific, ThemeContext, initialData }) {
       formData.append("publish_at", publishAt);
       formData.append("Id", String(products.productId ?? ""));
       formData.append("span", String(!!products.span));
+
+      const originalProduct = webshop?.products?.find(
+        (p) => p.productId === specific,
+      );
+      const currentInfoSections = products.info_sections ?? [];
+      const originalInfoSections = originalProduct?.info_sections ?? [];
+      const infoSectionsChanged =
+        JSON.stringify(currentInfoSections) !==
+        JSON.stringify(originalInfoSections);
+      const hasInfoContent = currentInfoSections.some(
+        (section) =>
+          typeof section?.content === "string" &&
+          section.content.trim().length > 0,
+      );
+      const needsDescription =
+        !String(products.descripcion ?? "").trim() && hasInfoContent;
+
       formData.append(
         "modified_extract",
-        products.info_sections !==
-          webshop?.products?.find((p) => p.productId === specific)
-            ?.info_sections,
+        String(infoSectionsChanged || needsDescription),
       );
 
       const productVariants = products.product_variants ?? [];
@@ -192,8 +207,8 @@ export default function Specific({ specific, ThemeContext, initialData }) {
     );
 
   return (
-    <main className="grid min-h-screen w-full min-w-0">
-      <div className="flex min-w-0 flex-col p-3 w-full">
+    <>
+      <main className="mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
         <ProductEditForm
           product={products}
           onProductChange={setProducts}
@@ -203,8 +218,8 @@ export default function Specific({ specific, ThemeContext, initialData }) {
           setVariantImageBlobs={setVariantImageBlobs}
           onSave={SaveData}
         />
-      </div>
+      </main>
       <ConfirmationOut action={hasChanges} />
-    </main>
+    </>
   );
 }

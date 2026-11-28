@@ -31,6 +31,16 @@ import {
 } from "@/lib/catalog-import/normalize";
 import { ImportPreviewTable } from "./ImportPreviewTable";
 import { useRouter } from "next/navigation";
+import {
+  buildCategorySelectItems,
+  buildCurrencySelectItems,
+  getCategoryLabel,
+  getCategoryValue,
+  getCurrencyLabel,
+  getCurrencyValue,
+  resolveCategoryValue,
+  resolveCurrencyValue,
+} from "@/lib/catalog-options";
 
 const STEPS = {
   UPLOAD: "upload",
@@ -42,9 +52,26 @@ export default function CatalogImporter() {
   const { webshop } = useContext(ThemeContext);
   const router = useRouter();
 
-  const categories = webshop?.store?.categoria ?? [];
-  const currencies = webshop?.store?.monedas ?? [];
-  const defaultCurrencyId = currencies.find((c) => c.defecto)?.id ?? "";
+  const categories = useMemo(
+    () => webshop?.store?.categoria ?? [],
+    [webshop?.store?.categoria],
+  );
+  const currencies = useMemo(
+    () => webshop?.store?.monedas ?? [],
+    [webshop?.store?.monedas],
+  );
+  const defaultCurrencyId = useMemo(
+    () => getCurrencyValue(currencies.find((c) => c.defecto)),
+    [currencies],
+  );
+  const categoryItems = useMemo(
+    () => buildCategorySelectItems(categories),
+    [categories],
+  );
+  const currencyItems = useMemo(
+    () => buildCurrencySelectItems(currencies),
+    [currencies],
+  );
 
   const [step, setStep] = useState(STEPS.UPLOAD);
   const [fileName, setFileName] = useState("");
@@ -53,6 +80,7 @@ export default function CatalogImporter() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
+  const [imageWarnings, setImageWarnings] = useState([]);
 
   // Valores para aplicar en lote a las filas seleccionadas
   const [bulkCategory, setBulkCategory] = useState("");
@@ -63,9 +91,14 @@ export default function CatalogImporter() {
 
   const validCount = useMemo(
     () =>
-      rows.filter((r) => r.__selected && r.errors.length === 0 && r.categoryId)
-        .length,
-    [rows],
+      rows.filter(
+        (r) =>
+          r.__selected &&
+          r.errors.length === 0 &&
+          resolveCategoryValue(r.categoryId, categories) &&
+          (resolveCurrencyValue(r.currencyId, currencies) || defaultCurrencyId),
+      ).length,
+    [rows, categories, currencies, defaultCurrencyId],
   );
 
   // ── 4. Categoría/moneda "en común" entre lo seleccionado ───────────────
@@ -116,27 +149,34 @@ export default function CatalogImporter() {
 
       const builtRows = json.map((raw, i) => buildImportRow(raw, mapping, i));
 
-      // ── 5. Resolver moneda automáticamente ────────────────────────────
-      // Si el texto de la columna "moneda" coincide con una moneda real de
-      // la tienda, se usa esa. Si no coincide con ninguna (o no hay columna),
-      // se asigna la moneda por defecto de la tienda para TODAS las filas.
-      // La categoría nunca se resuelve así — siempre queda en manual.
-      const withCurrency = builtRows.map((row) => {
-        const matched = matchEntityByHint(row.currencyHint, currencies, [
-          "nombre",
-          "codigo",
-          "name",
-        ]);
-        const currencyId = matched
-          ? String(matched.id)
-          : defaultCurrencyId
-            ? String(defaultCurrencyId)
-            : null;
-        return { ...row, currencyId };
+      // ── 5. Resolver categoría y moneda por coincidencia EXACTA ─────────
+      // El archivo suele traer el nombre (o código) de la categoría/moneda.
+      // Si coincide con una opción real de la tienda, precargamos el id para
+      // que el usuario vea el nombre en el Select y no tenga que corregir
+      // fila por fila. Si no coincide, la categoría queda para elegir y la
+      // moneda usa la por defecto.
+      const withCatalogIds = builtRows.map((row) => {
+        const matchedCategory = matchEntityByHint(
+          row.categoryHint,
+          categories,
+          ["name", "nombre", "categoria", "id", "codigo"],
+        );
+        const matchedCurrency = matchEntityByHint(
+          row.currencyHint,
+          currencies,
+          ["nombre", "name", "codigo", "id"],
+        );
+        const categoryId = matchedCategory
+          ? getCategoryValue(matchedCategory)
+          : "";
+        const currencyId = matchedCurrency
+          ? getCurrencyValue(matchedCurrency)
+          : defaultCurrencyId;
+        return { ...row, categoryId, currencyId };
       });
 
       setFileName(file.name);
-      setRows(withCurrency);
+      setRows(withCatalogIds);
       setStep(STEPS.PREVIEW);
     } catch (err) {
       console.error(err);
@@ -210,58 +250,82 @@ export default function CatalogImporter() {
   // ── 4. Subir imágenes pendientes y construir payload final ────────────
   async function buildPayload() {
     const usable = rows.filter(
-      (r) => r.__selected && r.errors.length === 0 && r.categoryId,
+      (r) =>
+        r.__selected &&
+        r.errors.length === 0 &&
+        resolveCategoryValue(r.categoryId, categories) &&
+        (resolveCurrencyValue(r.currencyId, currencies) || defaultCurrencyId),
     );
 
+    const resolvedImages = new Map();
+    const warnings = [];
     const pending = usable.filter(
-      (r) =>
-        (r.imageFile || isRemoteImageUrl(r.imageUrl)) &&
-        (!r.imageUrl || isRemoteImageUrl(r.imageUrl)),
+      (r) => r.imageFile || isRemoteImageUrl(r.imageUrl),
     );
+
     for (let i = 0; i < pending.length; i += 5) {
       const batch = pending.slice(i, i + 5);
       await Promise.all(
         batch.map(async (row) => {
+          const fallback = isRemoteImageUrl(row.imageUrl) ? row.imageUrl : null;
+          const form = new FormData();
+          form.append("storeId", webshop?.store?.UUID ?? "");
+          if (row.imageFile) form.append("file", row.imageFile);
+          else form.append("url", row.imageUrl);
+
           try {
-            const form = new FormData();
-            if (row.imageFile) form.append("file", row.imageFile);
-            else form.append("url", row.imageUrl);
             const { data } = await axios.post(
               `/api/tienda/${webshop.store.sitioweb}/import/upload-image`,
               form,
               { withCredentials: true },
             );
-            row.imageUrl = data?.secure_url ?? null;
+            resolvedImages.set(row.__row, data?.secure_url ?? fallback);
           } catch (err) {
+            // No bloqueamos la importación: la URL original se guarda tal
+            // cual para que la imagen no se pierda, y se avisa al usuario.
             console.error("Error subiendo imagen:", row.imageName, err);
+            resolvedImages.set(row.__row, fallback);
+            if (fallback) {
+              warnings.push(
+                `Fila ${row.__row}: la imagen se guardó con su URL original.`,
+              );
+            }
           }
         }),
       );
     }
 
-    return usable.map((row) => ({
-      title: row.title,
-      caja: row.categoryId,
-      default_moneda: row.currencyId || defaultCurrencyId,
-      venta: true,
-      visible: true,
-      span: false,
-      descripcion: row.description ?? "",
-      caracteristicas: [],
-      info_sections: [],
-      combos: [],
-      product_variants: [
-        {
-          label: "",
-          attributes: {},
-          price: row.price,
-          old_price: 0,
-          stock: row.stock ?? 1,
-          image: row.imageUrl ?? null,
-          default_variant: true,
-        },
-      ],
-    }));
+    setImageWarnings(warnings);
+
+    return {
+      warnings,
+      products: usable.map((row) => ({
+        sourceRow: row.__row,
+        title: row.title,
+        caja: resolveCategoryValue(row.categoryId, categories),
+        default_moneda:
+          resolveCurrencyValue(row.currencyId, currencies) ||
+          defaultCurrencyId,
+        venta: true,
+        visible: true,
+        span: false,
+        descripcion: row.description ?? "",
+        caracteristicas: [],
+        info_sections: [],
+        combos: [],
+        product_variants: [
+          {
+            label: "",
+            attributes: {},
+            price: row.price,
+            old_price: 0,
+            stock: row.stock ?? 1,
+            image: resolvedImages.get(row.__row) ?? row.imageUrl ?? null,
+            default_variant: true,
+          },
+        ],
+      })),
+    };
   }
 
   // ── 5. Enviar a la API de importación ──────────────────────────────────
@@ -277,7 +341,7 @@ export default function CatalogImporter() {
 
     setSubmitting(true);
     try {
-      const products = await buildPayload();
+      const { products } = await buildPayload();
 
       const { data } = await axios.post(
         `/api/tienda/${webshop.store.sitioweb}/import`,
@@ -304,13 +368,14 @@ export default function CatalogImporter() {
     setRows([]);
     setImageFiles(new Map());
     setResult(null);
+    setImageWarnings([]);
   }
 
   return (
-    <div className="hidden lg:flex flex-col gap-4 bg-card border border-border rounded-2xl p-5 max-w-6xl mx-auto">
+    <div className="hidden lg:flex flex-col gap-4 bg-card border border-border rounded-xl p-5 max-w-6xl mx-auto">
       {/* ── PASO 1: Upload ── */}
       {step === STEPS.UPLOAD && (
-        <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-2xl py-14 cursor-pointer hover:border-primary/40 hover:bg-accent/20 transition-colors">
+        <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-xl py-14 cursor-pointer hover:border-primary/40 hover:bg-accent/20 transition-colors">
           <input
             type="file"
             accept=".xlsx,.xls,.csv"
@@ -344,14 +409,21 @@ export default function CatalogImporter() {
               Aplicar a {selectedCount} seleccionados:
             </span>
             <div className="flex items-center gap-2">
-              <Select value={bulkCategory} onValueChange={setBulkCategory}>
+              <Select
+                items={categoryItems}
+                value={bulkCategory}
+                onValueChange={setBulkCategory}
+              >
                 <SelectTrigger className="h-8 w-36 text-xs">
                   <SelectValue placeholder="Categoría" />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.nombre ?? c.name}
+                  {categories.map((c, index) => (
+                    <SelectItem
+                      key={getCategoryValue(c) || `categoria-${index}`}
+                      value={getCategoryValue(c)}
+                    >
+                      {getCategoryLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -361,14 +433,21 @@ export default function CatalogImporter() {
               </Button>
             </div>
             <div className="flex items-center gap-2">
-              <Select value={bulkCurrency} onValueChange={setBulkCurrency}>
+              <Select
+                items={currencyItems}
+                value={bulkCurrency}
+                onValueChange={setBulkCurrency}
+              >
                 <SelectTrigger className="h-8 w-36 text-xs">
                   <SelectValue placeholder="Moneda" />
                 </SelectTrigger>
                 <SelectContent>
-                  {currencies.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.nombre ?? c.codigo ?? c.name}
+                  {currencies.map((c, index) => (
+                    <SelectItem
+                      key={getCurrencyValue(c) || `moneda-${index}`}
+                      value={getCurrencyValue(c)}
+                    >
+                      {getCurrencyLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -435,6 +514,14 @@ export default function CatalogImporter() {
                 <p key={i}>
                   Fila {e.row} — {e.title || "(sin nombre)"}: {e.message}
                 </p>
+              ))}
+            </div>
+          )}
+
+          {imageWarnings.length > 0 && (
+            <div className="text-left max-w-md mx-auto bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 space-y-1 max-h-32 overflow-auto">
+              {imageWarnings.map((warning, i) => (
+                <p key={i}>{warning}</p>
               ))}
             </div>
           )}

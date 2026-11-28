@@ -43,19 +43,33 @@ function isTransientAuthError(error) {
   );
 }
 
+async function getUserWithTimeout(supabase, timeoutMs = 8000) {
+  return Promise.race([
+    supabase.auth.getUser(),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("getUser timeout")), timeoutMs),
+    ),
+  ]);
+}
+
 export async function getServerUser() {
   try {
     const supabase = await createServerClient();
 
+    // Reintento simple ante errores transitorios de red/timeout.
+    let result;
+    try {
+      result = await getUserWithTimeout(supabase);
+    } catch {
+      result = await getUserWithTimeout(supabase);
+    }
+    if (result?.error && isTransientAuthError(result.error)) {
+      result = await getUserWithTimeout(supabase).catch(() => result);
+    }
     const {
       data: { user },
       error,
-    } = await Promise.race([
-      supabase.auth.getUser(),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("getUser timeout")), 8000),
-      ),
-    ]);
+    } = result;
 
     if (error) {
       if (isInvalidSessionError(error)) {

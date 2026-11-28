@@ -128,35 +128,38 @@ export async function POST(request) {
 
     // Obtener info de la tienda (necesaria para email y notificación)
     const { data: storeInfo, error: storeInfoError } = await supabase
-      .from("Sitios")
-      .select("name, UUID")
-      .eq("UUID", store_id)
+      .from("stores")
+      .select("name, id_uuid")
+      .eq("id_uuid", store_id)
       .maybeSingle();
 
     if (storeInfoError) return err(storeInfoError.message, 500);
 
-    // ── Caso A: usuario ya existe → membresía activa inmediata ──────────────
+    // ── Caso A: usuario ya existe → invitación pendiente (miembro aprueba) ──
     if (existingUser) {
-      // Crear membresía activa
-      const { error: memberInsertError } = await supabase
-        .from("store_members")
+      // Comprobar que no hay invitación pendiente para el mismo correo en esta tienda
+      const { data: pendingInvite, error: pendingInviteError } = await supabase
+        .from("team_invites")
+        .select("id")
+        .eq("store_id", store_id)
+        .ilike("email", email)
+        .eq("status", "pending")
+        .maybeSingle();
+
+      if (pendingInviteError) return err(pendingInviteError.message, 500);
+      if (pendingInvite) return err("Ya hay una invitación pendiente para ese correo", 409);
+
+      const { error: inviteInsertError } = await supabase
+        .from("team_invites")
         .insert({
           store_id,
-          user_id: existingUser.id,
-          store_role: role,
-          active: true,
+          email,
+          role,
+          status: "pending",
           invited_by: user.id,
         });
 
-      if (memberInsertError) return err(memberInsertError.message, 500);
-
-      // Actualizar role global a "manager" si era "user"
-      if (existingUser.role === "user") {
-        await supabase
-          .from("user")
-          .update({ role: "manager" })
-          .eq("id", existingUser.id);
-      }
+      if (inviteInsertError) return err(inviteInsertError.message, 500);
 
       // Cancelar cualquier owner_request pendiente del usuario
       await supabase
@@ -166,19 +169,20 @@ export async function POST(request) {
         .eq("status", "pending");
 
       // Notificación in-app
-      const notificationMessage = `Ya podés trabajar en "${storeInfo?.name ?? "tu tienda"}" como ${role}. ¡Accedé ahora!`;
-      const { error: notificationError } = await supabase.from("Notification").insert({
-        userID: existingUser.id,
-        mensaje: notificationMessage,
-        link: "/",
+      const notificationMessage = `Te invitaron a trabajar en "${storeInfo?.name ?? "tu tienda"}" como ${role}. Abre RouAdmin → Bienvenido para aceptar la invitación.`;
+      const { error: notificationError } = await supabase.from("notifications").insert({
+        user_id: existingUser.id,
+        message: notificationMessage,
+        link: "/welcome",
+        is_read: false,
       });
       if (notificationError) {
         console.error("No se pudo guardar la notificación de invitación:", notificationError);
       } else {
         await sendPushToUser(existingUser.id, {
-          title: "Te agregaron a una tienda",
+          title: "Te invitaron a una tienda",
           body: notificationMessage,
-          link: "/",
+          link: "/welcome",
         });
       }
 
@@ -187,22 +191,45 @@ export async function POST(request) {
         store_id,
         user_id: user.id,
         store_role: self.store_role,
-        action: "member.invite_direct", // distingue del flujo por email
-        entity: "store_members",
-        entity_id: existingUser.id,
+        action: "member.invite",
+        entity: "team_invites",
+        entity_id: email,
         payload: { email, role, user_existed: true },
       });
 
-      // Email de bienvenida
-      await sendInviteEmail({
-        to: email,
-        storeName: storeInfo?.name ?? "tu tienda",
-        role,
-        storeId: store_id,
-      });
+      // Email de bienvenida (no bloquea el flujo si Resend no está configurado)
+      try {
+        await sendInviteEmail({
+          to: email,
+          storeName: storeInfo?.name ?? "tu tienda",
+          role,
+          storeId: store_id,
+        });
+      } catch (emailError) {
+        console.warn(
+          "[team/route] No se pudo enviar el email de invitación:",
+          emailError?.message,
+        );
+      }
 
-      return NextResponse.json({ message: "Usuario agregado a la tienda" });
+      return NextResponse.json({
+        message: "Invitación enviada. El usuario debe aceptarla desde /welcome.",
+        email_sent: false,
+      });
     }
+
+    // Caso B: el usuario aún no tiene cuenta → invitación pendiente con email.
+    // Cuando se registre, irá a /welcome y podrá aceptar la invitación.
+    const { error: inviteInsertError } = await supabase
+      .from("team_invites")
+      .insert({
+        store_id,
+        email,
+        role,
+        status: "pending",
+        invited_by: user.id,
+      });
+    if (inviteInsertError) return err(inviteInsertError.message, 500);
 
     // Audit log
     await supabase.from("audit_log").insert({
@@ -215,15 +242,25 @@ export async function POST(request) {
       payload: { email, role, user_existed: false },
     });
 
-    // Email de invitación
-    await sendInviteEmail({
-      to: email,
-      storeName: storeInfo?.name ?? "tu tienda",
-      role,
-      storeId: store_id,
-    });
+    // Email de invitación (no bloquea si Resend no está configurado)
+    try {
+      await sendInviteEmail({
+        to: email,
+        storeName: storeInfo?.name ?? "tu tienda",
+        role,
+        storeId: store_id,
+      });
+    } catch (emailError) {
+      console.warn(
+        "[team/route] No se pudo enviar el email de invitación:",
+        emailError?.message,
+      );
+    }
 
-    return NextResponse.json({ message: "Invitación enviada" });
+    return NextResponse.json({
+      message: "Invitación enviada",
+      email_sent: false,
+    });
   } catch (e) {
     return err(e.message, 500);
   }

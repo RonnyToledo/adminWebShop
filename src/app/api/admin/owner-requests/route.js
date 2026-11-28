@@ -148,10 +148,11 @@ export async function POST(request) {
 
       // Notificar usuario de aprobación
       const notificationMessage = `¡Felicidades! Tu solicitud para crear la tienda "${ownerRequest.store_name}" fue aprobada.`;
-      const { error: notificationError } = await supabase.from("Notification").insert({
-        userID: ownerRequest.user_id,
-        mensaje: notificationMessage,
+      const { error: notificationError } = await supabase.from("notifications").insert({
+        user_id: ownerRequest.user_id,
+        message: notificationMessage,
         link: "/",
+        is_read: false,
       });
       if (notificationError) {
         console.error("No se pudo guardar la notificación de aprobación:", notificationError);
@@ -165,10 +166,11 @@ export async function POST(request) {
     } else {
       // Notificar rechazo
       const notificationMessage = `Tu solicitud para crear tienda fue rechazada. Razón: ${rejection_reason || "No especificada"}`;
-      const { error: notificationError } = await supabase.from("Notification").insert({
-        userID: ownerRequest.user_id,
-        mensaje: notificationMessage,
+      const { error: notificationError } = await supabase.from("notifications").insert({
+        user_id: ownerRequest.user_id,
+        message: notificationMessage,
         link: "/",
+        is_read: false,
       });
       if (notificationError) {
         console.error("No se pudo guardar la notificación de rechazo:", notificationError);

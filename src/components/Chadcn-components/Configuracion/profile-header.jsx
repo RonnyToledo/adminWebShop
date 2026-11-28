@@ -43,7 +43,7 @@ function UploadPiece({
   return (
     <ImageUploadWithProps setImageNew={setStore} campo={campo}>
       <div
-        className={`rounded-2xl border border-border bg-card overflow-hidden ${square ? "w-full max-w-[16rem]" : ""}`}
+        className={`rounded-xl border border-border bg-card overflow-hidden ${square ? "w-full max-w-[16rem]" : ""}`}
       >
         <div className="flex items-start justify-between px-4 pt-4">
           <div>

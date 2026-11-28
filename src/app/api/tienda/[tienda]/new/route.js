@@ -12,14 +12,14 @@ export async function POST(request, { params }) {
 
     const data = await request.formData();
     const { error } = await supabase
-      .from("Sitios")
+      .from("stores")
       .update([
         {
           color: data.get("color"),
         },
       ])
       .select()
-      .eq("sitioweb", params.tienda);
+      .eq("slug", params.tienda);
 
     if (error) {
       console.error(error);

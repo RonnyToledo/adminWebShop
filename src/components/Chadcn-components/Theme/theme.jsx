@@ -299,7 +299,7 @@ export default function Theme({ ThemeContext, initialData }) {
                                 className="w-10 h-10 rounded-lg"
                                 style={{ backgroundColor: c.value }}
                               />
-                              <span className="text-[10px] text-muted-foreground w-12 text-center leading-tight">
+                              <span className="text-[11px] text-muted-foreground w-12 text-center leading-tight">
                                 {c.label}
                               </span>
                             </button>
@@ -493,7 +493,7 @@ export default function Theme({ ThemeContext, initialData }) {
                           className="w-3 h-3"
                           style={{ color: effectiveColor }}
                         />
-                        <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+                        <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
                           Novedades
                         </span>
                       </div>
@@ -585,7 +585,7 @@ function ClassicPreview({ color, minimalista }) {
             "grid-cols-1",
           )}
         >
-          <Skeleton className={cn("w-full rounded-md", "aspect-[4/3]")} />
+          <Skeleton className={cn("w-full rounded-md", "aspect-4/3")} />
           <div className="space-y-1.5">
             <Skeleton className="w-full h-3 rounded" />
             <Skeleton className="w-2/3 h-2.5 rounded" />

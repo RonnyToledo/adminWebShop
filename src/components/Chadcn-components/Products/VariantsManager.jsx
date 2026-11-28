@@ -168,7 +168,7 @@ function CollapsibleSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border border-border rounded-2xl overflow-hidden bg-card">
+    <div className="border border-border rounded-xl overflow-hidden bg-card">
       <button
         type="button"
         onClick={() => setOpen((x) => !x)}
@@ -179,7 +179,7 @@ function CollapsibleSection({
           <span className="text-sm font-semibold text-foreground">{title}</span>
           {summary && (
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${accent ?? "bg-secondary text-muted-foreground"}`}
+              className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${accent ?? "bg-secondary text-muted-foreground"}`}
             >
               {summary}
             </span>
@@ -325,7 +325,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
   return (
     <div>
       {displaySrc ? (
-        <div className="relative aspect-square rounded-2xl overflow-hidden border border-border bg-secondary group">
+        <div className="relative aspect-square rounded-xl overflow-hidden border border-border bg-secondary group">
           <ProductImage src={displaySrc} alt="Variante" sizes="180px" />
           <div className="absolute inset-0 bg-foreground/0 group-hover:bg-foreground/30 transition-colors flex items-end justify-between gap-1 p-2">
             <button
@@ -351,7 +351,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
             </button>
           </div>
           {previewUrl && (
-            <span className="absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
+            <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
               Sin guardar
             </span>
           )}
@@ -367,7 +367,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
           }}
           onDragLeave={() => setIsDragging(false)}
           className={cn(
-            "aspect-square w-full rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
+            "aspect-square w-full rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
             isDragging
               ? "border-primary bg-primary/5"
               : "border-border bg-secondary/30 hover:bg-accent/40 hover:border-primary/40",
@@ -559,12 +559,12 @@ function QuantityDiscounts({ variantId, productId, discounts = [], onChange }) {
           <BarChart2 size={11} />
           Descuentos por cantidad
           {discounts.length > 0 && (
-            <span className="bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 rounded-full font-medium">
+            <span className="bg-primary/10 text-primary text-[11px] px-1.5 py-0.5 rounded-full font-medium">
               {discounts.length}
             </span>
           )}
           {discounts.length === 0 && (
-            <span className="text-[10px] text-muted-foreground/60">
+            <span className="text-[11px] text-muted-foreground/60">
               (opcional)
             </span>
           )}
@@ -591,7 +591,7 @@ function QuantityDiscounts({ variantId, productId, discounts = [], onChange }) {
                 {["Mín.", "Máx.", "Tipo", "Valor", ""].map((h, i) => (
                   <span
                     key={i}
-                    className="text-[10px] uppercase tracking-wide text-muted-foreground"
+                    className="text-[11px] uppercase tracking-wide text-muted-foreground"
                   >
                     {h}
                   </span>
@@ -724,7 +724,7 @@ function ForcePriceRow({ moneda, config, onChange }) {
         )}
       </div>
       {invalid && (
-        <p className="text-[10px] text-destructive pl-[72px]">
+        <p className="text-[11px] text-destructive pl-[72px]">
           Ingresá un precio mayor que 0
         </p>
       )}
@@ -777,12 +777,12 @@ function ForcePriceSection({
           <Coins size={11} />
           Precio por moneda
           {activeOverrides > 0 && (
-            <span className="bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 rounded-full font-medium">
+            <span className="bg-primary/10 text-primary text-[11px] px-1.5 py-0.5 rounded-full font-medium">
               {activeOverrides}
             </span>
           )}
           {activeOverrides === 0 && (
-            <span className="text-[10px] text-muted-foreground/60">
+            <span className="text-[11px] text-muted-foreground/60">
               (opcional)
             </span>
           )}
@@ -909,7 +909,7 @@ function VariantRow({
               {qdCount > 0 && (
                 <>
                   <span className="text-muted-foreground/40 text-xs">·</span>
-                  <span className="text-[10px] text-primary">
+                  <span className="text-[11px] text-primary">
                     {qdCount} desc.
                   </span>
                 </>
@@ -917,13 +917,13 @@ function VariantRow({
               {localBlob && (
                 <>
                   <span className="text-muted-foreground/40 text-xs">·</span>
-                  <span className="text-[10px] text-amber-600">foto ↑</span>
+                  <span className="text-[11px] text-amber-600">foto ↑</span>
                 </>
               )}
               {normalizedImage && !localBlob && (
                 <>
                   <span className="text-muted-foreground/40 text-xs">·</span>
-                  <span className="text-[10px] text-primary">📷</span>
+                  <span className="text-[11px] text-primary">📷</span>
                 </>
               )}
             </div>
@@ -931,7 +931,7 @@ function VariantRow({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span
-            className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${stockBadge.cls}`}
+            className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${stockBadge.cls}`}
           >
             {stockBadge.label}
           </span>
@@ -1051,7 +1051,7 @@ function AttributeEditor({
   return (
     <div
       className={cn(
-        "relative border-2 rounded-2xl overflow-hidden transition-all",
+        "relative border-2 rounded-xl overflow-hidden transition-all",
         type === "color"
           ? "border-purple-200 bg-gradient-to-br from-purple-50/40 to-transparent"
           : "border-border bg-gradient-to-br from-accent/20 to-transparent",
@@ -1065,7 +1065,7 @@ function AttributeEditor({
           </span>
           <span
             className={cn(
-              "inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full",
+              "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
               type === "color"
                 ? "bg-purple-100 text-purple-700"
                 : "bg-primary/10 text-primary",
@@ -1082,7 +1082,7 @@ function AttributeEditor({
             )}
           </span>
           {values.length > 0 && (
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[11px] text-muted-foreground">
               {values.length} {values.length === 1 ? "valor" : "valores"}
             </span>
           )}
@@ -1161,7 +1161,7 @@ function AttributeEditor({
         {/* Quick adds desde preset */}
         {type === "text" && values.length === 0 && preset && (
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground self-center mr-1">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground self-center mr-1">
               Sugerencias:
             </span>
             {preset.values.map((pv) => (
@@ -1535,7 +1535,7 @@ export default function VariantsManager({
         )}
 
         {/* Toggle para activar variantes múltiples */}
-        <div className="relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3.5 border-2 border-dashed border-primary/30 rounded-2xl bg-gradient-to-br from-primary/5 to-transparent">
+        <div className="relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3.5 border-2 border-dashed border-primary/30 rounded-xl bg-gradient-to-br from-primary/5 to-transparent">
           <div className="flex items-start gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
               <Layers size={16} />
@@ -1616,7 +1616,7 @@ export default function VariantsManager({
               <p className="text-lg font-bold text-foreground leading-none">
                 {val}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-1">{label}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">{label}</p>
             </div>
           ))}
         </div>
@@ -1701,7 +1701,7 @@ export default function VariantsManager({
             </div>
             {unusedSuggestions.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground self-center mr-1">
+                <span className="text-[11px] uppercase tracking-wider text-muted-foreground self-center mr-1">
                   Sugerencias:
                 </span>
                 {unusedSuggestions.map((s) => (
@@ -1741,7 +1741,7 @@ export default function VariantsManager({
             {/* Divisor explicativo */}
             <div className="flex items-center gap-2 pb-1">
               <div className="h-px flex-1 bg-border" />
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
                 Variantes secundarias
               </span>
               <div className="h-px flex-1 bg-border" />

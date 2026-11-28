@@ -2,7 +2,7 @@
 
 import { ExternalLink, Globe, Loader2 } from "lucide-react";
 import useSWR from "swr";
-
+import Image from "next/image";
 const fetcher = (url) =>
   fetch(url).then((res) => {
     if (!res.ok) throw new Error("Failed to fetch");
@@ -55,7 +55,7 @@ function LinkPreviewCard({ url }) {
     >
       {data.image && (
         <div className="relative block w-24 shrink-0 bg-muted">
-          <img
+          <Image
             src={data.image || "/placeholder.svg"}
             alt={data.title || "Link preview"}
             className="h-full w-full object-cover"
@@ -69,7 +69,7 @@ function LinkPreviewCard({ url }) {
       <div className="flex flex-1 flex-col justify-center gap-1 p-3 min-w-0">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {data.favicon && (
-            <img
+            <Image
               src={data.favicon || "/placeholder.svg"}
               alt=""
               className="h-4 w-4 rounded-sm"
@@ -168,6 +168,8 @@ function splitHTMLByLinks(html) {
   return segments;
 }
 
+import { sanitizeBlogHtml } from "@/lib/sanitize-html";
+
 function styledHTML(html) {
   return html.replace(
     /<a\s([^>]*href=["'](?:https?:\/\/[^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi,
@@ -176,21 +178,21 @@ function styledHTML(html) {
 }
 
 export function HTMLPreviewWithLinkPreviews({ html }) {
-  const segments = splitHTMLByLinks(html);
-  return (
-    <div>
-      {segments.map((segment, i) => (
-        <div key={i}>
-          {/* Render the HTML chunk */}
-          <div
-            className="prose prose-slate dark:prose-invert max-w-none"
-            dangerouslySetInnerHTML={{ __html: styledHTML(segment.html) }}
-          />
+  const segments = splitHTMLByLinks(sanitizeBlogHtml(html));
+  return;
 
-          {/* Inline link preview card right after */}
-          {segment.linkUrl && <LinkPreviewCard url={segment.linkUrl} />}
-        </div>
-      ))}
-    </div>
-  );
+  {
+    segments.map((segment, i) => (
+      <div key={i}>
+        {/* Render the HTML chunk */}
+        <div
+          className="prose prose-slate dark:prose-invert max-w-none"
+          dangerouslySetInnerHTML={{ __html: styledHTML(segment.html) }}
+        />
+
+        {/* Inline link preview card right after */}
+        {segment.linkUrl && <LinkPreviewCard url={segment.linkUrl} />}
+      </div>
+    ));
+  }
 }

@@ -18,6 +18,7 @@
 // }
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase";
 
 const STORAGE_KEY = "rmu_accounts";
@@ -44,6 +45,7 @@ export function useAccountSwitcher() {
   const [activeId, setActiveId] = useState(null);
   const [switching, setSwitching] = useState(false);
   const supabase = useRef(null);
+  const router = useRouter();
 
   // Inicializar
   useEffect(() => {
@@ -147,8 +149,27 @@ export function useAccountSwitcher() {
         }
 
         setActiveId(accountId);
-        // Reload limpio para que MyProvider reinicie el contexto de tienda
-        window.location.assign("/");
+        // Guard de cambios sin guardar: "/configuracion" y similares pintan un
+        // chip "Cambios sin guardar" mientras hay ediciones pendientes. Si existe,
+        // pedimos confirmación explícita (y recargamos) para no descartar
+        // ediciones silenciosamente NI dejar la UI con datos de otra cuenta.
+        const dirty =
+          typeof document !== "undefined" &&
+          document.body?.innerText.includes("Cambios sin guardar");
+        if (dirty) {
+          const proceed = window.confirm(
+            "Tienes cambios sin guardar en esta página. ¿Cambiar de cuenta sin guardar?",
+          );
+          if (!proceed) {
+            setSwitching(false);
+            return;
+          }
+        }
+        // Navegación SPA: remonta el layout con la nueva sesión SIN disparar
+        // el beforeunload nativo (SPA route change, no recarga real).
+        setSwitching(false);
+        router.replace("/");
+        router.refresh();
       } catch (err) {
         const invalidSession =
           [
@@ -169,7 +190,7 @@ export function useAccountSwitcher() {
         throw err;
       }
     },
-    [accounts, activeId],
+    [accounts, activeId, router],
   );
 
   /**
@@ -195,28 +216,6 @@ export function useAccountSwitcher() {
     [activeId],
   );
 
-  /**
-   * Actualiza los tokens de la cuenta activa (llamar tras token refresh).
-   */
-  const refreshActiveTokens = useCallback(async () => {
-    const {
-      data: { session },
-    } = await supabase.current.auth.getSession();
-    if (!session || !activeId) return;
-
-    setAccounts((prev) =>
-      prev.map((a) =>
-        a.id === activeId
-          ? {
-              ...a,
-              access_token: session.access_token,
-              refresh_token: session.refresh_token,
-            }
-          : a,
-      ),
-    );
-  }, [activeId]);
-
   return {
     accounts,
     activeId,
@@ -224,6 +223,5 @@ export function useAccountSwitcher() {
     registerAccount,
     switchTo,
     removeAccount,
-    refreshActiveTokens,
   };
 }

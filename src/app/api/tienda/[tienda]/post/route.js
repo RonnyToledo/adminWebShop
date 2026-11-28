@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
+import { can } from "@/lib/permissions";
 import {
   DestroyImage,
   UploadNewImage,
@@ -38,19 +39,23 @@ async function assertStoreAccess(supabase, userId, storeId) {
 
   const { data: membership, error: memberError } = await supabase
     .from("store_members")
-    .select("store_id")
+    .select("store_id, store_role, active")
     .eq("user_id", userId)
     .eq("store_id", storeId)
+    .eq("active", true)
     .maybeSingle();
 
   if (memberError) throw memberError;
-  if (membership) return;
+  if (membership) {
+    if (can(membership.store_role, "write")) return;
+    throw routeError("Tu rol no tiene permiso para administrar el blog.", 403);
+  }
 
   const { data: legacyStore, error: legacyError } = await supabase
-    .from("Sitios")
-    .select("UUID")
-    .eq("UUID", storeId)
-    .eq("Editor", userId)
+    .from("stores")
+    .select("UUID:id_uuid")
+    .eq("id_uuid", storeId)
+    .eq("editor_id", userId)
     .maybeSingle();
 
   if (legacyError) throw legacyError;

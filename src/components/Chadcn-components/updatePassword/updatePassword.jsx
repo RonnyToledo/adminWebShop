@@ -336,9 +336,6 @@ export default function UpdatePassword() {
                   onChange={(e) => setPassword(e.target.value)}
                   onFocus={() => setFocused("password")}
                   onBlur={() => setFocused(null)}
-                  onCopy={(e) => e.preventDefault()}
-                  onCut={(e) => e.preventDefault()}
-                  onContextMenu={(e) => e.preventDefault()}
                   placeholder="••••••••"
                   required
                   className={`w-full bg-secondary/50 rounded-xl px-4 py-3.5 pr-12 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none border transition-all duration-200 ${
@@ -383,7 +380,7 @@ export default function UpdatePassword() {
                             )}
                           </div>
                           <span
-                            className={`text-[10px] transition-colors duration-200 ${
+                            className={`text-[11px] transition-colors duration-200 ${
                               r.ok ? "text-primary" : "text-muted-foreground/60"
                             }`}
                           >
@@ -417,9 +414,6 @@ export default function UpdatePassword() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   onFocus={() => setFocused("confirm")}
                   onBlur={() => setFocused(null)}
-                  onCopy={(e) => e.preventDefault()}
-                  onCut={(e) => e.preventDefault()}
-                  onContextMenu={(e) => e.preventDefault()}
                   placeholder="••••••••"
                   required
                   className={`w-full bg-secondary/50 rounded-xl px-4 py-3.5 pr-12 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none border transition-all duration-200 ${

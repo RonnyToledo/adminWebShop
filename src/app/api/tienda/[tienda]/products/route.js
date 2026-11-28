@@ -5,9 +5,42 @@ import {
   DestroyImage,
   UploadNewImage,
 } from "@/components/globalFunction/imagesMove";
-import { GeminiAsk } from "@/hooks/gemini";
+import { askGemini } from "@/lib/gemini-server";
+import { getDarkDominantColor } from "@/lib/color/get-dark-dominant-color";
+import { requireStoreAccess } from "@/lib/store-membership";
 
 const FORCE_PRICE_MODES = new Set(["default", "fixed", "disabled"]);
+
+/**
+ * Calcula y adjunta el color de énfasis de cada variante a partir de su
+ * imagen. En creación se recalcula siempre; en edición solo cuando la imagen
+ * cambió o la variante todavía no tiene color guardado.
+ */
+async function withVariantColors(variants, previousById = null) {
+  return Promise.all(
+    variants.map(async (variant) => {
+      const image =
+        typeof variant.image === "string" ? variant.image.trim() : "";
+      const previous = previousById?.get(variant.id) ?? null;
+      const previousColor = variant.color ?? previous?.color ?? null;
+
+      if (!image) {
+        return { ...variant, color: null };
+      }
+
+      const imageChanged = !previous || image !== (previous.image ?? "");
+      if (!imageChanged && previousColor) {
+        return { ...variant, color: previousColor };
+      }
+
+      const extracted = await getDarkDominantColor(image);
+      return {
+        ...variant,
+        color: extracted || previousColor || null,
+      };
+    }),
+  );
+}
 
 function sanitizeForcePrice(raw) {
   if (!raw || typeof raw !== "object") return {};
@@ -66,15 +99,40 @@ function parseNullableIsoDate(raw, fieldName) {
   return parsed.toISOString();
 }
 
-async function getAuthenticatedSupabase() {
-  const { supabase } = await requireRouteUser();
-  return supabase;
-}
-
 export async function GET() {
   try {
-    const supabase = await getAuthenticatedSupabase();
-    const { data: tienda, error } = await supabase.from("Sitios").select("*");
+    const { supabase, user } = await requireRouteUser();
+
+    const { data: memberships, error: memberError } = await supabase
+      .from("store_members")
+      .select("store_id")
+      .eq("user_id", user.id)
+      .eq("active", true);
+
+    if (memberError)
+      return NextResponse.json({ message: memberError.message }, { status: 500 });
+
+    const legacy = await supabase
+      .from("stores")
+      .select("UUID:id_uuid")
+      .eq("editor_id", user.id);
+
+    const allowedIds = [
+      ...new Set([
+        ...((memberships ?? []).map((m) => m.store_id)),
+        ...(((legacy.data ?? []).map((s) => s.UUID)) ?? []),
+      ]),
+    ];
+
+    if (allowedIds.length === 0) {
+      return NextResponse.json([]);
+    }
+
+    const { data: tienda, error } = await supabase
+      .from("stores")
+      .select("*")
+      .in("id_uuid", allowedIds);
+
     if (error)
       return NextResponse.json({ message: error.message }, { status: 500 });
 
@@ -139,23 +197,31 @@ export async function POST(request) {
       variantUrlMap.has(v.id) ? { ...v, image: variantUrlMap.get(v.id) } : v,
     );
 
+    variants = await withVariantColors(variants);
+
     const combosRaw = data.get("combos");
 
     let descripcion = data.get("descripcion") ?? "";
 
     try {
       const infoSections = parseFormJSON(data, "info_sections", []);
-
-      if (infoSections.length > 0) {
-        const result = await GeminiAsk(
-          `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(infoSections)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
+      const sectionsWithContent = (Array.isArray(infoSections) ? infoSections : [])
+        .filter(
+          (section) =>
+            section &&
+            typeof section.content === "string" &&
+            section.content.trim().length > 0,
         );
-        console.info("GeminiAsk result:", result);
-        if (result && typeof result === "string") {
-          descripcion = result;
+
+      if (sectionsWithContent.length > 0) {
+        const result = await askGemini(
+          `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(sectionsWithContent)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
+        );
+        if (result && typeof result === "string" && result.trim()) {
+          descripcion = result.trim();
         }
       } else {
-        descripcion = "";
+        descripcion = String(descripcion).trim();
       }
     } catch (err) {
       console.error("⚠️ Gemini falló, usando descripción base:", err);
@@ -206,6 +272,7 @@ export async function POST(request) {
         old_price: Number(v.old_price) || 0,
         stock: Number(v.stock) || 0,
         image: v.image ?? null,
+        color: v.color ?? null,
         default_variant: !!v.default_variant,
         force_price: sanitizeForcePrice(v.force_price),
       }));
@@ -214,7 +281,7 @@ export async function POST(request) {
         .from("product_variants")
         .insert(upsertData)
         .select(
-          "id, label, attributes, price, old_price, stock, image, default_variant, force_price",
+          "id, label, attributes, price, old_price, stock, image, color, default_variant, force_price",
         );
 
       if (varErr) {
@@ -303,13 +370,43 @@ export async function POST(request) {
 export async function PUT(request) {
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
     const data = await request.formData();
     const products = JSON.parse(data.get("products"));
+
+    // Autorización: el usuario debe tener permiso de escritura en todas las
+    // tiendas dueñas de estos productos.
+    const productIds = (products ?? [])
+      .map((p) => p?.productId)
+      .filter(Boolean);
+
+    if (productIds.length === 0) {
+      return NextResponse.json(
+        { message: "No hay productos para actualizar" },
+        { status: 400 },
+      );
+    }
+
+    const { data: stores, error: storesError } = await supabase
+      .from("products")
+      .select("store_id")
+      .in("product_id", productIds);
+
+    if (storesError) {
+      return NextResponse.json({ message: storesError.message }, { status: 500 });
+    }
+
+    const storeIds = [...new Set((stores ?? []).map((s) => s.store_id).filter(Boolean))];
+    const access = await requireStoreAccess(supabase, user.id, storeIds, "write");
+    if (!access.granted) {
+      return NextResponse.json({ message: access.message }, { status: access.status });
+    }
+
     await updateProductsInBatches(supabase, products, 10);
     return NextResponse.json({
       message: "Productos y variantes actualizados correctamente.",
@@ -325,8 +422,9 @@ export async function PUT(request) {
 export async function DELETE(request) {
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
@@ -339,6 +437,24 @@ export async function DELETE(request) {
     const values = JSON.parse(valuesRaw);
     if (!Array.isArray(values) || values.length === 0)
       return NextResponse.json({ message: "Array vacío" }, { status: 400 });
+
+    // Autorización: el usuario debe tener permiso de escritura en todas las
+    // tiendas dueñas de los productos a eliminar.
+    const productIds = values.map((v) => v.productId).filter(Boolean);
+    const { data: stores, error: storesError } = await supabase
+      .from("products")
+      .select("store_id")
+      .in("product_id", productIds);
+
+    if (storesError) {
+      return NextResponse.json({ message: storesError.message }, { status: 500 });
+    }
+
+    const storeIds = [...new Set((stores ?? []).map((s) => s.store_id).filter(Boolean))];
+    const access = await requireStoreAccess(supabase, user.id, storeIds, "delete");
+    if (!access.granted) {
+      return NextResponse.json({ message: access.message }, { status: access.status });
+    }
 
     // Las imágenes a limpiar en Cloudinary solo pueden venir de las
     // variantes (Products ya no guarda image/imagesecondary).
@@ -354,9 +470,9 @@ export async function DELETE(request) {
     const ids = values.map((v) => v.productId).filter(Boolean);
     await supabase.from("product_variants").delete().in("product_id", ids);
     const { error } = await supabase
-      .from("Products")
+      .from("products")
       .delete()
-      .in("productId", ids);
+      .in("product_id", ids);
     if (error)
       return NextResponse.json({ message: error.message }, { status: 500 });
 
@@ -387,19 +503,19 @@ async function updateProductsInBatches(supabase, products, batchSize = 10) {
         } = item;
 
         const { error: productError } = await supabase
-          .from("Products")
+          .from("products")
           .update({
             title,
-            descripcion,
-            favorito,
-            order,
-            caja,
+            description: descripcion,
+            favorite: favorito,
+            sort_order: order,
+            category_id: caja,
             visible,
             span,
-            venta,
-            default_moneda,
+            for_sale: venta,
+            default_currency_id: default_moneda,
           })
-          .eq("productId", productId);
+          .eq("product_id", productId);
 
         if (productError) {
           throw productError;
@@ -414,6 +530,7 @@ async function updateProductsInBatches(supabase, products, batchSize = 10) {
             old_price: v.old_price ?? null,
             stock: v.stock ?? 0,
             image: v.image ?? null,
+            color: v.color ?? null,
             default_variant: !!v.default_variant,
             attributes: v.attributes ?? {},
             updated_at: new Date().toISOString(),

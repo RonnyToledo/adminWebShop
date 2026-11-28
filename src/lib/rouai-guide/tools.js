@@ -20,7 +20,9 @@ function getValidatedUserImageUrl(value, userImageUrls) {
     const parsedUrl = new URL(imageUrl);
     if (
       !["http:", "https:"].includes(parsedUrl.protocol) ||
-      !userImageUrls.some((candidate) => new URL(candidate).href === parsedUrl.href)
+      !userImageUrls.some(
+        (candidate) => new URL(candidate).href === parsedUrl.href,
+      )
     ) {
       return {
         error:
@@ -41,11 +43,13 @@ const productInfoSectionsField = {
     properties: {
       label: {
         type: "STRING",
-        description: "Título breve de la sección, por ejemplo Origen o Graduación alcohólica",
+        description:
+          "Título breve de la sección, por ejemplo Origen o Graduación alcohólica",
       },
       content: {
         type: "STRING",
-        description: "Información breve y clara para mostrar en la ficha del producto",
+        description:
+          "Información breve y clara para mostrar en la ficha del producto",
       },
     },
     required: ["label", "content"],
@@ -78,7 +82,10 @@ const ACTION_TOOLS = [
     parameters: {
       type: "OBJECT",
       properties: {
-        categoryId: { ...textField, description: "ID de una categoría del catálogo autorizado" },
+        categoryId: {
+          ...textField,
+          description: "ID de una categoría del catálogo autorizado",
+        },
         name: { ...textField, description: "Nombre propuesto" },
         description: { ...textField, description: "Descripción propuesta" },
         imageUrl: imageUrlField,
@@ -98,9 +105,15 @@ const ACTION_TOOLS = [
         title: { ...textField, description: "Nombre del producto" },
         description: { ...textField, description: "Descripción del producto" },
         infoSections: productInfoSectionsField,
-        categoryId: { ...textField, description: "ID de una categoría del catálogo autorizado" },
+        categoryId: {
+          ...textField,
+          description: "ID de una categoría del catálogo autorizado",
+        },
         price: { type: "NUMBER", description: "Precio inicial del producto" },
-        stock: { type: "INTEGER", description: "Inventario inicial, número entero no negativo" },
+        stock: {
+          type: "INTEGER",
+          description: "Inventario inicial, número entero no negativo",
+        },
         imageUrl: imageUrlField,
         originalTitle: {
           ...textField,
@@ -130,10 +143,16 @@ const ACTION_TOOLS = [
     parameters: {
       type: "OBJECT",
       properties: {
-        productId: { ...textField, description: "ID de un producto del catálogo autorizado" },
+        productId: {
+          ...textField,
+          description: "ID de un producto del catálogo autorizado",
+        },
         title: { ...textField, description: "Nombre propuesto" },
         description: { ...textField, description: "Descripción propuesta" },
-        categoryId: { ...textField, description: "ID de una categoría del catálogo autorizado" },
+        categoryId: {
+          ...textField,
+          description: "ID de una categoría del catálogo autorizado",
+        },
         imageUrl: imageUrlField,
       },
       required: ["productId", "title", "categoryId"],
@@ -175,8 +194,14 @@ const ACTION_TOOLS = [
     parameters: {
       type: "OBJECT",
       properties: {
-        title: { ...textField, description: "Título del post, máximo 160 caracteres" },
-        abstract: { ...textField, description: "Extracto breve, máximo 500 caracteres" },
+        title: {
+          ...textField,
+          description: "Título del post, máximo 160 caracteres",
+        },
+        abstract: {
+          ...textField,
+          description: "Extracto breve, máximo 500 caracteres",
+        },
         content: {
           ...textField,
           description:
@@ -196,7 +221,10 @@ const ACTION_TOOLS = [
     parameters: {
       type: "OBJECT",
       properties: {
-        blogId: { ...textField, description: "ID de un post existente del blog autorizado" },
+        blogId: {
+          ...textField,
+          description: "ID de un post existente del blog autorizado",
+        },
         imageUrl: imageUrlField,
       },
       required: ["blogId", "imageUrl"],
@@ -272,36 +300,45 @@ export function validateRouAIGuideToolCall({
     inventoryEnabled,
     webResearchRequested,
     advancedEnabled,
-  ).find(
-    (candidate) => candidate.name === functionCall.name,
-  );
-  if (!tool) return { error: "La acción solicitada no está permitida para este rol." };
+  ).find((candidate) => candidate.name === functionCall.name);
+  if (!tool)
+    return { error: "La acción solicitada no está permitida para este rol." };
 
   const args = functionCall.args;
   if (!args || typeof args !== "object" || Array.isArray(args)) {
     return { error: "El borrador de acción no tiene un formato válido." };
   }
-  const categoryIds = new Set(categories.map((category) => String(category.id)));
-  const productIds = new Set(products.map((product) => String(product.productId)));
+  const categoryIds = new Set(
+    categories.map((category) => String(category.id)),
+  );
+  const productIds = new Set(
+    products.map((product) =>
+      String(product.productId ?? product.product_id ?? ""),
+    ),
+  );
   const blogIds = new Set(blogPosts.map((post) => String(post.id)));
   const stringValue = (value) => typeof value === "string" && value.trim();
 
   if (tool.action === "create_category") {
-    if (!stringValue(args.name)) return { error: "Falta el nombre de la categoría." };
+    if (!stringValue(args.name))
+      return { error: "Falta el nombre de la categoría." };
     const image = getValidatedUserImageUrl(args.imageUrl, userImageUrls);
     if (image.error) return image;
     return {
       action: tool.action,
       payload: {
         name: args.name.trim(),
-        description: typeof args.description === "string" ? args.description.trim() : "",
+        description:
+          typeof args.description === "string" ? args.description.trim() : "",
         ...(image.imageUrl ? { imageUrl: image.imageUrl } : {}),
       },
     };
   }
   if (tool.action === "update_category") {
     if (!categoryIds.has(String(args.categoryId)) || !stringValue(args.name)) {
-      return { error: "Selecciona una categoría existente y proporciona su nombre." };
+      return {
+        error: "Selecciona una categoría existente y proporciona su nombre.",
+      };
     }
     const image = getValidatedUserImageUrl(args.imageUrl, userImageUrls);
     if (image.error) return image;
@@ -310,7 +347,8 @@ export function validateRouAIGuideToolCall({
       payload: {
         categoryId: String(args.categoryId),
         name: args.name.trim(),
-        description: typeof args.description === "string" ? args.description.trim() : "",
+        description:
+          typeof args.description === "string" ? args.description.trim() : "",
         ...(image.imageUrl ? { imageUrl: image.imageUrl } : {}),
       },
     };
@@ -347,11 +385,10 @@ export function validateRouAIGuideToolCall({
             typeof args.available !== "boolean")))
     ) {
       return {
-        error:
-          inventoryEnabled
-            ? "El borrador necesita nombre, categoría existente, precio válido e inventario entero no negativo."
-            : "El borrador necesita nombre, categoría existente y precio válido. La disponibilidad debe ser sí o no.",
-      }
+        error: inventoryEnabled
+          ? "El borrador necesita nombre, categoría existente, precio válido e inventario entero no negativo."
+          : "El borrador necesita nombre, categoría existente y precio válido. La disponibilidad debe ser sí o no.",
+      };
     }
     const proposedTitleNormalized = normalizeForMatch(
       typeof args.title === "string" ? args.title : "",
@@ -389,13 +426,10 @@ export function validateRouAIGuideToolCall({
             "No cambiaré la escritura del nombre sin una fuente verificable y una explicación para que la revises.",
         };
       }
-      if (
-        originalNormalized === proposedTitleNormalized &&
-        spellingNote
-      ) {
+      if (originalNormalized === proposedTitleNormalized && spellingNote) {
         return {
-            error:
-              "Solo mostraré una sugerencia ortográfica cuando el nombre propuesto sea distinto del original.",
+          error:
+            "Solo mostraré una sugerencia ortográfica cuando el nombre propuesto sea distinto del original.",
         };
       }
       if (spellingNote && !allowSpellingCorrections) {
@@ -437,7 +471,12 @@ export function validateRouAIGuideToolCall({
       }
       const label = section.label.trim();
       const sectionContent = section.content.trim();
-      if (!label || label.length > 48 || !sectionContent || sectionContent.length > 500) {
+      if (
+        !label ||
+        label.length > 48 ||
+        !sectionContent ||
+        sectionContent.length > 500
+      ) {
         return {
           error:
             "Revisa los datos ampliados: cada sección debe tener un título corto y contenido de hasta 500 caracteres.",
@@ -454,7 +493,9 @@ export function validateRouAIGuideToolCall({
         };
       }
       seenLabels.add(normalizedLabel);
-      const sectionSlug = normalizedLabel.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      const sectionSlug = normalizedLabel
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
       const id =
         normalizedLabel === "descripcion"
           ? "description"
@@ -526,8 +567,7 @@ export function validateRouAIGuideToolCall({
           : { available: args.available !== false }),
       },
       ...(originalTitle &&
-      normalizeForMatch(originalTitle) !==
-        normalizeForMatch(args.title)
+      normalizeForMatch(originalTitle) !== normalizeForMatch(args.title)
         ? {
             presentation: {
               originalTitle,
@@ -555,7 +595,8 @@ export function validateRouAIGuideToolCall({
       payload: {
         productId: String(args.productId),
         title: args.title.trim(),
-        description: typeof args.description === "string" ? args.description.trim() : "",
+        description:
+          typeof args.description === "string" ? args.description.trim() : "",
         categoryId: String(args.categoryId),
         ...(image.imageUrl ? { imageUrl: image.imageUrl } : {}),
       },
@@ -570,8 +611,14 @@ export function validateRouAIGuideToolCall({
       "email",
       "direccion",
     ]);
-    if (!args.fields || typeof args.fields !== "object" || Array.isArray(args.fields)) {
-      return { error: "No se recibieron campos válidos para editar el negocio." };
+    if (
+      !args.fields ||
+      typeof args.fields !== "object" ||
+      Array.isArray(args.fields)
+    ) {
+      return {
+        error: "No se recibieron campos válidos para editar el negocio.",
+      };
     }
     const fields = Object.fromEntries(
       Object.entries(args.fields).filter(
@@ -620,7 +667,9 @@ export function validateRouAIGuideToolCall({
   }
   if (tool.action === "update_blog_post") {
     if (!blogIds.has(String(args.blogId))) {
-      return { error: "Selecciona un post existente del blog de este negocio." };
+      return {
+        error: "Selecciona un post existente del blog de este negocio.",
+      };
     }
     const image = getValidatedUserImageUrl(args.imageUrl, userImageUrls);
     if (image.error) return image;

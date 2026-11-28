@@ -144,10 +144,17 @@ export function CrearClienteComponent({
   const [focused, setFocused] = useState(null);
   const hasRestoredDraft = useRef(false);
 
+  // País por defecto: env var o, en ausencia, "CU" (producto principal).
+  // Ordenar la lista con CU primero para que el cliente pueda encontrarlo rápido.
+  const sortedCountries = [
+    ...validCountries.filter((c) => c?.isoCode?.toUpperCase() === "CU"),
+    ...validCountries.filter((c) => c?.isoCode?.toUpperCase() !== "CU"),
+  ];
+
   const defaultCountryIso =
     process.env.NEXT_PUBLIC_DEFAULT_COUNTRY_CODE ||
-    validCountries[0]?.isoCode ||
-    "CU";
+    validCountries.find((c) => c?.isoCode?.toUpperCase() === "CU")?.isoCode ||
+    validCountries[0]?.isoCode;
   const [selectedCountryIso, setSelectedCountryIso] =
     useState(defaultCountryIso);
 
@@ -466,7 +473,7 @@ export function CrearClienteComponent({
                       <SelectValue placeholder="Seleccione país" />
                     </SelectTrigger>
                     <SelectContent>
-                      {validCountries.map((c) => (
+                      {sortedCountries.map((c) => (
                         <SelectItem key={c.isoCode} value={c.isoCode}>
                           {c.name}
                         </SelectItem>

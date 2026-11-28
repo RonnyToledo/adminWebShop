@@ -1,9 +1,8 @@
 "use client";
 import React, { useContext, useEffect, useMemo } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { FeatureCard } from "./dashborad/feature-card";
-import { StatsCard } from "./dashborad/stats-card";
-import { QuickActionCard } from "./dashborad/quick-action-card";
+import { ThemeContext } from "@/context/useContext";
 import { OnboardingProgress } from "./dashborad/onboarding-progress";
 import {
   Package,
@@ -16,8 +15,8 @@ import {
   Users,
   TrendingUp,
   Coffee,
+  Plus,
 } from "lucide-react";
-import { ThemeContext } from "@/context/useContext";
 import {
   getDisplayPrice,
   getTotalStock,
@@ -25,6 +24,7 @@ import {
 } from "@/utils/variants";
 import { calcularGranosClientes } from "@/utils/granos";
 import { GranosClientesCard } from "./GranosClientesCard";
+import { storefrontUrl } from "@/lib/storefront";
 import { BannerApp } from "@/utils/image";
 import { toast } from "sonner";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -82,6 +82,32 @@ function buildOnboardingSteps(store, products) {
       completed: store.active === true,
     },
   ];
+}
+
+function buildToday(events, monedaDefault) {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const todays = events.filter(
+    (e) => e?.events === "compra" && new Date(e.created_at) >= start,
+  );
+
+  const ingresosPorMoneda = todays.reduce((totals, event) => {
+    const currency = event.desc?.moneda || monedaDefault;
+    totals.set(
+      currency,
+      (totals.get(currency) ?? 0) + Number(event.desc?.total ?? 0),
+    );
+    return totals;
+  }, new Map());
+
+  const pedidosHoy = todays.length;
+  const ingresosHoy = ingresosPorMoneda.size
+    ? [...ingresosPorMoneda.entries()]
+        .map(([currency, total]) => formatAmount(total, currency))
+        .join(" · ")
+    : formatAmount(0, monedaDefault);
+
+  return { pedidosHoy, ingresosHoy, sinConfirmar: Math.max(0, events.filter((e) => e?.events === "compra").length - 0) };
 }
 
 function buildRecentActivity(products, events, currencies, monedaDefault) {
@@ -190,15 +216,17 @@ export default function DashboardHome({ initialData }) {
       ),
     [products, events, store.monedas, MonedaDefault],
   );
-  // Dentro del componente, justo después de donde calculas `recentActivity`:
+
+  const today = useMemo(
+    () => buildToday(events, MonedaDefault),
+    [events, MonedaDefault],
+  );
   const clientesGranos = useMemo(
     () => calcularGranosClientes(events),
     [events],
   );
 
-  const storeUrl = store.sitioweb
-    ? `${process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://roumenu.vercel.app"}/t/${encodeURIComponent(store.sitioweb)}`
-    : "";
+  const storeUrl = storefrontUrl(store.sitioweb);
   const newestProductCurrency = newestProduct
     ? getCurrencyName(
         newestProduct.default_moneda,
@@ -206,334 +234,450 @@ export default function DashboardHome({ initialData }) {
         MonedaDefault,
       )
     : MonedaDefault;
+  const newestProductImage = newestProduct?.product_variants?.find(
+    (variant) => variant.image,
+  )?.image;
+
+  const metrics = [
+    { label: "Productos", value: totalProductos, icon: Package },
+    { label: "Pedidos", value: totalPedidos, icon: ShoppingCart },
+    { label: "Clientes", value: clientesUnicos || "—", icon: Users },
+    { label: "Ingresos", value: totalIngresos, icon: TrendingUp },
+  ];
+
+  const quickActions = [
+    { label: "Pedidos", href: "/orders", icon: ShoppingCart },
+    { label: "Productos", href: "/products", icon: ClipboardCheck },
+    { label: "Agregar producto", href: "/newProduct", icon: Plus },
+    { label: "Pagos", href: "/configuracion#operacion", icon: CreditCard },
+  ];
+
   return (
-    <div className="flex h-screen bg-background">
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <main className="flex-1 overflow-y-auto">
-          <div className="p-6 space-y-6">
-            {/* ── Stats ─────────────────────────────────────────────────── */}
-            <section>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StatsCard
-                  title="Productos"
-                  value={totalProductos}
-                  icon={<Package className="w-5 h-5 text-primary" />}
-                />
-                <StatsCard
-                  title="Pedidos"
-                  value={totalPedidos}
-                  icon={<ShoppingCart className="w-5 h-5 text-primary" />}
-                />
-                <StatsCard
-                  title="Clientes únicos"
-                  value={clientesUnicos || "—"}
-                  icon={<Users className="w-5 h-5 text-primary" />}
-                />
-                <StatsCard
-                  title="Ingresos totales"
-                  value={totalIngresos}
-                  icon={<TrendingUp className="w-5 h-5 text-primary" />}
-                />
+    <div className="w-full bg-background">
+      <main className="mx-auto w-full space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+        {/* ── Cabecera: una sola acción principal ─────────────────────── */}
+        <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-[28px]">
+                {store.name ?? "Mi tienda"}
+              </h1>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                  store.active
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {store.active ? "Publicada" : "Borrador"}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {store.tipo ?? "Tienda online"} · {MonedaDefault}
+            </p>
+          </div>
+          {storeUrl ? (
+            <a
+              href={storeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Ver tienda
+              <Globe className="size-4" aria-hidden="true" />
+            </a>
+          ) : (
+            <Link
+              href="/configuracion#identidad"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Publica tu tienda
+              <Store className="size-4" aria-hidden="true" />
+            </Link>
+          )}
+        </header>
+
+        {/* ── Accesos rápidos como barra, no como tarjetas ────────────── */}
+        <nav aria-label="Accesos rápidos" className="flex flex-wrap gap-2">
+          {quickActions.map(({ label, href, icon: Icon }) => (
+            <Link
+              key={label}
+              href={href}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-foreground transition-colors hover:border-primary/40 hover:bg-secondary/60"
+            >
+              <Icon className="size-4 text-primary" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+        </nav>
+
+        {/* ── Tira de métricas: una superficie, no cuatro tarjetas ────── */}
+        <section
+          aria-label="Resumen de la tienda"
+          className="grid grid-cols-2 divide-x divide-y divide-border rounded-xl border border-border bg-card lg:grid-cols-4 lg:divide-y-0"
+        >
+          {metrics.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="flex min-w-0 items-center gap-3 px-4 py-4 sm:px-5">
+              <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  {label}
+                </p>
+                <p
+                  className="mt-0.5 break-words text-lg font-semibold tabular-nums leading-tight text-foreground"
+                  title={String(value)}
+                >
+                  {value}
+                </p>
               </div>
-            </section>
+            </div>
+          ))}
+        </section>
 
-            {/* ── Main Grid ─────────────────────────────────────────────── */}
-            <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FeatureCard
-                    title={
-                      newestProduct
-                        ? `${newestProduct.title} agregado`
-                        : "Producto agregado"
-                    }
-                    description={
-                      newestProduct
-                        ? `Precio: ${formatAmount(getDisplayPrice(newestProduct), newestProductCurrency)}${isMultiVariant(newestProduct) ? " (desde)" : ""}. Puedes editarlo o agregar más.`
-                        : "Tu producto ha sido agregado exitosamente."
-                    }
-                    actionLabel="Agregar más productos"
-                    actionHref="/newProduct"
-                    variant="success"
-                    completed
-                    image={
-                      newestProduct?.product_variants.find((p) => p.image)
-                        ?.image ||
-                      "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=400&h=200&fit=crop"
-                    }
-                    badge="Nuevo"
-                  />
-                  <FeatureCard
-                    title="Edita tu tienda"
-                    description={
-                      store.history ||
-                      "Personaliza la foto de portada, logo, nombre y descripción."
-                    }
-                    actionLabel="Editar"
-                    actionHref="/configuracion#identidad"
-                    variant="highlight"
-                    icon={<Store className="w-5 h-5 text-primary" />}
-                    image={store.banner || BannerApp}
-                  />
-                </div>
+        {/* ── Hoy: prioridad del día, una sola acción ─────────────────── */}
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-secondary/40 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-foreground">
+              {today.pedidosHoy > 0
+                ? "Atiende tus pedidos de hoy"
+                : "Día tranquilo hasta ahora"}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {today.pedidosHoy}{" "}
+              {today.pedidosHoy === 1 ? "pedido" : "pedidos"} · ingresos del día{" "}
+              <span className="tabular-nums">{today.ingresosHoy}</span>
+            </p>
+          </div>
+          <Link
+            href="/orders"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Revisar pedidos
+            <span aria-hidden="true">→</span>
+          </Link>
+        </section>
 
-                <div>
-                  <h3 className="text-sm font-medium text-foreground mb-3">
-                    Acciones rápidas
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <QuickActionCard
-                      title="Método de pago"
-                      actionLabel="Ver"
-                      actionHref="/configuracion#operacion"
-                      icon={<CreditCard className="w-4 h-4 text-primary" />}
-                    />
-                    <QuickActionCard
-                      title="Revisar productos"
-                      actionLabel={`${totalProductos} productos`}
-                      actionHref="/products"
-                      icon={<ClipboardCheck className="w-4 h-4 text-primary" />}
-                    />
-                    <QuickActionCard
-                      title="Ver tienda"
-                      actionLabel="Abrir"
-                      actionHref={storeUrl}
-                      external
-                      icon={<Globe className="w-4 h-4 text-primary" />}
-                    />
-                  </div>
-                </div>
-
-                {/* Activity Feed */}
-                <div className="bg-card rounded-xl border border-border p-5">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-medium text-foreground">
-                      Actividad reciente
-                    </h3>
-                    <Link
-                      href="/orders"
-                      className="text-xs text-primary hover:underline"
-                    >
-                      Ver pedidos
-                    </Link>
-                  </div>
-                  {recentActivity.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                      Sin actividad registrada aún.
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      {recentActivity.map((item, index) => (
-                        <div
-                          key={index}
-                          className="flex items-center gap-3 p-3 rounded-lg bg-secondary/30 hover:bg-secondary/50 transition-colors"
-                        >
-                          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10">
-                            <item.icon className="w-4 h-4 text-primary" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground truncate">
-                              {item.title}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {item.time}
-                            </p>
-                          </div>
-                          {item.price && (
-                            <span className="text-sm font-medium text-primary">
-                              {item.price}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {topCode && (
-                    <div className="mt-4 pt-4 border-t border-border flex items-center justify-between">
-                      <div>
-                        <p className="text-xs text-muted-foreground">
-                          Código promo activo
-                        </p>
-                        <p className="text-sm font-medium text-foreground font-mono">
-                          {topCode.code}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Usos</p>
-                        <p className="text-sm font-semibold text-primary">
-                          {topCode.visitas}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
+        {/* ── Área de trabajo: actividad manda, tienda acompaña ───────── */}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+          <section className="space-y-6 xl:col-span-8">
+            {/* Libro de actividad */}
+            <div className="rounded-xl border border-border bg-card">
+              <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Actividad reciente
+                </h2>
+                <Link
+                  href="/orders"
+                  className="inline-flex min-h-11 items-center text-xs text-primary hover:underline"
+                >
+                  Ver pedidos
+                </Link>
               </div>
-
-              {/* Right Column */}
-              <div className="space-y-4">
-                <OnboardingProgress steps={onboardingSteps} />
-
-                <div className="bg-card rounded-xl border border-border p-5">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10">
-                      <Coffee className="w-6 h-6 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground">
-                        {store.name ?? "Mi tienda"}
-                      </h3>
-                      <p className="text-xs text-muted-foreground">
-                        {store.tipo ?? "Tienda online"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 p-3 rounded-lg bg-secondary/50 text-sm">
-                    <Link2 className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-muted-foreground truncate flex-1">
-                      {storeUrl || "—"}
-                    </span>
-                    <button
-                      disabled={!storeUrl}
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(storeUrl);
-                          toast.success("Enlace copiado");
-                        } catch (error) {
-                          toast.error("No se pudo copiar el enlace", {
-                            description:
-                              error?.message ??
-                              "Copia la dirección de la tienda manualmente.",
-                          });
-                        }
-                      }}
-                      aria-label="Copiar enlace de la tienda"
-                      className="text-primary text-xs hover:underline shrink-0 disabled:cursor-not-allowed disabled:opacity-40"
+              {recentActivity.length === 0 ? (
+                <div className="px-5 py-10 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    Todavía no hay actividad
+                  </p>
+                  <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
+                    Cuando entregues un pedido o agregues un producto, aparecerá
+                    aquí.
+                  </p>
+                  <Link
+                    href="/newProduct"
+                    className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Agregar producto
+                  </Link>
+                </div>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {recentActivity.map((item, index) => (
+                    <li
+                      key={index}
+                      className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-secondary/40"
                     >
-                      Copiar
-                    </button>
-                  </div>
-
-                  {/* Stock info */}
-                  <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
-                    <span>
-                      <span className="font-medium text-foreground">
-                        {productosConStock}
-                      </span>{" "}
-                      con stock
-                    </span>
-                    {productosMulti > 0 && (
-                      <span>
-                        <span className="font-medium text-foreground">
-                          {productosMulti}
-                        </span>{" "}
-                        con variantes
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                        <item.icon
+                          className="size-4 text-primary"
+                          aria-hidden="true"
+                        />
                       </span>
-                    )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-foreground">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
+                          {item.time}
+                        </span>
+                      </span>
+                      {item.price && (
+                        <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">
+                          {item.price}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {topCode && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">
+                      Código promo activo
+                    </p>
+                    <p className="font-mono text-sm font-medium text-foreground">
+                      {topCode.code}
+                    </p>
                   </div>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">Usos</p>
+                    <p className="text-sm font-semibold tabular-nums text-foreground">
+                      {topCode.visitas}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
-                  {store.horarios?.length > 0 &&
-                    (() => {
-                      const dowHoy = new Date().getDay(); // 0-6
-                      // store.horario son HorarioRow[] — buscamos filas del día de hoy con open=true
-                      const turnosHoy = store.horarios
-                        .filter((h) => h.dia === dowHoy && h.open)
-                        .sort((a, b) => a.apertura.localeCompare(b.apertura));
+            {/* Catálogo e identidad: una superficie, dos grupos */}
+            <div className="grid grid-cols-1 divide-y divide-border rounded-xl border border-border bg-card md:grid-cols-2 md:divide-x md:divide-y-0">
+              <div className="flex min-w-0 items-center gap-3 p-5">
+                {newestProductImage ? (
+                  <Image
+                    src={newestProductImage}
+                    alt={newestProduct?.title ?? ""}
+                    width={48}
+                    height={48}
+                    className="size-12 shrink-0 rounded-lg object-cover"
+                  />
+                ) : (
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    <Package className="size-5 text-primary" aria-hidden="true" />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted-foreground">Último producto</p>
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {newestProduct?.title ?? "Producto agregado"}
+                  </p>
+                  {newestProduct && (
+                    <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                      {formatAmount(
+                        getDisplayPrice(newestProduct),
+                        newestProductCurrency,
+                      )}
+                    </p>
+                  )}
+                  <Link
+                    href="/newProduct"
+                    className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    Agregar otro
+                    <Plus className="size-3" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+              <div className="flex min-w-0 items-start gap-3 p-5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={store.banner || BannerApp}
+                  alt=""
+                  className="size-12 shrink-0 rounded-lg object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted-foreground">Tu tienda</p>
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    Edita tu tienda
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+                    {store.history ||
+                      "Personaliza la portada, el logo, el nombre y la descripción."}
+                  </p>
+                  <Link
+                    href="/configuracion#identidad"
+                    className="mt-1 inline-flex min-h-8 items-center text-xs text-primary hover:underline"
+                  >
+                    Editar →
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
 
-                      const cerrado = turnosHoy.length === 0;
-                      const es24h = turnosHoy.some(
-                        (h) =>
-                          h.apertura === "00:00:00" && h.cierre === "23:59:59",
-                      );
+          <aside className="space-y-6 xl:col-span-4">
+            <OnboardingProgress steps={onboardingSteps} />
 
-                      const formatHora = (t) => t.slice(0, 5); // "HH:MM:SS" → "HH:MM"
-
-                      return (
-                        <p className="text-xs text-muted-foreground mt-2">
-                          Hoy:{" "}
-                          <span
-                            className={
-                              cerrado
-                                ? "text-destructive font-medium"
-                                : "text-amber-600 font-medium"
-                            }
-                          >
-                            {cerrado
-                              ? "Cerrado"
-                              : es24h
-                                ? "Abierto 24h"
-                                : turnosHoy
-                                    .map(
-                                      (h) =>
-                                        `${formatHora(h.apertura)} – ${formatHora(h.cierre)}`,
-                                    )
-                                    .join("  ·  ")}
-                          </span>
-                        </p>
-                      );
-                    })()}
+            {/* Estado de la tienda: una superficie con secciones */}
+            <div className="rounded-xl border border-border bg-card">
+              <div className="flex items-center gap-3 border-b border-border px-5 py-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <Coffee className="size-5 text-primary" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-sm font-semibold text-foreground">
+                    {store.name ?? "Mi tienda"}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {store.tipo ?? "Tienda online"}
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-4 px-5 py-4">
+                <div className="flex items-center gap-2 rounded-lg bg-muted/60 p-2.5">
+                  <Link2
+                    className="size-4 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
                   {storeUrl ? (
-                    <Link
+                    <a
                       href={storeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="block w-full mt-3 py-2.5 px-4 bg-primary text-primary-foreground rounded-lg text-sm font-medium text-center hover:bg-primary/90 transition-colors"
+                      className="min-w-0 flex-1 truncate text-xs text-primary hover:underline"
                     >
-                      Ver tienda
-                    </Link>
+                      {storeUrl}
+                    </a>
                   ) : (
-                    <button
-                      disabled
-                      className="w-full mt-3 py-2.5 px-4 bg-primary text-primary-foreground rounded-lg text-sm font-medium opacity-50"
-                    >
-                      Tienda no disponible
-                    </button>
+                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                      Sin enlace público
+                    </span>
                   )}
+                  <button
+                    type="button"
+                    disabled={!storeUrl}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(storeUrl);
+                        toast.success("Enlace copiado");
+                      } catch (error) {
+                        toast.error("No se pudo copiar el enlace", {
+                          description:
+                            error?.message ??
+                            "Copia la dirección de la tienda manualmente.",
+                        });
+                      }
+                    }}
+                    aria-label="Copiar enlace de la tienda"
+                    className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-2 text-xs text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Copiar
+                  </button>
                 </div>
 
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>
+                    <span className="font-medium tabular-nums text-foreground">
+                      {productosConStock}
+                    </span>{" "}
+                    con stock
+                  </span>
+                  {productosMulti > 0 && (
+                    <span>
+                      <span className="font-medium tabular-nums text-foreground">
+                        {productosMulti}
+                      </span>{" "}
+                      con variantes
+                    </span>
+                  )}
+                </p>
+
+                {store.horarios?.length > 0 &&
+                  (() => {
+                    const dowHoy = new Date().getDay(); // 0-6
+                    const turnosHoy = store.horarios
+                      .filter((h) => h.dia === dowHoy && h.open)
+                      .sort((a, b) => a.apertura.localeCompare(b.apertura));
+
+                    const cerrado = turnosHoy.length === 0;
+                    const es24h = turnosHoy.some(
+                      (h) =>
+                        h.apertura === "00:00:00" && h.cierre === "23:59:59",
+                    );
+
+                    const formatHora = (t) => t.slice(0, 5); // "HH:MM:SS" → "HH:MM"
+
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Hoy:{" "}
+                        <span
+                          className={
+                            cerrado
+                              ? "font-medium text-destructive"
+                              : "font-medium text-primary"
+                          }
+                        >
+                          {cerrado
+                            ? "Cerrado"
+                            : es24h
+                              ? "Abierto 24h"
+                              : turnosHoy
+                                  .map(
+                                    (h) =>
+                                      `${formatHora(h.apertura)} – ${formatHora(h.cierre)}`,
+                                  )
+                                  .join("  ·  ")}
+                        </span>
+                      </p>
+                    );
+                  })()}
+
                 {store.envios?.length > 0 && (
-                  <div className="bg-card rounded-xl border border-border p-5">
-                    <h3 className="text-sm font-medium text-foreground mb-3">
+                  <details className="border-t border-border pt-3">
+                    <summary className="cursor-pointer text-xs font-medium text-foreground">
                       Zonas de envío
-                    </h3>
-                    <div className="space-y-2">
+                    </summary>
+                    <div className="mt-3 space-y-2">
                       {store.envios.map(({ lugar, precio }) => (
                         <div
                           key={lugar}
-                          className="flex justify-between text-sm"
+                          className="flex justify-between gap-3 text-xs"
                         >
-                          <span className="text-muted-foreground">{lugar}</span>
-                          <span className="font-medium text-foreground">
+                          <span className="min-w-0 truncate text-muted-foreground">
+                            {lugar}
+                          </span>
+                          <span className="shrink-0 font-medium tabular-nums text-foreground">
                             {formatAmount(precio, MonedaDefault)}
                           </span>
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </details>
                 )}
-                <GranosClientesCard clientes={clientesGranos} />
-                <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-xl border border-primary/20 p-5">
-                  <h3 className="font-semibold text-foreground mb-2">
-                    ¿Necesitas ayuda?
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Nuestro equipo está disponible para ayudarte.
-                  </p>
-                  {store.email && (
-                    <p className="text-xs text-muted-foreground mb-3">
-                      {store.email}
-                    </p>
-                  )}
-                  <button className="text-sm text-primary font-medium hover:underline flex items-center gap-1">
-                    Contactar soporte <span className="text-xs">→</span>
-                  </button>
-                </div>
               </div>
-            </section>
-          </div>
-        </main>
-      </div>
+            </div>
+
+            {clientesGranos.length > 0 && (
+              <details className="rounded-xl border border-border bg-card">
+                <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground">
+                  Clientes fieles
+                </summary>
+                <div className="border-t border-border">
+                  <GranosClientesCard clientes={clientesGranos} embedded />
+                </div>
+              </details>
+            )}
+
+            <p className="text-xs text-muted-foreground">
+              {store.email ? (
+                <a
+                  href={`mailto:${store.email}`}
+                  className="inline-flex min-h-8 items-center text-primary hover:underline"
+                >
+                  Contactar soporte · {store.email}
+                </a>
+              ) : (
+                <Link
+                  href="/guia"
+                  className="inline-flex min-h-8 items-center text-primary hover:underline"
+                >
+                  Abrir guía del panel
+                </Link>
+              )}
+            </p>
+          </aside>
+        </div>
+      </main>
     </div>
   );
 }

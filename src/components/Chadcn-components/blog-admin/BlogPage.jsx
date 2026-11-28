@@ -17,11 +17,22 @@ import { ThemeContext } from "@/context/useContext";
 import { logoAdmin } from "@/utils/image";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function BlogPage({ initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const router = useRouter();
   const [loading, setLoading] = useState("");
+  const [pendingPost, setPendingPost] = useState(null);
 
   useEffect(() => {
     if (!initialData) return;
@@ -192,7 +203,7 @@ export default function BlogPage({ initialData }) {
                   </Link>
                   <button
                     disabled={!!loading}
-                    onClick={() => DeletePost(post.slug)}
+                    onClick={() => setPendingPost(post)}
                     aria-label={`Eliminar ${post.title}`}
                     className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                   >
@@ -229,6 +240,35 @@ export default function BlogPage({ initialData }) {
           </Link>
         </div>
       )}
+
+      {/* Confirmación de borrado */}
+      <AlertDialog
+        open={!!pendingPost}
+        onOpenChange={(open) => !open && setPendingPost(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar “{pendingPost?.title}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              El post se eliminará del catálogo y de la página pública de tu
+              tienda. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const post = pendingPost;
+                setPendingPost(null);
+                if (post) DeletePost(post.slug);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Eliminar post
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { ThemeContext } from "@/context/useContext";
 import { makeDefaultVariant } from "../Products/VariantsManager";
 import { useRouter } from "next/navigation";
 import { hasChanged } from "@/utils/hasChanges";
+import { getCurrencyValue } from "@/lib/catalog-options";
 
 // Solo campos que ProductEditForm/VariantsManager realmente escriben
 // price/stock/priceCompra/embalaje NO van aquí — viven en product_variants[0]
@@ -32,7 +33,8 @@ export default function NewProduct({ initialData }) {
     webshop?.store?.monedas?.length > 0
       ? webshop.store.monedas
       : (initialData?.store?.monedas ?? []);
-  const defaultCurrencyId = currencies.find((currency) => currency.defecto)?.id;
+  const defaultCurrency = currencies.find((currency) => currency.defecto);
+  const defaultCurrencyId = getCurrencyValue(defaultCurrency);
   const categories = webshop?.store?.categoria?.length
     ? webshop.store.categoria
     : webshop?.store?.categorias?.length
@@ -300,7 +302,7 @@ export default function NewProduct({ initialData }) {
   const selectedCurrencyId = products.default_moneda ?? defaultCurrencyId ?? "";
 
   return (
-    <main className="mx-auto w-full min-w-0 px-4 sm:px-6 lg:px-8">
+    <main className="mx-auto w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
       <ProductEditForm
         product={{
           ...products,

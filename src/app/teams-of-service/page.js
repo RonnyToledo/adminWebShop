@@ -1,53 +1,70 @@
-import React from "react";
-
-export default function usePage() {
+export default function TermsOfService() {
   return (
-    <div className="container">
-      <h1>Condiciones de Servicio</h1>
-      <p>Última actualización: 12 de Septiembre, 2024</p>
+    <main className="container mx-auto min-h-screen max-w-3xl space-y-6 p-6 sm:p-10 text-sm sm:text-base text-muted-foreground">
+      <h1 className="text-2xl font-semibold text-foreground">
+        Condiciones de Servicio
+      </h1>
+      <p>Última actualización: Noviembre de 2026</p>
+
       <p>
-        Bienvenido a nuestra plataforma de ventas de productos. Al utilizar este
-        sitio web y sus servicios, aceptas las siguientes condiciones de
-        servicio. Estas condiciones están dirigidas específicamente a los
-        administradores que gestionan el sistema.
+        Bienvenido a la plataforma de ventas de productos. Al utilizar este
+        sitio web y sus servicios, aceptas estas condiciones de servicio, que
+        están dirigidas a los administradores y miembros de los negocios que
+        utilizan RouAdmin.
       </p>
 
-      <h2>1. Uso de la Plataforma</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        1. Uso de la plataforma
+      </h2>
       <p>
         Los administradores tienen acceso a funcionalidades avanzadas para
-        gestionar productos, usuarios, y operaciones. Debes usar tu cuenta de
-        administrador de manera responsable, respetando las políticas internas
-        de la empresa y las leyes aplicables.
+        gestionar productos, usuarios y operaciones del negocio. Debes usar tu
+        cuenta de forma responsable, respetando las políticas internas del
+        negocio y las leyes aplicables.
       </p>
 
-      <h2>2. Responsabilidades del Administrador</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        2. Responsabilidad del administrador
+      </h2>
       <p>
-        Los administradores son responsables de la seguridad de sus credenciales
-        de acceso. Cualquier actividad realizada bajo tu cuenta se considerará
-        tu responsabilidad. En caso de detectar actividad sospechosa, por favor,
-        notifica al equipo de soporte.
+        Eres responsable de la seguridad de tus credenciales. Cualquier
+        actividad realizada bajo tu cuenta se considera de tu responsabilidad.
+        En caso de detectar actividad sospechosa, contacta con el soporte de
+        RouMenu de inmediato.
       </p>
 
-      <h2>3. Modificación de Condiciones</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        3. Datos del negocio
+      </h2>
       <p>
-        Nos reservamos el derecho de modificar estas condiciones de servicio en
-        cualquier momento. Se te notificará de cualquier cambio importante que
-        afecte a tu rol como administrador.
+        Eres responsable de la exactitud de los datos que publicas (precios,
+        existencias, horarios, ubicación). RouAdmin no avala información
+        inexacta proporcionada por el negocio.
       </p>
 
-      <h2>4. Terminación del Servicio</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        4. Modificación de las condiciones
+      </h2>
       <p>
-        Podemos suspender o revocar tu acceso como administrador en caso de
-        incumplimiento de estas condiciones o si detectamos actividades que
-        pongan en riesgo la seguridad de la plataforma.
+        Podemos actualizar estas condiciones cuando sea necesario. Las
+        modificaciones relevantes se avisarán en el panel con antelación
+        razonable. Continuar usando la plataforma implica aceptar la versión
+        vigente.
       </p>
 
-      <h2>5. Contacto</h2>
+      <h2 className="text-lg font-semibold text-foreground">
+        5. Suspensión y terminación
+      </h2>
       <p>
-        Si tienes alguna pregunta sobre estas condiciones de servicio, no dudes
-        en contactar con nuestro equipo a través del correo electrónico de
-        soporte.
+        Podemos suspender o revocar el acceso si detectamos incumplimiento de
+        estas condiciones o actividades que pongan en riesgo la plataforma.
       </p>
-    </div>
+
+      <h2 className="text-lg font-semibold text-foreground">6. Contacto</h2>
+      <p>
+        Para dudas sobre estas condiciones, escribe al soporte del negocio
+        desde tu panel o contacta con el equipo de RouMenu.
+      </p>
+    </main>
   );
 }

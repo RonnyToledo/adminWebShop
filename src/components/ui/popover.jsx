@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import { cn } from "cn"
+import { asChildProps } from "@/lib/asChild"
 
 function Popover({
   ...props
@@ -11,9 +12,14 @@ function Popover({
 }
 
 function PopoverTrigger({
+  asChild = false,
+  children,
   ...props
 }) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+  // Base UI no soporta `asChild`; traducimos a `render`/`nativeButton`
+  // y evitamos anidar <button> dentro de <button> (error de hidratación).
+  const composed = asChildProps({ asChild, children, ...props });
+  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...composed} />;
 }
 
 function PopoverContent({

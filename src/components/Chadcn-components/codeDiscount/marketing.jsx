@@ -135,9 +135,9 @@ export function Marketing({ ThemeContext, initialData }) {
     const supaPromise = new Promise(async (resolve, reject) => {
       try {
         const { data, error } = await supabase
-          .from("Sitios")
+          .from("stores")
           .update({ marketing: value })
-          .eq("UUID", webshop?.store?.UUID);
+          .eq("id_uuid", webshop?.store?.UUID);
         if (error) reject(error);
         else resolve(data);
       } catch (err) {

@@ -43,10 +43,10 @@ export async function GET(request) {
 
     if (!membership) {
       const { data: legacyStore, error } = await supabase
-        .from("Sitios")
-        .select("UUID")
-        .eq("UUID", storeId)
-        .eq("Editor", user.id)
+        .from("stores")
+        .select("id_uuid")
+        .eq("id_uuid", storeId)
+        .eq("editor_id", user.id)
         .maybeSingle();
       if (error) {
         return NextResponse.json(
@@ -55,7 +55,7 @@ export async function GET(request) {
         );
       }
       if (legacyStore) {
-        membership = { store_id: legacyStore.UUID, store_role: "owner" };
+        membership = { store_id: legacyStore.id_uuid, store_role: "owner" };
       }
     }
 
@@ -66,15 +66,15 @@ export async function GET(request) {
     const pattern = `%${escapeLike(query)}%`;
     const [productsResult, categoriesResult] = await Promise.all([
       supabase
-        .from("Products")
-        .select("productId, title")
-        .eq("storeId", membership.store_id)
+        .from("products")
+        .select("product_id, title")
+        .eq("store_id", membership.store_id)
         .ilike("title", pattern)
         .limit(MAX_RESULTS_PER_TYPE),
       supabase
-        .from("categorias")
+        .from("categories")
         .select("id, name")
-        .eq("storeId", membership.store_id)
+        .eq("store_id", membership.store_id)
         .ilike("name", pattern)
         .limit(MAX_RESULTS_PER_TYPE),
     ]);
@@ -91,7 +91,10 @@ export async function GET(request) {
     }
 
     return NextResponse.json({
-      products: productsResult.data ?? [],
+      products: (productsResult.data ?? []).map((p) => ({
+        ...p,
+        productId: p.product_id,
+      })),
       categories: categoriesResult.data ?? [],
     });
   } catch (error) {

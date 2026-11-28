@@ -20,6 +20,9 @@ import {
   ShieldCheck,
   Square,
   Trash2,
+  RefreshCw,
+  ThumbsDown,
+  ThumbsUp,
 } from "lucide-react";
 import { ThemeContext } from "@/context/useContext";
 import {
@@ -130,6 +133,8 @@ const ACTION_FIELD_LABELS = {
   abstract: "Extracto",
 };
 
+const STREAMING_ID = "streaming-assistant";
+
 function flattenActionFields(value, prefix = "") {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return Object.entries(value).flatMap(([key, nestedValue]) =>
@@ -148,7 +153,9 @@ function getActionFieldLabel(key, action) {
       .replace(/^./, (letter) => letter.toUpperCase())
   );
 }
-
+function stripFollowups(text = "") {
+  return text.replace(/\[\[\s*sugerencias:[\s\S]*$/i, "").trim();
+}
 function getExternalUrlLabel(value) {
   try {
     const url = new URL(value);
@@ -161,7 +168,26 @@ function getExternalUrlLabel(value) {
     return "Abrir enlace";
   }
 }
-
+async function readEventStream(response, onEvent) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value.replace(/\r\n/g, "\n");
+    const events = buffer.split("\n\n");
+    buffer = events.pop();
+    for (const raw of events) {
+      const line = raw.split("\n").find((l) => l.startsWith("data: "));
+      if (!line) continue;
+      try {
+        onEvent(JSON.parse(line.slice(6)));
+      } catch {
+        /* evento corrupto */
+      }
+    }
+  }
+}
 function getSafeExternalUrl(value) {
   try {
     const url = new URL(value);
@@ -378,8 +404,13 @@ export default function RouAIGuide({
   const { webshop, setWebshop } = useContext(ThemeContext);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
+  const [streamStatus, setStreamStatus] = useState("");
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  // Instrucciones de trabajo en Markdown (.md), almacenadas en localStorage.
+  const [instructionsMd, setInstructionsMd] = useState("");
+  const [instructionsName, setInstructionsName] = useState("");
+  const instructionsFileRef = useRef(null);
   const [conversationQuery, setConversationQuery] = useState("");
   const [copiedMessageId, setCopiedMessageId] = useState(null);
   const [isSending, setIsSending] = useState(false);
@@ -808,7 +839,10 @@ export default function RouAIGuide({
                   size="sm"
                   variant="outline"
                   disabled={actionInProgress !== null}
-                  onClick={() => textareaRef.current?.focus()}
+                  onClick={() => {
+                    setInput("Quiero ajustar: ");
+                    textareaRef.current?.focus();
+                  }}
                 >
                   Ajustar
                 </Button>
@@ -1011,7 +1045,35 @@ export default function RouAIGuide({
       setError("No se pudo copiar la respuesta desde este navegador.");
     }
   }
+  function regenerateLastAnswer() {
+    const lastUser = [...messages].reverse().find((m) => m.role === "user");
+    if (lastUser) sendMessage(null, lastUser.content);
+  }
 
+  async function sendFeedback(message, value) {
+    const previous = message.metadata?.feedback ?? null;
+    const next = previous === value ? null : value;
+    const apply = (feedback) =>
+      setMessages((items) =>
+        items.map((item) =>
+          item.id === message.id
+            ? { ...item, metadata: { ...item.metadata, feedback } }
+            : item,
+        ),
+      );
+    apply(next);
+    try {
+      const response = await fetch("/api/rouai-guide/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId: message.id, value: next }),
+      });
+      if (!response.ok) throw new Error();
+    } catch {
+      apply(previous);
+      setError("No se pudo guardar tu valoración.");
+    }
+  }
   // La confirmación ahora la hace <AlertDialog>, ya no window.confirm
   async function deleteConversation(conversationId) {
     setError("");
@@ -1043,6 +1105,7 @@ export default function RouAIGuide({
 
     setInput("");
     setError("");
+    setStreamStatus("");
     setMessages((items) => [
       ...items,
       { id: `pending-${Date.now()}`, role: "user", content },
@@ -1051,6 +1114,19 @@ export default function RouAIGuide({
 
     const controller = new AbortController();
     requestRef.current = controller;
+    let started = false;
+    let finished = false;
+    let streamError = null;
+
+    const updateStreaming = (updater) =>
+      setMessages((items) => {
+        const exists = items.some((m) => m.id === STREAMING_ID);
+        const base = exists
+          ? items
+          : [...items, { id: STREAMING_ID, role: "assistant", content: "" }];
+        return base.map((m) => (m.id === STREAMING_ID ? updater(m) : m));
+      });
+
     try {
       const response = await fetch("/api/rouai-guide/chat", {
         method: "POST",
@@ -1062,11 +1138,14 @@ export default function RouAIGuide({
           pathname: initialPath,
         }),
       });
-      const result = await response.json();
-      if (result.conversationId) {
-        setActiveConversationId(result.conversationId);
-      }
-      if (!response.ok) {
+
+      // Errores previos al stream llegan como JSON.
+      if (
+        !response.headers.get("content-type")?.includes("text/event-stream")
+      ) {
+        const result = await response.json();
+        if (result.conversationId)
+          setActiveConversationId(result.conversationId);
         if (result.conversationId) {
           await loadConversation(result.conversationId);
           setError(result.error || "No se pudo completar la respuesta.");
@@ -1076,20 +1155,48 @@ export default function RouAIGuide({
         return;
       }
 
-      setMessages((items) => [
-        ...items.filter(
-          (message) => !String(message.id).startsWith("pending-"),
-        ),
-        result.userMessage,
-        result.message,
-      ]);
-      await refreshConversations();
+      await readEventStream(response, (evt) => {
+        if (evt.type === "start") {
+          started = true;
+          setActiveConversationId(evt.conversationId);
+          setMessages((items) =>
+            items.map((m) =>
+              String(m.id).startsWith("pending-") ? evt.userMessage : m,
+            ),
+          );
+        } else if (evt.type === "delta") {
+          setStreamStatus("");
+          updateStreaming((m) => ({ ...m, content: m.content + evt.text }));
+        } else if (evt.type === "reset") {
+          updateStreaming((m) => ({ ...m, content: "" }));
+        } else if (evt.type === "status") {
+          setStreamStatus(evt.text);
+        } else if (evt.type === "done") {
+          finished = true;
+          setMessages((items) => [
+            ...items.filter((m) => m.id !== STREAMING_ID),
+            evt.message,
+          ]);
+        } else if (evt.type === "error") {
+          streamError = evt;
+        }
+      });
+
+      if (streamError) {
+        setMessages((items) => items.filter((m) => m.id !== STREAMING_ID));
+        if (streamError.conversationId) {
+          await loadConversation(streamError.conversationId);
+        }
+        setError(streamError.error || "No se pudo completar la respuesta.");
+        if (!started) setInput(content);
+      } else if (finished) {
+        await refreshConversations();
+      }
     } catch (requestError) {
       if (requestError.name === "AbortError") {
         try {
-          const updatedConversations = await refreshConversations();
-          const targetId =
-            activeConversationId ?? updatedConversations[0]?.id ?? null;
+          const updated = await refreshConversations();
+          const targetId = activeConversationId ?? updated[0]?.id ?? null;
           if (targetId) await loadConversation(targetId);
         } catch (historyError) {
           console.error(
@@ -1101,10 +1208,14 @@ export default function RouAIGuide({
       }
       console.error("RouAI Guide message request failed:", requestError);
       setMessages((items) =>
-        items.filter((message) => !String(message.id).startsWith("pending-")),
+        items.filter(
+          (m) => !String(m.id).startsWith("pending-") && m.id !== STREAMING_ID,
+        ),
       );
+      setInput(content); // no se pierde lo que escribió
       setError(requestError.message || "No se pudo conectar con RouAI Guide.");
     } finally {
+      setStreamStatus("");
       if (requestRef.current === controller) {
         requestRef.current = null;
         setIsSending(false);
@@ -1196,7 +1307,7 @@ export default function RouAIGuide({
       >
         <div className="flex items-center justify-between px-2 pb-2 pt-1">
           <h2 className="text-xs font-semibold text-muted-foreground">Chats</h2>
-          <Badge variant="secondary" className="text-[10px]">
+          <Badge variant="secondary" className="text-[11px]">
             {conversations.length}/50
           </Badge>
         </div>
@@ -1241,7 +1352,7 @@ export default function RouAIGuide({
                     <span className="block truncate text-xs font-medium">
                       {conversation.title}
                     </span>
-                    <span className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                       <Clock3 aria-hidden="true" size={10} />
                       {new Date(conversation.updated_at).toLocaleDateString(
                         "es",
@@ -1347,7 +1458,7 @@ export default function RouAIGuide({
                 />
                 <Badge
                   variant="secondary"
-                  className="hidden text-[10px] sm:inline-flex"
+                  className="hidden text-[11px] sm:inline-flex"
                 >
                   {advancedEnabled ? "Anual · avanzado" : "Pro · informativo"}
                 </Badge>
@@ -1454,67 +1565,152 @@ export default function RouAIGuide({
                             </MessageAvatar>
                             <MessageContent className="min-w-0 gap-2">
                               <div className="text-sm leading-relaxed">
-                                {renderMarkdown(message.content)}
+                                {renderMarkdown(
+                                  stripFollowups(message.content),
+                                )}
                               </div>
                               {renderActionProposal(message)}
                               {renderResearchSources(message)}
-                              <MessageFooter className="gap-0.5">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  aria-label={
-                                    copiedMessageId === message.id
-                                      ? "Respuesta copiada"
-                                      : "Copiar respuesta"
-                                  }
-                                  title="Copiar respuesta"
-                                  onClick={() => copyMessage(message)}
-                                  className="text-muted-foreground"
-                                >
-                                  {copiedMessageId === message.id ? (
-                                    <Check aria-hidden="true" />
-                                  ) : (
-                                    <Copy aria-hidden="true" />
-                                  )}
-                                </Button>
-                              </MessageFooter>
+                              {message.id !== STREAMING_ID && (
+                                <MessageFooter className="gap-0.5">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={
+                                      copiedMessageId === message.id
+                                        ? "Respuesta copiada"
+                                        : "Copiar respuesta"
+                                    }
+                                    title="Copiar respuesta"
+                                    onClick={() => copyMessage(message)}
+                                    className="text-muted-foreground"
+                                  >
+                                    {copiedMessageId === message.id ? (
+                                      <Check aria-hidden="true" />
+                                    ) : (
+                                      <Copy aria-hidden="true" />
+                                    )}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Respuesta útil"
+                                    aria-pressed={
+                                      message.metadata?.feedback === "up"
+                                    }
+                                    title="Respuesta útil"
+                                    onClick={() => sendFeedback(message, "up")}
+                                    className={
+                                      message.metadata?.feedback === "up"
+                                        ? "text-primary"
+                                        : "text-muted-foreground"
+                                    }
+                                  >
+                                    <ThumbsUp aria-hidden="true" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="Respuesta no útil"
+                                    aria-pressed={
+                                      message.metadata?.feedback === "down"
+                                    }
+                                    title="Respuesta no útil"
+                                    onClick={() =>
+                                      sendFeedback(message, "down")
+                                    }
+                                    className={
+                                      message.metadata?.feedback === "down"
+                                        ? "text-destructive"
+                                        : "text-muted-foreground"
+                                    }
+                                  >
+                                    <ThumbsDown aria-hidden="true" />
+                                  </Button>
+                                  {index === messages.length - 1 &&
+                                    !isSending &&
+                                    message.metadata?.type !==
+                                      "action_proposal" && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label="Regenerar respuesta"
+                                        title="Regenerar respuesta"
+                                        onClick={regenerateLastAnswer}
+                                        className="text-muted-foreground"
+                                      >
+                                        <RefreshCw aria-hidden="true" />
+                                      </Button>
+                                    )}
+                                </MessageFooter>
+                              )}
+
+                              {index === messages.length - 1 &&
+                                !isSending &&
+                                message.metadata?.followups?.length > 0 && (
+                                  <div className="mt-1 flex flex-wrap gap-2">
+                                    {message.metadata.followups.map(
+                                      (question) => (
+                                        <Button
+                                          key={question}
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-auto rounded-full px-3 py-1.5 text-left text-xs whitespace-normal"
+                                          onClick={() =>
+                                            sendMessage(null, question)
+                                          }
+                                        >
+                                          {question}
+                                        </Button>
+                                      ),
+                                    )}
+                                  </div>
+                                )}
                             </MessageContent>
                           </Message>
                         )}
                       </MessageScrollerItem>
                     );
                   })}
-                  {isSending && (
-                    <MessageScrollerItem messageId="rouai-progress">
-                      <Message>
-                        <MessageAvatar>
-                          <Image
-                            src="/rouai-guide.svg"
-                            alt=""
-                            width={32}
-                            height={32}
-                            className="size-8 rounded-full bg-primary/10 p-0.5"
-                          />
-                        </MessageAvatar>
-                        <MessageContent>
-                          <Trace role="status">
-                            <TraceLine>
-                              <TraceIcon>
-                                <LoaderCircle
-                                  aria-hidden="true"
-                                  className="animate-spin"
-                                />
-                              </TraceIcon>
-                              <TraceTitle>
-                                RouAI está preparando una respuesta…
-                              </TraceTitle>
-                            </TraceLine>
-                          </Trace>
-                        </MessageContent>
-                      </Message>
-                    </MessageScrollerItem>
-                  )}
+                  {isSending &&
+                    !messages.some(
+                      (m) => m.id === STREAMING_ID && m.content,
+                    ) && (
+                      <MessageScrollerItem messageId="rouai-progress">
+                        <Message>
+                          <MessageAvatar>
+                            <Image
+                              src="/rouai-guide.svg"
+                              alt=""
+                              width={32}
+                              height={32}
+                              className="size-8 rounded-full bg-primary/10 p-0.5"
+                            />
+                          </MessageAvatar>
+                          <MessageContent>
+                            <Trace role="status">
+                              <TraceLine>
+                                <TraceIcon>
+                                  <LoaderCircle
+                                    aria-hidden="true"
+                                    className="animate-spin"
+                                  />
+                                </TraceIcon>
+                                <TraceTitle>
+                                  {streamStatus ||
+                                    "RouAI está preparando una respuesta…"}
+                                </TraceTitle>
+                              </TraceLine>
+                            </Trace>
+                          </MessageContent>
+                        </Message>
+                      </MessageScrollerItem>
+                    )}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
               <MessageScrollerButton />
@@ -1657,15 +1853,4 @@ export default function RouAIGuide({
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
                 const id = chatToDelete?.id;
-                setChatToDelete(null);
-                if (id) deleteConversation(id);
-              }}
-            >
-              Eliminar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
-  );
-}
+                setChatToDelete(null

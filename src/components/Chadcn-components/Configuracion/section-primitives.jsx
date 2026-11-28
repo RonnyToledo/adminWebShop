@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 // Una sola definición de radio/borde para todas las cards de Configuración.
-export const CARD_CLASS = "rounded-2xl border-border shadow-none";
+export const CARD_CLASS = "rounded-xl border-border bg-card shadow-none";
 
 /** Título de sección (agrupa varias cards). */
 export function SectionHeading({ title, description, icon: Icon }) {
@@ -24,13 +24,13 @@ export function SectionHeading({ title, description, icon: Icon }) {
   );
 }
 
-/** Header de card con el ícono en círculo (w-7 h-7 rounded-full bg-secondary). */
+/** Header de card con el mismo tile de ícono que el resto del workbench. */
 export function CardHeading({ icon: Icon, title, description, children }) {
   return (
     <CardHeader>
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary text-foreground">
-          <Icon className="h-3.5 w-3.5" />
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+          <Icon className="size-4" />
         </span>
         <CardTitle className="text-base">{title}</CardTitle>
       </div>
@@ -92,16 +92,16 @@ export function SectionNav({ sections }) {
   return (
     <nav
       aria-label="Secciones de configuración"
-      className=" sticky top-[56px] z-20 overflow-x-auto max-w-full bg-gradient-to-b from-background to-transparent backdrop-blur-md px-4 py-2  sm:px-6 lg:px-8"
+      className="nav-motion header-motion sticky z-20 -mx-4 max-w-full overflow-x-auto bg-linear-to-b from-background to-transparent px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
-      <ul className="flex w-full md:w-fit justify-evenly gap-1 rounded-full p-1">
+      <ul className="flex w-full justify-evenly gap-1 rounded-full p-1 md:w-fit">
         {sections.map(({ id, label, icon: Icon }) => (
           <li key={id}>
             <a
               href={`#${id}`}
               aria-current={active === id ? "true" : undefined}
               className={cn(
-                "flex whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors w-full text-center md:w-auto gap-2",
+                "flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] md:min-h-9 md:w-auto",
                 active === id
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",

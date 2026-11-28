@@ -27,19 +27,42 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import apiClient from "@/lib/apiClient";
+import { fetchOrderDetailView } from "@/lib/orders-queries";
 import { logoAdmin } from "@/utils/image";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supa";
 
 // ─── Helper defensivo para agregados ─────────────────────────────────────────
-const safeAgregados = (o) => o?.agregados ?? [];
+const STATUS_LABELS = {
+  pending: "Pendiente",
+  confirmed: "Confirmado",
+  preparing: "Preparando",
+  ready: "Listo",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+const statusLabel = (status) => STATUS_LABELS[status] ?? status ?? "—";
+
+const toNumber = (value, fallback = 0) => {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : fallback;
+};
+
+const safeAgregados = (o) =>
+  (Array.isArray(o?.agregados) ? o.agregados : []).map((ag) => ({
+    ...ag,
+    cant: toNumber(ag?.cant ?? ag?.cantidad, 0),
+    price: toNumber(ag?.price ?? ag?.valor, 0),
+    name: ag?.name ?? ag?.nombre ?? "Agregado",
+  }));
 
 // ─── Tarjeta de métrica ───────────────────────────────────────────────────────
 function SummaryCard({ label, value, color = "text-foreground" }) {
   return (
     <div className="bg-secondary/40 rounded-xl border border-border px-4 py-3">
-      <p className="text-[11px] text-muted-foreground uppercase tracking-[0.1em] font-medium mb-1">
+      <p className="text-[11px] text-muted-foreground uppercase tracking-widest font-medium mb-1">
         {label}
       </p>
       <p className={`text-xl font-medium tabular-nums ${color}`}>{value}</p>
@@ -75,7 +98,7 @@ function PlantillaRows({ order, handleAgregadoUpdate }) {
               className="object-cover"
             />
           </div>
-          <span className="text-sm font-medium text-foreground truncate max-w-[160px]">
+          <span className="text-sm font-medium text-foreground truncate max-w-40">
             {order?.title || "—"}
           </span>
         </div>
@@ -105,41 +128,35 @@ function PlantillaRows({ order, handleAgregadoUpdate }) {
   );
 }
 
-// ─── Hook: carga el pedido completo desde Supabase ───────────────────────────
-//
-// PedidosTable usa la vista ligera `EventsSummary` (sin el campo `desc`),
-// por lo que el contexto nunca tiene los productos del pedido.
-// Este hook va directo a la tabla `Events` para obtener el desc completo.
-//
-function usePedidoDetalle(specific, initialData) {
-  const [dataPedido, setDataPedido] = useState(initialData?.order ?? null);
-  const [loading, setLoading] = useState(!initialData?.order);
+// ─── Hook: carga el pedido completo desde `orders` + tablas hijas ────────────
+function usePedidoDetalle(specific, storeUID) {
+  const [dataPedido, setDataPedido] = useState(null);
+  const [loading, setLoading] = useState(Boolean(specific));
   const [error, setError] = useState(null);
 
   const fetchPedido = useCallback(async () => {
-    if (!specific) return;
+    if (!specific || !storeUID) return;
     setLoading(true);
     setError(null);
 
-    const { data, error: sbError } = await supabase
-      .from("Events")
-      .select("*")
-      .eq("UID_Venta", specific)
-      .single();
-
-    if (sbError || !data) {
-      setError(sbError?.message ?? "Pedido no encontrado");
+    try {
+      const data = await fetchOrderDetailView(supabase, storeUID, specific);
+      if (!data) {
+        setError("Pedido no encontrado");
+        return;
+      }
+      setDataPedido(data);
+    } catch (fetchError) {
+      setError(fetchError.message ?? "No se pudo cargar el pedido");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    setDataPedido(data);
-    setLoading(false);
-  }, [specific]);
+  }, [specific, storeUID]);
 
   useEffect(() => {
     fetchPedido();
   }, [fetchPedido]);
+
   return { dataPedido, setDataPedido, loading, error, refetch: fetchPedido };
 }
 
@@ -148,11 +165,11 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const router = useRouter();
 
-  // Siempre cargamos desde Supabase para tener el desc completo con los productos.
-  // No usamos webshop.events porque PedidosTable solo guarda la vista ligera.
+  // Siempre cargamos desde `orders` + tablas hijas para tener cantidades,
+  // envío, pago e historial reales (no el JSONB heredado).
   const { dataPedido, setDataPedido, loading, error } = usePedidoDetalle(
     specific,
-    initialData,
+    webshop?.store?.UUID,
   );
 
   useEffect(() => {
@@ -184,19 +201,16 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
     setDataPedido(value);
 
     toast.promise(
-      updateDesc(webshop?.store?.sitioweb, value, setWebshop, () => {}),
+      updateOrder(webshop?.store?.sitioweb, value, setWebshop, () => {}),
       {
         loading: "Actualizando pedido...",
         success: () => {
           router.refresh();
           return "Pedido actualizado correctamente";
         },
-        error: (err) => (
-          "Error",
-          {
-            description: err?.message ?? "Error al actualizar",
-          }
-        ),
+        error: (err) => ({
+          description: err?.message ?? "Error al actualizar",
+        }),
       },
     );
   }
@@ -239,6 +253,45 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
         description: "El cliente no proporcionó número",
       });
     }
+  };
+
+  // ── Cambiar estado (orders.status + order_status_history) ────────────────
+  const cambiarEstado = (status) => {
+    if (!dataPedido?.UID_Venta) return;
+    toast.promise(
+      apiClient.patch(
+        `/api/tienda/${webshop?.store?.sitioweb}/checkOrders`,
+        { uid: dataPedido.UID_Venta, status },
+        { headers: { "Content-Type": "application/json" } },
+      ),
+      {
+        loading: "Actualizando estado...",
+        success: () => {
+          setDataPedido((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status,
+                  history: [
+                    ...(prev.history ?? []),
+                    {
+                      id: `local-${Date.now()}`,
+                      previous_status: prev.status,
+                      new_status: status,
+                      created_at: new Date().toISOString(),
+                    },
+                  ],
+                }
+              : prev,
+          );
+          return `Estado: ${statusLabel(status)}`;
+        },
+        error: (err) => ({
+          description:
+            err?.response?.data?.error ?? err?.message ?? "Error al cambiar el estado",
+        }),
+      },
+    );
   };
 
   // ── Loading ───────────────────────────────────────────────────────────────
@@ -370,11 +423,29 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
           label={
             dataPedido?.desc?.pago === "cash"
               ? "Efectivo"
-              : dataPedido?.desc?.pago === "transfer"
-                ? "Transferencia"
-                : dataPedido?.desc?.pago
+              : dataPedido?.desc?.pago === "card"
+                ? "Tarjeta"
+                : dataPedido?.desc?.pago === "transfer"
+                  ? "Transferencia"
+                  : dataPedido?.desc?.pago
           }
         />
+        {dataPedido?.payments?.[0] && (
+          <InfoChip
+            icon={CreditCard}
+            label={`Pago: ${statusLabel(dataPedido.payments[0].status)}`}
+          />
+        )}
+        {dataPedido?.shipping?.method && (
+          <InfoChip
+            icon={Package}
+            label={
+              dataPedido.shipping.method === "pickup"
+                ? "Recoger en tienda"
+                : "Envío a domicilio"
+            }
+          />
+        )}
         {dataPedido?.desc?.code?.name && (
           <InfoChip
             icon={Tag}
@@ -383,6 +454,62 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
         )}
         <InfoChip icon={MapPin} label={dataPedido?.desc?.direccion} />
       </div>
+
+      {/* Estado e historial */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium">Estado del pedido</CardTitle>
+          <CardDescription>
+            Los cambios quedan registrados en `order_status_history`.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              {statusLabel(dataPedido?.status)}
+            </span>
+            <select
+              value={dataPedido?.status ?? "pending"}
+              onChange={(event) => cambiarEstado(event.target.value)}
+              className="h-9 rounded-lg border border-border bg-background px-3 text-sm text-foreground"
+            >
+              {["pending", "confirmed", "preparing", "ready", "delivered"].map(
+                (status) => (
+                  <option key={status} value={status}>
+                    {statusLabel(status)}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            {(dataPedido?.history ?? []).length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Sin cambios de estado registrados.
+              </p>
+            ) : (
+              dataPedido.history.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                >
+                  <span className="tabular-nums">
+                    {entry.created_at
+                      ? new Date(entry.created_at).toLocaleString("es-ES")
+                      : "—"}
+                  </span>
+                  <span>
+                    {statusLabel(entry.previous_status)} →{" "}
+                    {statusLabel(entry.new_status)}
+                  </span>
+                  {entry.reason && <span>· {entry.reason}</span>}
+                </div>
+              ))
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Tabla de productos */}
       <Card>
@@ -479,20 +606,23 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
   );
 }
 
-// ─── updateDesc ───────────────────────────────────────────────────────────────
-const updateDesc = async (sitioweb, Event, setWebshop, setState) => {
+// ─── updateOrder ──────────────────────────────────────────────────────────────
+const updateOrder = async (sitioweb, order, setWebshop, setState) => {
   setState(true);
   try {
     const response = await apiClient.put(
       `/api/tienda/${sitioweb}/checkOrders`,
-      Event,
+      order,
       { headers: { "Content-Type": "application/json" } },
     );
     if (response.status === 200) {
       setWebshop((prev) => ({
         ...prev,
+        orders: (prev.orders ?? []).map((obj) =>
+          obj.UID_Venta === order.UID_Venta ? order : obj,
+        ),
         events: (prev.events ?? []).map((obj) =>
-          obj.UID_Venta === Event.UID_Venta ? Event : obj,
+          obj.UID_Venta === order.UID_Venta ? order : obj,
         ),
       }));
     }

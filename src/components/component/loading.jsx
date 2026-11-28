@@ -35,7 +35,7 @@ export default function Loading() {
       clearInterval(progressInterval);
       clearInterval(messageInterval);
     };
-  }, []);
+  }, [loadingMessages.length]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-muted to-background flex items-center justify-center p-4">

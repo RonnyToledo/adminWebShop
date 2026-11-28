@@ -395,17 +395,17 @@ function ProductoRow({ p, max, currency }) {
 }
 
 const ALERT_STYLES = {
-  success: "bg-green-50 text-green-800 border-l-green-500",
-  warning: "bg-amber-50 text-amber-800 border-l-amber-500",
-  danger: "bg-red-50 text-red-800 border-l-red-500",
-  info: "bg-blue-50 text-blue-800 border-l-blue-500",
+  success: "bg-green-50 text-green-800 border-green-500",
+  warning: "bg-amber-50 text-amber-800 border-amber-500",
+  danger: "bg-red-50 text-red-800 border-red-500",
+  info: "bg-blue-50 text-blue-800 border-blue-500",
 };
 const ALERT_ICONS = { success: "✓", warning: "⚠", danger: "⚠", info: "i" };
 
 function AlertBanner({ type, msg }) {
   return (
     <div
-      className={`flex items-start gap-2 rounded-lg px-4 py-2.5 text-sm border-l-4 ${ALERT_STYLES[type] ?? ALERT_STYLES.info}`}
+      className={`flex items-start gap-2 rounded-lg px-4 py-2.5 text-sm border ${ALERT_STYLES[type] ?? ALERT_STYLES.info}`}
     >
       <span className="shrink-0 font-semibold mt-px">{ALERT_ICONS[type]}</span>
       <span>{msg}</span>

@@ -58,7 +58,7 @@ function PlanCard({
     >
       {/* Badge actual */}
       {isCurrent && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-medium bg-primary text-primary-foreground px-3 py-0.5 rounded-full">
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-medium bg-primary text-primary-foreground px-3 py-0.5 rounded-full">
           Plan actual
         </span>
       )}

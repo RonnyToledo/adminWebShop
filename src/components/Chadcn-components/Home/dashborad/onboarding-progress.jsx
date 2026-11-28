@@ -26,7 +26,11 @@ export function OnboardingProgress({ steps, className }) {
         </span>
       </div>
 
-      <Progress value={progress} className="h-2 mb-4" />
+      <Progress
+        value={progress}
+        aria-label={`Progreso de configuración de la tienda: ${completedCount} de ${steps.length} pasos`}
+        className="h-2 mb-4"
+      />
 
       <ul className="space-y-2">
         {steps.map((step) => (
@@ -40,7 +44,7 @@ export function OnboardingProgress({ steps, className }) {
               <Link
                 href={step.href}
                 className={cn(
-                  "text-sm hover:text-primary hover:underline",
+                  "text-sm hover:text-primary hover:underline inline-flex items-center min-h-11",
                   step.completed
                     ? "text-muted-foreground line-through"
                     : "text-foreground",

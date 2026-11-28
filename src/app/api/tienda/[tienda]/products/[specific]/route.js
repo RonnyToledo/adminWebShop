@@ -9,9 +9,37 @@ import {
   UploadNewImage,
 } from "@/components/globalFunction/imagesMove";
 import { diffArrays } from "@/components/globalFunction/diferenciasDeArray";
-import { GeminiAsk } from "@/hooks/gemini";
+import { askGemini } from "@/lib/gemini-server";
+import { getDarkDominantColor } from "@/lib/color/get-dark-dominant-color";
+import { requireStoreAccess } from "@/lib/store-membership";
 
 const FORCE_PRICE_MODES = new Set(["default", "fixed", "disabled"]);
+
+async function withVariantColors(variants, previousById = null) {
+  return Promise.all(
+    variants.map(async (variant) => {
+      const image =
+        typeof variant.image === "string" ? variant.image.trim() : "";
+      const previous = previousById?.get(variant.id) ?? null;
+      const previousColor = variant.color ?? previous?.color ?? null;
+
+      if (!image) {
+        return { ...variant, color: null };
+      }
+
+      const imageChanged = !previous || image !== (previous.image ?? "");
+      if (!imageChanged && previousColor) {
+        return { ...variant, color: previousColor };
+      }
+
+      const extracted = await getDarkDominantColor(image);
+      return {
+        ...variant,
+        color: extracted || previousColor || null,
+      };
+    }),
+  );
+}
 
 const parseJSONOr = (value, fallback) => {
   if (value == null || value === "") return fallback;
@@ -46,7 +74,7 @@ function sanitizeForcePrice(raw) {
 
 export async function GET() {
   const supabase = await createRouteSupabase();
-  const { data } = await supabase.from("Products").select("*");
+  const { data } = await supabase.from("products").select("*");
   return NextResponse.json(data);
 }
 
@@ -55,8 +83,9 @@ export async function PUT(request) {
 console.log("PUT /products/[productId] called");
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
@@ -69,6 +98,31 @@ console.log("PUT /products/[productId] called");
         { message: "Falta el Id del producto" },
         { status: 400 },
       );
+    }
+
+    // Autorización: el usuario debe tener permiso de escritura en la tienda
+    // dueña de este producto.
+    const { data: targetProduct, error: lookupError } = await supabase
+      .from("products")
+      .select("store_id")
+      .eq("product_id", productId)
+      .maybeSingle();
+
+    if (lookupError || !targetProduct) {
+      return NextResponse.json(
+        { message: "No se pudo identificar el producto." },
+        { status: 404 },
+      );
+    }
+
+    const access = await requireStoreAccess(
+      supabase,
+      user?.id ?? user?.userId,
+      targetProduct.store_id,
+      "write",
+    );
+    if (!access.granted) {
+      return NextResponse.json({ message: access.message }, { status: access.status });
     }
 
     const rawPublishAt = data.get("publish_at");
@@ -124,6 +178,17 @@ console.log("PUT /products/[productId] called");
       variantUrlMap.has(v.id) ? { ...v, image: variantUrlMap.get(v.id) } : v,
     );
 
+    const { data: existingVariants } = await supabase
+      .from("product_variants")
+      .select("id, image, color")
+      .eq("product_id", productId);
+
+    const previousVariantsById = new Map(
+      (existingVariants ?? []).map((variant) => [variant.id, variant]),
+    );
+
+    variants = await withVariantColors(variants, previousVariantsById);
+
     // ── Combos ────────────────────────────────────────────────────────────────
     const combosRaw = data.get("combos");
     if (combosRaw) {
@@ -145,17 +210,25 @@ console.log("PUT /products/[productId] called");
     if (data.get("modified_extract") === "true") {
       try {
         const infoSections = JSON.parse(data.get("info_sections") ?? "[]");
+        const sectionsWithContent = (
+          Array.isArray(infoSections) ? infoSections : []
+        ).filter(
+          (section) =>
+            section &&
+            typeof section.content === "string" &&
+            section.content.trim().length > 0,
+        );
 
-        if (infoSections.length > 0) {
-          const result = await GeminiAsk(
-            `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(infoSections)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
+        if (sectionsWithContent.length > 0) {
+          const result = await askGemini(
+            `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(sectionsWithContent)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
           );
 
-          if (result && typeof result === "string") {
-            descripcion = result;
+          if (result && typeof result === "string" && result.trim()) {
+            descripcion = result.trim();
           }
         } else {
-          descripcion = "";
+          descripcion = String(descripcion).trim();
         }
       } catch (err) {
         console.error("⚠️ Gemini falló, usando descripción base:", err);
@@ -166,22 +239,24 @@ console.log("PUT /products/[productId] called");
     // ── Update producto ───────────────────────────────────────────────────────
     // Sin "image" ni "imagesecondary": Products no tiene esas columnas.
     const { error: productError } = await supabase
-      .from("Products")
+      .from("products")
       .update({
         title: data.get("title") ?? "",
-        descripcion: descripcion,
-        favorito: data.get("favorito") === "true",
-        order: Number(data.get("order") ?? 0),
-        caja: data.get("caja") ?? null,
+        description: descripcion,
+        favorite: data.get("favorito") === "true",
+        sort_order: Number(data.get("order") ?? 100000),
+        category_id: data.get("caja") || null,
         visible: data.get("visible") === "true",
         span: data.get("span") === "true",
-        venta: data.get("venta") === "true",
-        default_moneda: Number(data.get("default_moneda") ?? 0),
-        caracteristicas: parseJSONOr(data.get("caracteristicas"), []),
+        for_sale: data.get("venta") === "true",
+        default_currency_id: Number(data.get("default_moneda")) || null,
+        characteristics: JSON.stringify(
+          parseJSONOr(data.get("caracteristicas"), []),
+        ),
         info_sections: parseJSONOr(data.get("info_sections"), []),
         publish_at: publishAt,
       })
-      .eq("productId", productId);
+      .eq("product_id", productId);
 
     if (productError) {
       console.error("Error actualizando producto:", productError);
@@ -189,11 +264,6 @@ console.log("PUT /products/[productId] called");
     }
 
     // ── Eliminar variantes que ya no existen y hacer upsert ────────────────
-    const { data: existingVariants } = await supabase
-      .from("product_variants")
-      .select("id, image")
-      .eq("product_id", productId);
-
     const existingIds = (existingVariants ?? []).map((v) => v.id);
     const incomingIds = variants.map((v) => v.id).filter(Boolean);
     const idsToDelete = existingIds.filter((id) => !incomingIds.includes(id));
@@ -238,6 +308,7 @@ console.log("PUT /products/[productId] called");
         old_price: Number(v.old_price) || 0,
         stock: Number(v.stock) || 0,
         image: v.image ?? null,
+        color: v.color ?? null,
         default_variant: !!v.default_variant,
         attributes: v.attributes ?? {},
         force_price: sanitizeForcePrice(v.force_price),
@@ -255,9 +326,9 @@ console.log("PUT /products/[productId] called");
 
     // ── Devolver producto actualizado ─────────────────────────────────────────
     const { data: updated, error: fetchError } = await supabase
-      .from("Products")
+      .from("products")
       .select("*, product_variants(*)")
-      .eq("productId", productId)
+      .eq("product_id", productId)
       .single();
     if (fetchError) {
       throw fetchError;
@@ -267,7 +338,8 @@ console.log("PUT /products/[productId] called");
       {
         data: {
           ...updated,
-          caracteristicas: JSON.parse(updated.caracteristicas),
+          descripcion: updated.description,
+          caracteristicas: parseJSONOr(updated.characteristics, []),
         },
       },
       { status: 200 },

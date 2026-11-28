@@ -10,11 +10,13 @@ import React, {
 import { usePathname, useRouter } from "next/navigation";
 import HeaderAdmin from "@/components/Chadcn-components/General/HeaderAdmin";
 import AppSidebar from "@/components/Chadcn-components/General/AppSidebar";
+import MobileNav from "@/components/Chadcn-components/General/MobileNav";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "sonner";
 import { MessageCircle, X } from "lucide-react";
 import { authService } from "@/lib/supabase";
 import { supabase } from "@/lib/supa";
+import { hasElevatedStoreRole } from "@/lib/permissions";
 import { useSessionSyncOnVisibility } from "@/hooks/useSessionSync";
 
 export const ThemeContext = createContext();
@@ -30,6 +32,7 @@ const initialState = {
   },
   products: [],
   code: [],
+  orders: [],
   events: [],
   ga: {
     filterDatesInLast30Days: [],
@@ -96,7 +99,12 @@ export default function MyProvider({
     data.store_access_resolved !== false &&
     Object.prototype.hasOwnProperty.call(data, "store_role");
   const hasStoreAccess = Boolean(data?.store_role);
-  const needsOnboarding = data?.user?.role === "user" || !hasStoreAccess;
+  // Onboarding completo = tiene una tienda Y (rol global elevado O rol de
+  // control en la tienda). Antes solo contaba el rol global: las tiendas
+  // creadas por create_sitio sin promoción quedaban en un bucle /welcome.
+  const globalAccess = Boolean(data?.user?.role) && data.user.role !== "user";
+  const storeControl = hasElevatedStoreRole(data?.store_role);
+  const needsOnboarding = !hasStoreAccess || (!globalAccess && !storeControl);
   const isWelcomeRoute = pathname === "/welcome";
 
   const handleSessionInvalid = useCallback(() => {
@@ -290,11 +298,7 @@ export default function MyProvider({
       <SidebarProvider>
         <div className="flex min-h-dvh w-full flex-col">
           {!isPublicRoute && !isProtectedRoute && (
-            <HeaderAdmin
-              ThemeContext={ThemeContext}
-              onMenuClick={() => setOpenSidebar(!OpenSidebar)}
-              hideMenu={isRouAIGuideRoute}
-            />
+            <HeaderAdmin ThemeContext={ThemeContext} />
           )}
           <div className="flex min-h-0 flex-1">
             {!isPublicRoute && !isProtectedRoute && !isRouAIGuideRoute && (
@@ -304,8 +308,11 @@ export default function MyProvider({
                 onClose={() => setOpenSidebar(false)}
               />
             )}
-            <div className="w-full min-w-0 flex-1">{children}</div>
+            <div className="w-full min-w-0 flex-1  lg:pb-0">{children}</div>
           </div>
+          {!isPublicRoute && !isProtectedRoute && !isRouAIGuideRoute && (
+            <MobileNav ThemeContext={ThemeContext} />
+          )}
         </div>
       </SidebarProvider>
     </ThemeContext.Provider>

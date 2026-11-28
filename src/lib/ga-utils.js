@@ -44,14 +44,34 @@ function getAuthClient() {
 // Los blogs se crean desde el módulo central y pertenecen a una tienda vía
 // `blogs.ui_store`, sin importar si se visitan por /t/[tienda]/blog/[id] o
 // por la ruta global /blog/[id]. NOTA: asumo que `tienda` (el param de la
-// URL /t/[tienda]) es el mismo valor que `Sitios.UUID` = `blogs.ui_store`.
+// URL /t/[tienda]) es el mismo valor que `stores.id_uuid` = `blogs.ui_store`.
 // Si en tu app `tienda` es en realidad un slug distinto al UUID, resuelve
 // primero el UUID de la tienda y pásalo aquí en vez de `tienda` directo.
 async function getStoreBlogIds(tienda) {
+  // `tienda` puede ser el slug público (stores.slug) o el UUID interno.
+  // blogs.ui_store referencia stores.id_uuid, así que resolvemos el slug → UUID
+  // antes de consultar. Sin esto la query falla con
+  // "invalid input syntax for type uuid" y las vistas de blog se pierden.
+  let storeUuid = tienda;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tienda ?? "")) {
+    const { data: site, error: siteError } = await supabase
+      .from("stores")
+      .select("id_uuid")
+      .eq("slug", tienda)
+      .maybeSingle();
+    if (siteError || !site?.id_uuid) {
+      if (siteError) {
+        console.error("Error resolviendo la tienda para blogs:", siteError.message);
+      }
+      return { ids: new Set(), slugs: new Set() };
+    }
+    storeUuid = site.id_uuid;
+  }
+
   const { data, error } = await supabase
     .from("blogs")
     .select("id, slug")
-    .eq("ui_store", tienda);
+    .eq("ui_store", storeUuid);
 
   if (error) {
     console.error("Error obteniendo blogs de la tienda:", error.message);

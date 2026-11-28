@@ -9,17 +9,17 @@ import {
   UploadNewImage,
 } from "@/components/globalFunction/imagesMove";
 import { diffArrays } from "@/components/globalFunction/diferenciasDeArray";
-import { uiToDB, DIA_NOMBRES } from "@/types/horario";
+import { resolveStoreAccentColor } from "@/lib/color/store-accent";
 
-export async function GET(request, { params }) {
+export async function GET(_request, { params }) {
   const tienda = (await params).tienda;
   try {
     const supabase = await createRouteSupabase();
 
     const { data: tiendas, error } = await supabase
-      .from("Sitios")
+      .from("stores")
       .select("*, horarios(*), monedas(*)")
-      .eq("sitioweb", tienda);
+      .eq("slug", tienda);
 
     if (error) throw error;
 
@@ -75,18 +75,17 @@ export async function PUT(request, { params }) {
     } catch (error) {
       console.error("[PUT /api/tienda/:tienda] FormData inválido:", error);
       return NextResponse.json(
-        { message: "No se pudo leer el formulario enviado. Inténtalo de nuevo." },
+        {
+          message: "No se pudo leer el formulario enviado. Inténtalo de nuevo.",
+        },
         { status: 400 },
       );
     }
     const sitioweb = (await params).tienda;
-    const {
-      data: currentStore,
-      error: currentStoreError,
-    } = await supabase
-      .from("Sitios")
-      .select("UUID, urlPoster, banner")
-      .eq("sitioweb", sitioweb)
+    const { data: currentStore, error: currentStoreError } = await supabase
+      .from("stores")
+      .select("id_uuid, poster_url, banner_url, color, color_automatic")
+      .eq("slug", sitioweb)
       .maybeSingle();
 
     if (currentStoreError) {
@@ -107,7 +106,7 @@ export async function PUT(request, { params }) {
       );
     }
 
-    const storeUUID = currentStore.UUID;
+    const storeUUID = currentStore.id_uuid;
 
     // ── Imágenes + Monedas + Horarios: todo en paralelo ──────────────────
     // Ninguno depende del resultado de otro, así que dejamos que corran
@@ -118,12 +117,12 @@ export async function PUT(request, { params }) {
       const results = await Promise.allSettled([
         processImage(
           data.get("urlPosterNew"),
-          currentStore.urlPoster,
+          currentStore.poster_url,
           uploadedImages,
         ),
         processImage(
           data.get("bannerNew"),
-          currentStore.banner,
+          currentStore.banner_url,
           uploadedImages,
         ),
         data.has("monedas")
@@ -172,62 +171,94 @@ export async function PUT(request, { params }) {
     };
     const addJson = (field, fallback = []) => {
       if (data.has(field)) {
-        payload[field] = JSON.parse(data.get(field) ?? JSON.stringify(fallback));
+        payload[field] = JSON.parse(
+          data.get(field) ?? JSON.stringify(fallback),
+        );
       }
     };
 
-    for (const field of [
-      "name",
-      "parrrafo",
-      "local",
-      "cell",
-      "email",
-      "direccion",
-      "municipio",
-      "history",
-      "envios",
-      "region",
-      "catalogLayout",
-      "color",
-    ]) {
-      if (field === "region" && data.has(field)) {
-        payload.region = data.get(field) || null;
-      } else {
-        addField(field);
+    const storeFieldMap = {
+      name: "name",
+      parrrafo: "description",
+      local: "local_enabled",
+      cell: "phone",
+      email: "email",
+      direccion: "address",
+      municipio: "municipality",
+      history: "history",
+      envios: "shipping_config",
+      region: "region_code",
+      catalogLayout: "catalog_layout",
+      color: "color",
+    };
+    for (const [formField, storeField] of Object.entries(storeFieldMap)) {
+      if (data.has(formField)) {
+        payload[storeField] =
+          formField === "region" ? data.get(formField) || null : data.get(formField);
       }
     }
 
-    for (const field of [
-      "stocks",
-      "domicilio",
-      "view_news",
-      "category_hidden",
-      "colorAutomatic",
-      "minimalista",
-      "accept_orders_when_closed",
-    ]) {
-      addBoolean(field);
+    const booleanFieldMap = {
+      stocks: "stock_enabled",
+      domicilio: "delivery_enabled",
+      view_news: "show_news",
+      category_hidden: "hide_category_bar",
+      colorAutomatic: "color_automatic",
+      minimalista: "minimalist",
+      accept_orders_when_closed: "accept_orders_when_closed",
+    };
+    for (const [formField, storeField] of Object.entries(booleanFieldMap)) {
+      if (data.has(formField)) {
+        payload[storeField] = data.get(formField) === "true";
+      }
     }
 
     if (data.has("ubicacion")) {
-      payload.ubicacion = parseLocation(data.get("ubicacion"));
+      payload.location = parseLocation(data.get("ubicacion"));
     }
-    addJson("redes");
-    addJson("contacto");
+    if (data.has("redes")) payload.social_links = JSON.parse(data.get("redes") ?? "[]");
+    if (data.has("contacto")) payload.contacts = JSON.parse(data.get("contacto") ?? "[]");
 
     if (isUploadFile(data.get("urlPosterNew"))) {
-      payload.urlPoster = posterResult;
+      payload.poster_url = posterResult;
     }
     if (isUploadFile(data.get("bannerNew"))) {
-      payload.banner = bannerResult;
+      payload.banner_url = bannerResult;
+    }
+
+    // ── Color de énfasis de la tienda ─────────────────────────────────────
+    // Si /theme tiene el color automático activo, el color sale del póster
+    // (urlPoster) o, si no hay, del banner — en ese orden. Con color manual
+    // simplemente se respeta el color elegido en el selector.
+    const posterChanged = isUploadFile(data.get("urlPosterNew"));
+    const bannerChanged = isUploadFile(data.get("bannerNew"));
+    const currentAutomatic = !!currentStore.color_automatic;
+    const nextAutomatic = data.has("colorAutomatic")
+      ? data.get("colorAutomatic") === "true"
+      : currentAutomatic;
+    const automaticJustEnabled =
+      nextAutomatic && !currentAutomatic && data.has("colorAutomatic");
+
+    if (
+      nextAutomatic &&
+      (posterChanged || bannerChanged || automaticJustEnabled)
+    ) {
+      const accentColor = await resolveStoreAccentColor({
+        urlPoster: posterChanged ? posterResult : currentStore.poster_url,
+        banner: bannerChanged ? bannerResult : currentStore.banner_url,
+        color: payload.color ?? currentStore.color,
+        colorAutomatic: true,
+      });
+
+      if (accentColor) payload.color = accentColor;
     }
 
     let tienda;
     if (Object.keys(payload).length > 0) {
       const { data: updatedStore, error } = await supabase
-        .from("Sitios")
+        .from("stores")
         .update(payload)
-        .eq("sitioweb", sitioweb)
+        .eq("slug", sitioweb)
         .select(
           "*, regions(country_code,region_code,countries(code,name)), monedas(*), horarios(*)",
         );
@@ -248,11 +279,11 @@ export async function PUT(request, { params }) {
       tienda = updatedStore;
     } else {
       const { data: unchangedStore, error } = await supabase
-        .from("Sitios")
+        .from("stores")
         .select(
           "*, regions(country_code,region_code,countries(code,name)), monedas(*), horarios(*)",
         )
-        .eq("sitioweb", sitioweb)
+        .eq("slug", sitioweb)
         .maybeSingle();
 
       if (error) {
@@ -274,8 +305,8 @@ export async function PUT(request, { params }) {
 
     await Promise.allSettled(
       [
-        isUploadFile(data.get("urlPosterNew")) ? currentStore.urlPoster : null,
-        isUploadFile(data.get("bannerNew")) ? currentStore.banner : null,
+        isUploadFile(data.get("urlPosterNew")) ? currentStore.poster_url : null,
+        isUploadFile(data.get("bannerNew")) ? currentStore.banner_url : null,
       ]
         .filter(Boolean)
         .map((url) => DestroyImage(url)),

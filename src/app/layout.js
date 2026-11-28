@@ -5,8 +5,10 @@ import { fetchStoreData, fetchStoreShellData } from "@/lib/supabaseApi";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
+import { hasElevatedStoreRole } from "@/lib/permissions";
 import { BannerAdmin } from "@/utils/image";
 import "./globals.css";
+import "./navigation.css";
 
 export const dynamic = "force-dynamic";
 
@@ -45,10 +47,7 @@ const ROUTE_DATA_MIGRATED = [
   "/",
   "/notifications",
   "/planes",
-  "/category",
-  "/products",
   "/rouai-guide",
-  "/orders",
 ];
 
 const adminTitle = "RouAdmin | Panel de administración para tiendas online";
@@ -113,7 +112,7 @@ const ROUTE_METADATA = [
   },
   {
     route: "/analytics",
-    title: "Analítica",
+    title: "Analíticas",
     description: "Consulta las métricas y el rendimiento de tu tienda.",
   },
   {
@@ -260,11 +259,16 @@ export default async function AdminLayout({ children }) {
           includeGA: shouldLoadAnalytics(pathname),
         });
 
-    if (
-      data?.store_access_resolved &&
-      (data.user?.role === "user" || !data.store_role)
-    ) {
-      redirect("/welcome");
+    if (data?.store_access_resolved) {
+      // Onboarding completado = rol global elevado O rol de tienda con control
+      // (owner/admin/manager) vía store_members o Sitios.Editor legacy. La
+      // función create_sitio no siempre eleva public.user.role; store_role es
+      // la señal fiable de "ya tiene tienda".
+      const globalAccess = Boolean(data.user?.role) && data.user.role !== "user";
+      const hasControl = hasElevatedStoreRole(data.store_role);
+      if (!globalAccess && !hasControl) {
+        redirect("/welcome");
+      }
     }
   }
 
@@ -397,7 +401,7 @@ async function initializeFullData(userId, options = {}) {
         visitas: product.visitas ?? 0,
         caracteristicas: safeJsonParse(product?.caracteristicas, []),
       })),
-      events: [...(store.Events ?? [])],
+      events: [...(data.orders ?? store.Events ?? [])],
       code: store.codeDiscount ?? [],
       store_role: data.store_role ?? "owner",
       store_access_resolved: true,

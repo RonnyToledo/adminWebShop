@@ -503,7 +503,7 @@ export default function Page({ ThemeContext, initialData }) {
         <section className="overflow-hidden rounded-xl border border-border bg-card lg:col-span-2">
           <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
                 Tráfico
               </p>
 
@@ -642,7 +642,7 @@ export default function Page({ ThemeContext, initialData }) {
         <section // KPI
           className="rounded-xl border border-orange-200/60 bg-linear-to-br from-orange-50/80 to-background p-4 shadow-sm dark:border-orange-950/60 dark:from-orange-950/20"
         >
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
             Comparativa
           </p>
 
@@ -757,7 +757,7 @@ export default function Page({ ThemeContext, initialData }) {
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
               Patrones de uso
             </p>
 
@@ -858,7 +858,7 @@ export default function Page({ ThemeContext, initialData }) {
         <section // KPI
           className="rounded-xl border border-orange-200/60 bg-linear-to-br from-orange-50/80 to-background p-4 shadow-sm dark:border-orange-950/60 dark:from-orange-950/20"
         >
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
             Actividad diaria
           </p>
 
@@ -893,7 +893,7 @@ export default function Page({ ThemeContext, initialData }) {
             ))}
           </div>
 
-          <div className="mt-4 flex items-center justify-end gap-2 text-[10px] text-muted-foreground">
+          <div className="mt-4 flex items-center justify-end gap-2 text-[11px] text-muted-foreground">
             <span>Menos</span>
 
             <span className="h-3 w-3 rounded-xs bg-muted" />
@@ -996,7 +996,7 @@ export default function Page({ ThemeContext, initialData }) {
         <section // KPI
           className="rounded-xl border border-orange-200/60 bg-linear-to-br from-orange-50/80 to-background p-4 shadow-sm dark:border-orange-950/60 dark:from-orange-950/20"
         >
-          <p className="text-[10px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
+          <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-orange-600 dark:text-orange-400">
             Audiencia
           </p>
 
@@ -1022,7 +1022,7 @@ export default function Page({ ThemeContext, initialData }) {
                   {devices.mobile}
                 </strong>
 
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {mobilePercentage.toFixed(1)}%
                 </span>
               </div>
@@ -1039,7 +1039,7 @@ export default function Page({ ThemeContext, initialData }) {
                   {devices.desktop}
                 </strong>
 
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {desktopPercentage.toFixed(1)}%
                 </span>
               </div>

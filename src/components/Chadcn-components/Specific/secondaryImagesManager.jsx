@@ -1,6 +1,6 @@
 // SecondaryImagesManager.jsx
 "use client";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Upload, Trash2, Plus, GripVertical } from "lucide-react";
 import { logoAdmin } from "@/utils/image";
@@ -21,11 +21,14 @@ export default function SecondaryImagesManager({
   onChangeClean,
   maxImages = 3,
 }) {
-  const normalize = (arr) => {
-    const copy = Array.isArray(arr) ? arr.slice(0, maxImages) : [];
-    while (copy.length < maxImages) copy.push(logoAdmin);
-    return copy;
-  };
+  const normalize = useCallback(
+    (arr) => {
+      const copy = Array.isArray(arr) ? arr.slice(0, maxImages) : [];
+      while (copy.length < maxImages) copy.push(logoAdmin);
+      return copy;
+    },
+    [maxImages],
+  );
 
   const [images, setImages] = useState(() => normalize(initialImages));
   const fileInputRefs = useRef([]);
@@ -51,7 +54,7 @@ export default function SecondaryImagesManager({
       prevInitialRef.current = norm;
       setImages((cur) => (arraysEqual(cur, norm) ? cur : norm));
     }
-  }, [initialImages]);
+  }, [initialImages, normalize]);
 
   useEffect(
     () => () => {
@@ -166,7 +169,7 @@ export default function SecondaryImagesManager({
           className={`relative group cursor-move transition-all duration-200 ${draggedImage === index ? "scale-105 opacity-70" : ""}`}
         >
           {/* Badge número */}
-          <div className="absolute -top-2 -left-2 z-10 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-medium">
+          <div className="absolute -top-2 -left-2 z-10 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[11px] font-medium">
             {index + 1}
           </div>
 
@@ -218,7 +221,7 @@ export default function SecondaryImagesManager({
                 className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-primary transition-colors"
               >
                 <Plus size={20} />
-                <span className="text-[10px]">Imagen {index + 1}</span>
+                <span className="text-[11px]">Imagen {index + 1}</span>
               </button>
             )}
           </div>

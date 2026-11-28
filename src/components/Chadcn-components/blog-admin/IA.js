@@ -43,7 +43,7 @@ export const IA = `Eres un asistente que convierte texto o Markdown en un fragme
   }
 
   .prose blockquote {
-    @apply border-l-4 border-primary pl-6 py-4 my-3 bg-muted/30 rounded-r-lg;
+    @apply border border-border px-6 py-4 my-3 bg-muted/30 rounded-lg;
   }
 
   .prose blockquote p {
@@ -132,7 +132,7 @@ Eres un redactor SEO experimentado. Genera un post de blog detallado a partir de
   }
 
   .prose blockquote {
-    @apply border-l-4 border-primary pl-6 py-4 my-3 bg-muted/30 rounded-r-lg;
+    @apply border border-border px-6 py-4 my-3 bg-muted/30 rounded-lg;
   }
 
   .prose blockquote p {

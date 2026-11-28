@@ -107,13 +107,7 @@ export function usePlan({ productCount } = {}) {
       esPro: plan === "pro",
       esTrial: plan === "trial",
     };
-  }, [
-    webshop?.store?.plan,
-    webshop?.store?.plan_vence,
-    webshop?.products?.length,
-    webshop?.store,
-    productCount,
-  ]);
+  }, [webshop?.products?.length, webshop?.store, productCount]);
 }
 
 // ─── PLAN_CONFIG exportado para la página de pricing ─────────────────────────

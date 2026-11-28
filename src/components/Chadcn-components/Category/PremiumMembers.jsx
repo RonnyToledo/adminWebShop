@@ -206,7 +206,7 @@ export default function PremiumMembers({ initialData }) {
                     </p>
                   </div>
                   {c.is_premium ? (
-                    <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
+                    <Badge className="text-[11px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
                       Ya es Premium
                     </Badge>
                   ) : (
@@ -270,7 +270,7 @@ export default function PremiumMembers({ initialData }) {
                   </p>
                 </div>
                 <Badge
-                  className={`text-[10px] px-1.5 py-0 ${
+                  className={`text-[11px] px-1.5 py-0 ${
                     m.active
                       ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
                       : "bg-muted text-muted-foreground border-border"

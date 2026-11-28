@@ -36,10 +36,26 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supa";
+import {
+  fetchOrderDetailView,
+  fetchOrderViews,
+  fetchUnseenOrderViews,
+} from "@/lib/orders-queries";
 import { exportToPDF, sendToWhatsApp } from "./pedidos-utils";
 import { motion, AnimatePresence } from "framer-motion";
 
 const PAGE_SIZE = 20;
+
+const STATUS_LABELS = {
+  pending: "Pendiente",
+  confirmed: "Confirmado",
+  preparing: "Preparando",
+  ready: "Listo",
+  delivered: "Entregado",
+  cancelled: "Cancelado",
+};
+
+const statusLabel = (status) => STATUS_LABELS[status] ?? status ?? "—";
 
 // ─── Botón de acción ──────────────────────────────────────────────────────────
 function ActionButton({ onClick, disabled, loading, icon: Icon, label }) {
@@ -63,9 +79,9 @@ function ActionButton({ onClick, disabled, loading, icon: Icon, label }) {
   );
 }
 
-// ─── Hook: carga paginada desde EventsSummary ─────────────────────────────────
-// Usa la VISTA ligera para la tabla (sin el pedido completo).
-// Solo carga el desc completo cuando el admin abre el detalle.
+// ─── Hook: carga paginada desde orders ────────────────────────────────────────
+// La tabla trabaja con la proyección legacy generada por `orders-adapter`.
+// El detalle completo se carga aparte desde las tablas hijas.
 function usePedidos(storeUID) {
   const [pedidos, setPedidos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +98,7 @@ function usePedidos(storeUID) {
     setRefreshKey((k) => k + 1);
   }, []);
 
-  // Carga paginada desde la vista summary (campos mínimos)
+  // Carga paginada desde `orders` + tablas hijas.
   useEffect(() => {
     if (!storeUID) {
       setError("No se pudo identificar la tienda.");
@@ -97,21 +113,19 @@ function usePedidos(storeUID) {
       const from = page * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
 
-      const { data, error } = await supabase
-        .from("EventsSummary") // ← vista ligera, no la tabla completa
-        .select("*")
-        .eq("uid", storeUID)
-        .order("created_at", { ascending: false })
-        .range(from, to);
-
-      if (!cancelled && !error && data) {
-        setPedidos((prev) => (page === 0 ? data : [...prev, ...data]));
-        setHasMore(data.length === PAGE_SIZE);
+      try {
+        const data = await fetchOrderViews(supabase, storeUID, { from, to });
+        if (!cancelled) {
+          setPedidos((prev) => (page === 0 ? data : [...prev, ...data]));
+          setHasMore(data.length === PAGE_SIZE);
+        }
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError.message || "No se pudieron cargar los pedidos.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      if (!cancelled && error) {
-        setError(error.message || "No se pudieron cargar los pedidos.");
-      }
-      if (!cancelled) setLoading(false);
     }
 
     load();
@@ -120,43 +134,37 @@ function usePedidos(storeUID) {
     };
   }, [storeUID, page, refreshKey]);
 
-  // Real-time: INSERT y UPDATE de visto llegan automáticamente
+  // Real-time sobre `orders`: el RPC crea pedidos y el admin cambia estado/visto.
   useEffect(() => {
     if (!storeUID) return;
 
     const channel = supabase
-      .channel(`pedidos-${storeUID}`)
+      .channel(`orders-${storeUID}`)
       .on(
         "postgres_changes",
         {
           event: "INSERT",
           schema: "public",
-          table: "Events",
-          filter: `uid=eq.${storeUID}`,
+          table: "orders",
+          filter: `store_id=eq.${storeUID}`,
         },
-        (payload) => {
-          // Nuevo pedido: lo añadimos al tope sin recargar todo
-          const n = payload.new;
-          const nuevo = {
-            id: n.id,
-            UID_Venta: n.UID_Venta,
-            nombre: n.nombre,
-            phonenumber: n.phonenumber,
-            visto: n.visto,
-            created_at: n.created_at,
-            updated_at: n.updated_at,
-            descripcion: n.descripcion,
-            user: n.user,
-            // Extraemos campos del desc JSONB directo
-            total: n.desc?.total ?? 0,
-            moneda: n.desc?.moneda ?? "",
-            pago: n.desc?.pago ?? "",
-            lugar: n.desc?.lugar ?? "",
-            num_productos: n.desc?.pedido?.length ?? 0,
-            codigo_descuento: n.desc?.code?.name ?? "",
-            descuento_pct: n.desc?.code?.discount ?? 0,
-          };
-          setPedidos((prev) => [nuevo, ...prev]);
+        async (payload) => {
+          // Un INSERT llega sin las tablas hijas; las consultamos antes de mostrarlo.
+          try {
+            const nuevo = await fetchOrderDetailView(
+              supabase,
+              storeUID,
+              payload.new.id,
+            );
+            if (!nuevo) return;
+            setPedidos((prev) =>
+              prev.some((p) => p.order_id === nuevo.order_id)
+                ? prev
+                : [nuevo, ...prev],
+            );
+          } catch (realtimeError) {
+            console.error("Error al cargar pedido en tiempo real:", realtimeError);
+          }
         },
       )
       .on(
@@ -164,16 +172,20 @@ function usePedidos(storeUID) {
         {
           event: "UPDATE",
           schema: "public",
-          table: "Events",
-          filter: `uid=eq.${storeUID}`,
+          table: "orders",
+          filter: `store_id=eq.${storeUID}`,
         },
         (payload) => {
           setPedidos((prev) =>
             prev.map((p) =>
-              p.UID_Venta === payload.new.UID_Venta
+              p.order_id === payload.new.id
                 ? {
                     ...p,
-                    visto: payload.new.visto,
+                    visto: payload.new.is_seen,
+                    status: payload.new.status,
+                    total: payload.new.total ?? p.total,
+                    moneda: payload.new.currency ?? p.moneda,
+                    nombre: payload.new.customer_name ?? p.nombre,
                     updated_at: payload.new.updated_at,
                   }
                 : p,
@@ -186,12 +198,12 @@ function usePedidos(storeUID) {
         {
           event: "DELETE",
           schema: "public",
-          table: "Events",
-          filter: `uid=eq.${storeUID}`,
+          table: "orders",
+          filter: `store_id=eq.${storeUID}`,
         },
         (payload) => {
           setPedidos((prev) =>
-            prev.filter((p) => p.UID_Venta !== payload.old.UID_Venta),
+            prev.filter((p) => p.order_id !== payload.old.id),
           );
         },
       )
@@ -220,6 +232,7 @@ function TablesPedidosBody({
   verified = false,
   onConfirm,
   onDelete,
+  onStatusChange,
   downloading,
 }) {
   const router = useRouter();
@@ -260,6 +273,7 @@ function TablesPedidosBody({
                   {[
                     "Cliente",
                     "ID pedido",
+                    "Estado",
                     "Fecha",
                     "Total",
                     "Productos",
@@ -309,6 +323,21 @@ function TablesPedidosBody({
                       <code className="text-xs bg-secondary px-2 py-1 rounded font-mono text-muted-foreground">
                         {order.UID_Venta?.substring(0, 8)}…
                       </code>
+                    </td>
+
+                    {/* Estado */}
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          order.status === "cancelled"
+                            ? "bg-destructive/10 text-destructive"
+                            : order.status === "delivered"
+                              ? "bg-green-500/10 text-green-600"
+                              : "bg-primary/10 text-primary"
+                        }`}
+                      >
+                        {statusLabel(order.status)}
+                      </span>
                     </td>
 
                     {/* Fecha */}
@@ -371,6 +400,25 @@ function TablesPedidosBody({
                           >
                             <Eye size={14} /> Ver detalle
                           </DropdownMenuItem>
+                          {onStatusChange && order.status === "pending" && (
+                            <DropdownMenuItem
+                              className="gap-2 text-sm"
+                              onClick={() => onStatusChange(order, "confirmed")}
+                            >
+                              <Verified size={14} /> Marcar confirmado
+                            </DropdownMenuItem>
+                          )}
+                          {onStatusChange &&
+                            ["pending", "confirmed", "preparing"].includes(
+                              order.status,
+                            ) && (
+                              <DropdownMenuItem
+                                className="gap-2 text-sm"
+                                onClick={() => onStatusChange(order, "delivered")}
+                              >
+                                <Package size={14} /> Marcar entregado
+                              </DropdownMenuItem>
+                            )}
                           <DropdownMenuItem
                             className="gap-2 text-sm"
                             onClick={() => {
@@ -417,11 +465,11 @@ function TablesPedidosBody({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar este pedido?</AlertDialogTitle>
+            <AlertDialogTitle>¿Cancelar este pedido?</AlertDialogTitle>
             <AlertDialogDescription>
-              El pedido y su información se eliminarán. Si corresponde, el
-              sistema intentará restaurar el stock. Esta acción no se puede
-              deshacer.
+              El pedido pasará al estado cancelado y conservará su historial. Si
+              corresponde, se restaurará el stock. Esta acción no se puede
+              deshacer desde esta pantalla.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -436,7 +484,7 @@ function TablesPedidosBody({
               }}
               className="bg-destructive hover:bg-destructive/90"
             >
-              {deleting ? "Eliminando..." : "Eliminar pedido"}
+              {deleting ? "Cancelando..." : "Cancelar pedido"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -505,22 +553,28 @@ export function PedidosTable({ initialData }) {
     [sitioweb, setPedidos],
   );
 
-  // ── Eliminar ────────────────────────────────────────────────────────────
+  // ── Cancelar (antes: eliminar physically de Events) ────────────────────
   const eliminarPedido = useCallback(
     async (uid) => {
       try {
         const response = await apiClient.delete(
           `/api/tienda/${sitioweb}/checkOrders`,
           {
-          data: { uid },
-          headers: { "Content-Type": "application/json" },
+            data: { uid },
+            headers: { "Content-Type": "application/json" },
           },
         );
-        setPedidos((prev) => prev.filter((p) => p.UID_Venta !== uid));
-        toast.success(response.data?.message ?? "Pedido eliminado");
+        setPedidos((prev) =>
+          prev.map((p) =>
+            p.UID_Venta === uid
+              ? { ...p, status: "cancelled", visto: true }
+              : p,
+          ),
+        );
+        toast.success(response.data?.message ?? "Pedido cancelado");
         return true;
       } catch (err) {
-        toast.error("Error al eliminar", {
+        toast.error("Error al cancelar", {
           description:
             err?.response?.data?.error ??
             err?.response?.data?.message ??
@@ -532,24 +586,46 @@ export function PedidosTable({ initialData }) {
     [sitioweb, setPedidos],
   );
 
+  // ── Cambiar estado (orders.status + order_status_history) ──────────────
+  const cambiarEstado = useCallback(
+    async (order, status) => {
+      try {
+        await apiClient.patch(
+          `/api/tienda/${sitioweb}/checkOrders`,
+          { uid: order.UID_Venta, status },
+          { headers: { "Content-Type": "application/json" } },
+        );
+        setPedidos((prev) =>
+          prev.map((p) =>
+            p.order_id === order.order_id ? { ...p, status } : p,
+          ),
+        );
+        toast.success(`Pedido marcado como ${statusLabel(status)}`);
+      } catch (err) {
+        toast.error("Error al cambiar el estado", {
+          description:
+            err?.response?.data?.error ??
+            err?.response?.data?.message ??
+            err?.message,
+        });
+      }
+    },
+    [sitioweb, setPedidos],
+  );
+
   // ── Exportar PDF — necesita cargar los desc completos ──────────────────
   const handleExportToPDF = useCallback(async () => {
     setPDF(true);
     try {
-      // Cargamos solo los no vistos con su desc completo para el PDF
-      const { data, error } = await supabase
-        .from("Events")
-        .select("id, UID_Venta, nombre, created_at, desc")
-        .eq("uid", storeUID)
-        .eq("visto", false);
+      // Cargamos solo los no vistos con sus líneas desde `orders`.
+      const data = await fetchUnseenOrderViews(supabase, storeUID);
 
-      if (error) throw error;
       if (data?.length) {
         const confirmed = await confirmarPedidos(
           data.map((d) => d.UID_Venta),
         );
         if (!confirmed) return;
-        await exportToPDF(data.map((d) => ({ ...d, desc: d.desc })));
+        await exportToPDF(data);
       } else {
         toast.info("No hay pedidos pendientes para exportar.");
       }
@@ -566,24 +642,14 @@ export function PedidosTable({ initialData }) {
   const handleWhatsApp = useCallback(async () => {
     setWhatsApp(true);
     try {
-      const { data, error } = await supabase
-        .from("Events")
-        .select("id, UID_Venta, nombre, created_at, desc")
-        .eq("uid", storeUID)
-        .eq("visto", false);
+      const data = await fetchUnseenOrderViews(supabase, storeUID);
 
-      if (error) throw error;
       if (data?.length) {
         const confirmed = await confirmarPedidos(
           data.map((d) => d.UID_Venta),
         );
         if (!confirmed) return;
-        await sendToWhatsApp(
-          data.map((d) => ({ ...d, desc: d.desc })),
-          webshop?.store,
-          () => {},
-          setWhatsApp,
-        );
+        await sendToWhatsApp(data, webshop?.store, () => {}, setWhatsApp);
       } else {
         toast.info("No hay pedidos pendientes para enviar.");
       }
@@ -659,6 +725,7 @@ export function PedidosTable({ initialData }) {
         verified
         onConfirm={confirmarPedidos}
         onDelete={eliminarPedido}
+        onStatusChange={cambiarEstado}
         downloading={loadVerified}
       />
       <TablesPedidosBody
@@ -666,6 +733,7 @@ export function PedidosTable({ initialData }) {
         storeName={storeName}
         onConfirm={confirmarPedidos}
         onDelete={eliminarPedido}
+        onStatusChange={cambiarEstado}
         downloading={false}
       />
 

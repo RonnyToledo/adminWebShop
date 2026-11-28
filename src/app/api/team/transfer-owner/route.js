@@ -81,9 +81,9 @@ export async function POST(request) {
       );
 
     const { data: store, error: storeError } = await supabase
-      .from("Sitios")
-      .select("UUID, Editor, name")
-      .eq("UUID", storeId)
+      .from("stores")
+      .select("id_uuid, editor_id, name")
+      .eq("id_uuid", storeId)
       .maybeSingle();
     if (storeError || !store)
       return err(storeError?.message ?? "Tienda no encontrada", 404);
@@ -101,9 +101,9 @@ export async function POST(request) {
     if (newMemberError) return err(newMemberError.message, 500);
 
     const { error: storeUpdateError } = await supabase
-      .from("Sitios")
-      .update({ Editor: targetUserId })
-      .eq("UUID", storeId);
+      .from("stores")
+      .update({ editor_id: targetUserId })
+      .eq("id_uuid", storeId);
     if (storeUpdateError) return err(storeUpdateError.message, 500);
 
     const { error: userUpdateError } = await supabase
@@ -117,7 +117,7 @@ export async function POST(request) {
       user_id: user.id,
       store_role: "owner",
       action: "owner.transfer",
-      entity: "Sitios",
+      entity: "stores",
       entity_id: storeId,
       payload: {
         store_name: store.name,
@@ -128,10 +128,11 @@ export async function POST(request) {
     if (auditError) return err(auditError.message, 500);
 
     const notificationMessage = `Ahora eres owner de la tienda: ${store.name}`;
-    const { error: notificationError } = await supabase.from("Notification").insert({
-      userID: targetUserId,
-      mensaje: notificationMessage,
+    const { error: notificationError } = await supabase.from("notifications").insert({
+      user_id: targetUserId,
+      message: notificationMessage,
       link: "/",
+      is_read: false,
     });
     if (notificationError) {
       console.error("No se pudo guardar la notificación de transferencia:", notificationError);

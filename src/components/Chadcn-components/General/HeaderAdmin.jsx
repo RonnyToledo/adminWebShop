@@ -4,9 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import navLinks from "@/components/json/link.json";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Menu, Search } from "lucide-react";
+import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/lib/supa";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
 import {
@@ -17,6 +16,9 @@ import {
   CommandGroup,
   CommandItem,
 } from "@/components/ui/command";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useScrollHide } from "@/hooks/useHeaderBehavior";
+import { useHeaderMetrics } from "@/hooks/useNavMetrics";
 
 // ─── Generador de títulos dinámicos ──────────────────────────────────────────
 function getDynamicTitle(pathname, webshop) {
@@ -27,50 +29,57 @@ function getDynamicTitle(pathname, webshop) {
     hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
 
   if (/^\/products\/[^/]+$/.test(pathname))
-    return { name: "Detalle del producto", group: "PRODUCTOS" };
+    return { name: "Detalle del producto", group: "Catálogo" };
   if (/^\/category\/[^/]+$/.test(pathname))
-    return { name: "Detalle de categoría", group: "PRODUCTOS" };
+    return { name: "Detalle de categoría", group: "Catálogo" };
   if (/^\/orders\/[^/]+$/.test(pathname))
-    return { name: "Detalle del pedido", group: "ANALÍTICAS" };
+    return { name: "Detalle del pedido", group: "Ventas y análisis" };
   if (/^\/analytics\/new$/.test(pathname))
-    return { name: "Nuevo reporte", group: "ANALÍTICAS" };
+    return { name: "Nuevo reporte", group: "Ventas y análisis" };
 
   const titles = {
-    "/": { name: `${greeting}${name ? ", " + name : ""} 👋`, group: "INICIO" },
-    "/newProduct": { name: "Crear Producto", group: "PRODUCTOS" },
-    "/products": { name: "Todos los productos", group: "PRODUCTOS" },
-    "/category": { name: "Categorías", group: "PRODUCTOS" },
-    "/blog": { name: "Blog", group: "CONTENIDO" },
-    "/blog/new": { name: "Crear entrada del blog", group: "CONTENIDO" },
-    "/orders": { name: "Pedidos", group: "ANALÍTICAS" },
-    "/ventas": { name: "Ventas", group: "ANALÍTICAS" },
-    "/analytics": { name: "Analíticas", group: "ANALÍTICAS" },
-    "/codeDiscount": { name: "Códigos de descuento", group: "MARKETING" },
-    "/notifications": { name: "Notificaciones", group: "CONFIGURACIÓN" },
-    "/configuracion": { name: "Configuración", group: "CONFIGURACIÓN" },
-    "/social": { name: "Redes sociales", group: "CONFIGURACIÓN" },
-    "/theme": { name: "Personalización", group: "CONFIGURACIÓN" },
-    "/planes": { name: "Tu plan", group: "CONFIGURACIÓN" },
-    "/team": { name: "Equipo", group: "EQUIPO" },
-    "/rouai-guide": { name: "RouAI Guide", group: "AYUDA" },
+    "/": { name: `${greeting}${name ? ", " + name : ""} 👋`, group: "Inicio" },
+    "/newProduct": { name: "Crear producto", group: "Catálogo" },
+    "/products": { name: "Todos los productos", group: "Catálogo" },
+    "/category": { name: "Categorías", group: "Catálogo" },
+    "/blog": { name: "Blog", group: "Contenido" },
+    "/blog/new": { name: "Crear entrada del blog", group: "Contenido" },
+    "/orders": { name: "Pedidos", group: "Ventas y análisis" },
+    "/ventas": { name: "Ventas", group: "Ventas y análisis" },
+    "/analytics": { name: "Analíticas", group: "Ventas y análisis" },
+    "/codeDiscount": {
+      name: "Códigos de descuento",
+      group: "Ventas y análisis",
+    },
+    "/notifications": { name: "Notificaciones", group: "Configuración" },
+    "/configuracion": { name: "Configuración", group: "Configuración" },
+    "/social": { name: "Redes sociales", group: "Configuración" },
+    "/theme": { name: "Diseño de tienda", group: "Configuración" },
+    "/planes": { name: "Planes", group: "Configuración" },
+    "/team": { name: "Equipo", group: "Equipo" },
+    "/teams-of-service": { name: "Miembros", group: "Equipo" },
+    "/rouai-guide": { name: "RouAI Guide", group: "Ayuda" },
   };
 
   return (
     titles[pathname] ?? {
       name: "Panel de administración",
-      group: "CONFIGURACIÓN",
+      group: "Configuración",
     }
   );
 }
 
+// Botón de icono uniforme (campana, búsqueda móvil, RouAI)
+const ICON_BUTTON =
+  "relative size-11 shrink-0 rounded-xl p-0 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200/70 hover:text-slate-900 active:scale-95 focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none";
+
 // ─── HeaderAdmin ──────────────────────────────────────────────────────────────
-export default function HeaderAdmin({
-  ThemeContext,
-  onMenuClick,
-  hideMenu = false,
-}) {
+export default function HeaderAdmin({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
-  const [notificaciones, setNotificaciones] = useState(false);
+  const [notificaciones, setNotificaciones] = useState({
+    count: 0,
+    unread: false,
+  });
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [databaseResults, setDatabaseResults] = useState({
@@ -82,7 +91,8 @@ export default function HeaderAdmin({
   const pathname = usePathname();
   const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
-
+  const isMobile = useIsMobile();
+  const isHidden = useScrollHide();
   const title = useMemo(
     () => getDynamicTitle(pathname, webshop),
     [pathname, webshop],
@@ -112,10 +122,6 @@ export default function HeaderAdmin({
     setSearchQuery("");
     router.push(href);
   };
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setSearchQuery("");
-  };
 
   // Cargar notificaciones pendientes
   useEffect(() => {
@@ -124,13 +130,13 @@ export default function HeaderAdmin({
 
     const loadNotifications = async () => {
       try {
-        const { data, error } = await supabase
-          .from("Notification")
-          .select("id")
-          .eq("userID", webshop.user.id)
-          .eq("visto", false);
+        const { count, error } = await supabase
+          .from("notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", webshop.user.id)
+          .eq("is_read", false);
         if (error) throw error;
-        setNotificaciones((data?.length ?? 0) > 0);
+        setNotificaciones({ count: count ?? 0, unread: (count ?? 0) > 0 });
       } catch (error) {
         console.error("Error cargando notificaciones:", error);
       }
@@ -145,8 +151,8 @@ export default function HeaderAdmin({
         {
           event: "*",
           schema: "public",
-          table: "Notification",
-          filter: `userID=eq.${webshop.user.id}`,
+          table: "notifications",
+          filter: `user_id=eq.${webshop.user.id}`,
         },
         async () => await loadNotifications(),
       )
@@ -211,188 +217,196 @@ export default function HeaderAdmin({
     };
   }, [searchQuery, storeRole, webshop?.store?.UUID]);
 
+  const hidden = isMobile && isHidden;
+  const headerRef = useHeaderMetrics(hidden);
+
+  // Grupos de secciones (se reutilizan con y sin consulta)
+  const sectionGroups = searchableSections.map((section) => (
+    <CommandGroup key={section.group} heading={section.group}>
+      {section.links.map((item) => (
+        <CommandItem
+          key={item.href}
+          value={`${item.label} ${section.group}`}
+          onSelect={() => navigateFromSearch(item.href)}
+        >
+          {item.label}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  ));
+
   return (
-    <header className="sticky top-0 z-10 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/95 px-3 py-2 backdrop-blur-sm sm:gap-4 sm:px-6">
-      {/* Left: menu + title */}
-      <div className="flex items-center gap-2">
-        {!hideMenu && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className=" text-slate-500 hover:bg-slate-200 lg:hidden"
-            onClick={onMenuClick}
-            aria-label="Abrir menu"
-          >
-            <Menu size={18} />
-          </Button>
-        )}
-        <div className="flex lg:hidden h-6 w-px bg-[#e7eaf0]" />
-        <div>
-          <p className="text-xs font-medium text-[#98a2b3]">
-            <span className="hidden md:inline-block">ROUADMIN</span>
-            <span className="inline-block md:hidden">...</span>/ {title.group}
-          </p>
-          <h1 className="text-sm font-semibold">{title.name}</h1>
-        </div>
+    <header
+      className="sticky top-0 z-10 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 backdrop-blur-xl sm:gap-4 sm:px-6 transition-transform duration-300"
+      style={{
+        transform: hidden ? "translateY(-100%)" : "translateY(0)",
+      }}
+      ref={headerRef}
+    >
+      {/* Izquierda: migas + título (el título se anima al cambiar de ruta) */}
+      <div
+        key={pathname}
+        className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
+      >
+        <p className="flex items-center gap-1 text-[11px] font-medium leading-none text-slate-400">
+          <span>RouAdmin</span>
+          <span aria-hidden="true">/</span>
+          <span className="truncate text-slate-500">{title.group}</span>
+        </p>
+        <h1 className="mt-1 truncate text-sm font-semibold leading-tight text-slate-900">
+          {title.name}
+        </h1>
       </div>
 
-      {/* Center: navigation search */}
-      <div className="hidden md:flex items-center gap-3 flex-1 max-w-xl">
+      {/* Centro: búsqueda (escritorio) */}
+      <div className="hidden max-w-xl flex-1 items-center md:flex">
         <Button
           variant="ghost"
-          className="relative flex-1 justify-start h-9 bg-slate-100 border border-slate-200 text-sm font-normal text-slate-500 hover:bg-slate-200"
+          className="relative h-10 flex-1 justify-start gap-2 rounded-xl border border-slate-200 bg-white/70 text-sm font-normal text-slate-500 transition-colors duration-150 hover:bg-white hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-400"
           onClick={() => setSearchOpen(true)}
-          aria-label="Buscar secciones"
         >
-          <Search className="mr-2 h-4 w-4" />
+          <Search size={16} strokeWidth={1.9} />
           Buscar una sección...
-          <kbd className="absolute right-3 text-[10px] font-medium text-slate-500 bg-slate-200 px-1.5 py-0.5 rounded">
+          <kbd
+            aria-hidden="true"
+            className="absolute right-2.5 rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500"
+          >
             Ctrl K
           </kbd>
         </Button>
-        <CommandDialog
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          className="max-h-[80vh]"
-        >
-          <CommandInput
-            placeholder="Buscar secciones, productos o categorías..."
-            value={searchQuery}
-            onValueChange={setSearchQuery}
-          />
-          <CommandList className="max-h-[calc(80vh-3.5rem)] overflow-y-auto">
-            {searchQuery.trim().length < 2 ? (
-              <>
-                <CommandEmpty>Escribe al menos 2 caracteres.</CommandEmpty>
-                {searchableSections.map((section) => (
-                  <CommandGroup key={section.group} heading={section.group}>
-                    {section.links.map((item) => (
-                      <CommandItem
-                        key={item.href}
-                        value={`${item.label} ${section.group}`}
-                        onSelect={() => navigateFromSearch(item.href)}
-                      >
-                        {item.label}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ))}
-              </>
-            ) : (
-              <>
-                {databaseSearchError ? (
-                  <p
-                    role="alert"
-                    className="px-4 py-3 text-sm text-destructive"
-                  >
-                    {databaseSearchError}
-                  </p>
-                ) : null}
-                {searchingDatabase ? (
-                  <p
-                    role="status"
-                    className="px-4 py-3 text-sm text-muted-foreground"
-                  >
-                    Buscando en productos y categorías...
-                  </p>
-                ) : null}
-                {searchableSections.map((section) => (
-                  <CommandGroup key={section.group} heading={section.group}>
-                    {section.links.map((item) => (
-                      <CommandItem
-                        key={item.href}
-                        value={`${item.label} ${section.group}`}
-                        onSelect={() => navigateFromSearch(item.href)}
-                      >
-                        {item.label}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ))}
-                {databaseResults.products.length ? (
-                  <CommandGroup heading="Productos">
-                    {databaseResults.products.map((product) => (
-                      <CommandItem
-                        key={product.productId}
-                        value={`${product.title} producto`}
-                        onSelect={() =>
-                          navigateFromSearch(
-                            `/products/${encodeURIComponent(product.productId)}`,
-                          )
-                        }
-                      >
-                        {product.title}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ) : null}
-                {databaseResults.categories.length ? (
-                  <CommandGroup heading="Categorías">
-                    {databaseResults.categories.map((category) => (
-                      <CommandItem
-                        key={category.id}
-                        value={`${category.name} categoría`}
-                        onSelect={() =>
-                          navigateFromSearch(
-                            `/category/${encodeURIComponent(category.id)}`,
-                          )
-                        }
-                      >
-                        {category.name}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                ) : null}
-                {!searchingDatabase &&
-                !databaseSearchError &&
-                !databaseResults.products.length &&
-                !databaseResults.categories.length &&
-                !searchableSections.some((section) =>
-                  section.links.some((item) =>
-                    `${item.label} ${section.group}`
-                      .toLowerCase()
-                      .includes(searchQuery.trim().toLowerCase()),
-                  ),
-                ) ? (
-                  <CommandEmpty>No se encontraron resultados.</CommandEmpty>
-                ) : null}
-              </>
-            )}
-          </CommandList>
-        </CommandDialog>
       </div>
 
-      {/* Right: Notifications + User */}
-      <div className="flex items-center gap-3 shrink-0">
-        {/* Bell */}
+      {/* Derecha: búsqueda (móvil) · notificaciones · RouAI */}
+      <div className="flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
           size="icon"
-          className="relative w-9 h-9 rounded-xl hover:bg-slate-200 text-slate-500"
-          onClick={() => router.push("/notifications")}
+          className={cn_md_hidden(ICON_BUTTON)}
+          onClick={() => setSearchOpen(true)}
+          aria-label="Buscar"
         >
-          <Bell className="w-4.5 h-4.5" />
-          {notificaciones && (
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-slate-500 rounded-full ring-2 ring-slate-50" />
-          )}
+          <Search size={18} strokeWidth={1.9} />
         </Button>
 
         <Button
-          asChild
           variant="ghost"
-          size="sm"
-          className="h-9 rounded-xl px-2.5 text-slate-600 hover:bg-slate-200"
+          size="icon"
+          className={ICON_BUTTON}
+          onClick={() => router.push("/notifications")}
+          aria-label={
+            notificaciones.unread
+              ? `Notificaciones: ${notificaciones.count} sin leer`
+              : "Notificaciones"
+          }
         >
+          <Bell size={18} strokeWidth={1.9} />
+          {notificaciones.unread && (
+            <span className="absolute right-1 top-1 flex size-4.5 animate-in zoom-in-50 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-slate-50 duration-200">
+              {notificaciones.count > 9 ? "9+" : notificaciones.count}
+            </span>
+          )}
+        </Button>
+
+        <Button asChild variant="ghost" size="icon" className={ICON_BUTTON}>
           <Link
             href={`/rouai-guide?from=${encodeURIComponent(pathname)}`}
             aria-label="Abrir RouAI Guide"
             title="RouAI Guide"
-            className="flex items-center gap-2"
           >
             <Image src="/rouai-guide.svg" alt="" width={22} height={22} />
           </Link>
         </Button>
       </div>
+
+      {/* Diálogo de búsqueda (compartido por escritorio y móvil) */}
+      <CommandDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        className="max-h-[80vh]"
+      >
+        <CommandInput
+          placeholder="Buscar secciones, productos o categorías..."
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
+        <CommandList className="max-h-[calc(80vh-3.5rem)] overflow-y-auto">
+          {searchQuery.trim().length < 2 ? (
+            <>
+              <CommandEmpty>Escribe al menos 2 caracteres.</CommandEmpty>
+              {sectionGroups}
+            </>
+          ) : (
+            <>
+              {databaseSearchError ? (
+                <p role="alert" className="px-4 py-3 text-sm text-destructive">
+                  {databaseSearchError}
+                </p>
+              ) : null}
+              {searchingDatabase ? (
+                <p
+                  role="status"
+                  className="px-4 py-3 text-sm text-muted-foreground"
+                >
+                  Buscando en productos y categorías...
+                </p>
+              ) : null}
+              {sectionGroups}
+              {databaseResults.products.length ? (
+                <CommandGroup heading="Productos">
+                  {databaseResults.products.map((product) => (
+                    <CommandItem
+                      key={product.productId}
+                      value={`${product.title} producto`}
+                      onSelect={() =>
+                        navigateFromSearch(
+                          `/products/${encodeURIComponent(product.productId)}`,
+                        )
+                      }
+                    >
+                      {product.title}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {databaseResults.categories.length ? (
+                <CommandGroup heading="Categorías">
+                  {databaseResults.categories.map((category) => (
+                    <CommandItem
+                      key={category.id}
+                      value={`${category.name} categoría`}
+                      onSelect={() =>
+                        navigateFromSearch(
+                          `/category/${encodeURIComponent(category.id)}`,
+                        )
+                      }
+                    >
+                      {category.name}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ) : null}
+              {!searchingDatabase &&
+              !databaseSearchError &&
+              !databaseResults.products.length &&
+              !databaseResults.categories.length &&
+              !searchableSections.some((section) =>
+                section.links.some((item) =>
+                  `${item.label} ${section.group}`
+                    .toLowerCase()
+                    .includes(searchQuery.trim().toLowerCase()),
+                ),
+              ) ? (
+                <CommandEmpty>No se encontraron resultados.</CommandEmpty>
+              ) : null}
+            </>
+          )}
+        </CommandList>
+      </CommandDialog>
     </header>
   );
+}
+
+// El botón de búsqueda móvil se oculta desde md (ahí aparece el campo ancho)
+function cn_md_hidden(base) {
+  return `${base} md:hidden`;
 }

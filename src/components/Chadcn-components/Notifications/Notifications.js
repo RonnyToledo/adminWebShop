@@ -2,6 +2,7 @@
 import { useContext, useEffect, useState } from "react";
 import { Bell, BellOff, Check, CheckCheck, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supa";
+import { mapNotification } from "@/lib/schema-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "@formkit/tempo";
 import PushNotificationControl from "./PushNotificationControl";
@@ -98,12 +99,12 @@ export default function NotificationsPage({ userId }) {
     async function fetchNotifications() {
       setLoading(true);
       const { data, error } = await supabase
-        .from("Notification")
+        .from("notifications")
         .select("*")
-        .eq("userID", userId)
+        .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
-      if (!error && data) setNotifications(data);
+      if (!error && data) setNotifications(data.map(mapNotification));
       setLoading(false);
     }
 
@@ -117,16 +118,16 @@ export default function NotificationsPage({ userId }) {
         {
           event: "*",
           schema: "public",
-          table: "Notification",
-          filter: `userID=eq.${userId}`,
+          table: "notifications",
+          filter: `user_id=eq.${userId}`,
         },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setNotifications((prev) => [payload.new, ...prev]);
+            setNotifications((prev) => [mapNotification(payload.new), ...prev]);
           }
           if (payload.eventType === "UPDATE") {
             setNotifications((prev) =>
-              prev.map((n) => (n.id === payload.new.id ? payload.new : n)),
+              prev.map((n) => (n.id === payload.new.id ? mapNotification(payload.new) : n)),
             );
           }
           if (payload.eventType === "DELETE") {
@@ -148,7 +149,7 @@ export default function NotificationsPage({ userId }) {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, visto: true } : n)),
     );
-    await supabase.from("Notification").update({ visto: true }).eq("id", id);
+    await supabase.from("notifications").update({ is_read: true }).eq("id", id);
   }
 
   // ── Marcar todas como vistas ─────────────────────────────────────────────
@@ -163,8 +164,8 @@ export default function NotificationsPage({ userId }) {
 
     setNotifications((prev) => prev.map((n) => ({ ...n, visto: true })));
     await supabase
-      .from("Notification")
-      .update({ visto: true })
+      .from("notifications")
+      .update({ is_read: true })
       .in("id", unreadIds);
     setMarking(false);
   }
@@ -229,7 +230,7 @@ export default function NotificationsPage({ userId }) {
           >
             {tab.label}
             {tab.id === "unread" && unreadCount > 0 && (
-              <span className="text-[10px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
+              <span className="text-[11px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}

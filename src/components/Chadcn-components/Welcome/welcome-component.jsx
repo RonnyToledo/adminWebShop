@@ -118,6 +118,43 @@ export default function WelcomeComponent({
     }
   }
 
+  // ─── responder invitación recibida ────────────────────────────────────
+  async function handleRespondInvite(inviteId, accept) {
+    setError(null);
+    setActioningInvite(inviteId);
+    try {
+      const res = await fetch("/api/user/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: inviteId,
+          action: accept ? "accept" : "decline",
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || "No se pudo procesar la invitación");
+      }
+
+      setPendingInvites((prev) => prev.filter((inv) => inv.id !== inviteId));
+
+      if (accept) {
+        toast.success("Invitación aceptada", {
+          description: "Ya eres parte del equipo. Redirigiendo…",
+        });
+        // Recarga completa: el layout vuelve a resolver el store con la
+        // membresía recién creada (compatibilidad con cualquier gating).
+        window.location.assign("/");
+      } else {
+        toast.success("Invitación rechazada");
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setActioningInvite(null);
+    }
+  }
+
   // ─── cancelar solicitud de tienda ─────────────────────────────────────────
   async function handleCancelRequest() {
     if (!ownerRequest?.id) return;
@@ -147,8 +184,16 @@ export default function WelcomeComponent({
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800">
-        <Loader2 size={28} className="animate-spin text-slate-400" />
+      <div
+        className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 to-slate-800 p-4"
+        role="status"
+        aria-live="polite"
+        aria-label="Cargando tu invitaciones y datos de tienda"
+      >
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Loader2 size={28} className="animate-spin text-slate-400" aria-hidden />
+          <p className="text-sm text-slate-400">Preparando tu experiencia de tienda...</p>
+        </div>
       </div>
     );
   }
@@ -232,8 +277,11 @@ export default function WelcomeComponent({
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       disabled={isActioning}
+                      type="button"
+                      onClick={() => handleRespondInvite(inv.id, false)}
                       className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-red-900/30 transition-colors disabled:opacity-40"
                       title="Rechazar"
+                      aria-label="Rechazar invitación"
                     >
                       {isActioning ? (
                         <Loader2 size={13} className="animate-spin" />
@@ -243,8 +291,11 @@ export default function WelcomeComponent({
                     </button>
                     <button
                       disabled={isActioning}
+                      type="button"
+                      onClick={() => handleRespondInvite(inv.id, true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:bg-primary/90 transition-colors disabled:opacity-40"
                       title="Aceptar"
+                      aria-label="Aceptar invitación"
                     >
                       {isActioning ? (
                         <Loader2 size={12} className="animate-spin" />

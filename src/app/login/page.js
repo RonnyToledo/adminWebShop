@@ -1,5 +1,5 @@
 import React from "react";
-import ResponsiveLogin from "@/components/Chadcn-components/Login/responsive-login";
+import ResponsiveLogin from "@/components/Chadcn-components/Auth/responsive-login";
 import { getServerUser } from "@/lib/server-auth";
 import { redirect } from "next/navigation";
 

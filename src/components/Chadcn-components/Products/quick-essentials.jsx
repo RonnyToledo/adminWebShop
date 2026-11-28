@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Camera,
   Check,
@@ -24,6 +30,17 @@ import { toast } from "sonner";
 import { ProductImage, useObjectUrl, validateImageFile } from "./image-utils";
 import { ThemeContext } from "@/context/useContext";
 import { Switch } from "@/components/ui/switch";
+import {
+  buildCategorySelectItems,
+  buildCurrencySelectItems,
+  getCategoryLabel,
+  getCategoryValue,
+  getCurrencyLabel,
+  getCurrencyValue,
+  resolveCategoryValue,
+  resolveCurrencyValue,
+  toStoredCurrencyValue,
+} from "@/lib/catalog-options";
 
 // ── Descarga una URL de imagen y la convierte en File (blob) ───────────────
 // El navegador no puede leer el contenido de una imagen cross-origin salvo
@@ -154,7 +171,30 @@ export function QuickEssentials({
 
   const displayImage = previewUrl ?? imageUrl ?? defaultVariant?.image ?? null;
 
-  const currency = currencies.find((c) => c.id === product.default_moneda);
+  // El producto guarda el id/código; el Select debe mostrar siempre el nombre.
+  const selectedCurrencyValue = resolveCurrencyValue(
+    product.default_moneda,
+    currencies,
+  );
+  const currency =
+    currencies.find(
+      (c) => getCurrencyValue(c) === selectedCurrencyValue,
+    ) ?? null;
+
+  const selectedCategoryValue = resolveCategoryValue(
+    product.caja,
+    categories,
+  );
+
+  // Base UI necesita conocer las etiquetas para mostrarlas en el trigger.
+  const categoryItems = useMemo(
+    () => buildCategorySelectItems(categories),
+    [categories],
+  );
+  const currencyItems = useMemo(
+    () => buildCurrencySelectItems(currencies),
+    [currencies],
+  );
 
   // Precio antiguo: manual, sin cálculo automático.
   const currentPrice = Number(defaultVariant?.price) || 0;
@@ -233,7 +273,7 @@ export function QuickEssentials({
   };
 
   return (
-    <section className="bg-card border border-border rounded-2xl p-4 sm:p-6 shadow-sm">
+    <section className="bg-card border border-border rounded-xl p-4 sm:p-6 shadow-sm">
       <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary text-primary-foreground">
@@ -248,7 +288,7 @@ export function QuickEssentials({
             </p>
           </div>
         </div>
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground hidden sm:block">
+        <span className="text-[11px] uppercase tracking-wider text-muted-foreground hidden sm:block">
           Paso 1
         </span>
       </div>
@@ -257,7 +297,7 @@ export function QuickEssentials({
         {/* Imagen */}
         <div>
           {urlMode ? (
-            <div className="aspect-square w-full rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 flex flex-col items-center justify-center gap-2.5 px-3 text-center">
+            <div className="aspect-square w-full rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 flex flex-col items-center justify-center gap-2.5 px-3 text-center">
               <div className="w-10 h-10 rounded-xl bg-background border border-border flex items-center justify-center">
                 {isFetchingUrl ? (
                   <Loader2 size={16} className="animate-spin text-primary" />
@@ -319,7 +359,7 @@ export function QuickEssentials({
               </div>
             </div>
           ) : displayImage ? (
-            <div className="relative aspect-square rounded-2xl overflow-hidden border border-border bg-secondary group">
+            <div className="relative aspect-square rounded-xl overflow-hidden border border-border bg-secondary group">
               <ProductImage
                 src={displayImage}
                 alt={product.title || "Producto"}
@@ -343,7 +383,7 @@ export function QuickEssentials({
                 </button>
               </div>
               {previewUrl && (
-                <span className="absolute top-2 left-2 text-[10px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
                   Sin guardar
                 </span>
               )}
@@ -359,7 +399,7 @@ export function QuickEssentials({
               }}
               onDragLeave={() => setIsDragging(false)}
               className={cn(
-                "aspect-square w-full rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
+                "aspect-square w-full rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
                 isDragging
                   ? "border-primary bg-primary/5"
                   : "border-border bg-secondary/30 hover:bg-accent/40 hover:border-primary/40",
@@ -420,7 +460,7 @@ export function QuickEssentials({
                 Nombre del producto
                 <span className="text-destructive ml-0.5">*</span>
               </label>
-              <span className="text-[10px] text-muted-foreground tabular-nums">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
                 {product.title.length}/60
               </span>
             </div>
@@ -444,16 +484,20 @@ export function QuickEssentials({
             {!creatingCategory ? (
               <div className="flex gap-2">
                 <Select
-                  value={product.caja ?? undefined}
+                  items={categoryItems}
+                  value={selectedCategoryValue}
                   onValueChange={onCategoryChange}
                 >
                   <SelectTrigger id="qe-category" className="h-11 rounded-xl">
                     <SelectValue placeholder="Seleccioná una categoría" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((cat) => (
-                      <SelectItem key={cat.id} value={cat.id}>
-                        {cat.name}
+                    {categories.map((cat, index) => (
+                      <SelectItem
+                        key={getCategoryValue(cat) || `categoria-${index}`}
+                        value={getCategoryValue(cat)}
+                      >
+                        {getCategoryLabel(cat)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -595,16 +639,22 @@ export function QuickEssentials({
                 Moneda
               </label>
               <Select
-                value={String(product.default_moneda ?? "")}
-                onValueChange={(v) => onCurrencyChange(Number(v))}
+                items={currencyItems}
+                value={selectedCurrencyValue}
+                onValueChange={(value) =>
+                  onCurrencyChange(toStoredCurrencyValue(value, currencies))
+                }
               >
                 <SelectTrigger id="qe-currency" className="h-11 rounded-xl">
-                  <SelectValue />
+                  <SelectValue placeholder="Seleccioná una moneda" />
                 </SelectTrigger>
                 <SelectContent>
-                  {currencies.map((c) => (
-                    <SelectItem key={c.id} value={String(c.id)}>
-                      {c.nombre}
+                  {currencies.map((c, index) => (
+                    <SelectItem
+                      key={getCurrencyValue(c) || `moneda-${index}`}
+                      value={getCurrencyValue(c)}
+                    >
+                      {getCurrencyLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -669,11 +719,11 @@ export function QuickEssentials({
                 />
               </div>
               {oldPriceInvalid ? (
-                <p className="mt-1 text-[10px] text-amber-600 leading-tight">
+                <p className="mt-1 text-[11px] text-amber-600 leading-tight">
                   Debería ser mayor que el precio actual
                 </p>
               ) : (
-                <p className="mt-1 text-[10px] text-muted-foreground/70 leading-tight">
+                <p className="mt-1 text-[11px] text-muted-foreground/70 leading-tight">
                   Opcional · para mostrar el descuento
                 </p>
               )}

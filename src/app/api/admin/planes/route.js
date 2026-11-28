@@ -8,22 +8,33 @@ import { NextResponse } from "next/server";
 import { createRouteSupabase } from "@/lib/route-handler-auth";
 
 const ADMIN_EMAILS = [process.env.ADMIN_EMAIL].filter(Boolean);
-const PLANES_VALIDOS = ["trial", "basico", "pro"];
+// "anual" = plan anual (plan_id='anual'); habilita el modo avanzado de RouAI
+// (getRouAIGuidePlanMode → "advanced"). Ver `usePlan` PLAN_CONFIG.anual.
+const PLANES_VALIDOS = ["trial", "basico", "pro", "anual"];
 
-async function checkIsAdmin(userData) {
+async function checkIsAdmin(userData, supabase) {
   if (!userData) return false;
-  return ADMIN_EMAILS.includes(userData.email);
-  // O por metadata: userData.user?.app_metadata?.role === "superadmin"
+  // 1) allowlist por email (opcional, no es obligatorio)
+  if (userData.email && ADMIN_EMAILS.includes(userData.email)) return true;
+  // 2) rol global en tabla `user`, igual que /api/admin/owner-requests
+  const userId = userData.userId ?? userData.user?.id ?? null;
+  if (!userId || !supabase) return false;
+  const { data } = await supabase
+    .from("user")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  return data?.role === "admin";
 }
 
 // ── GET: dashboard de planes ──────────────────────────────────────────────────
 export async function GET() {
   const userData = await getServerUser();
-  if (!(await checkIsAdmin(userData))) {
+  const supabase = await createRouteSupabase();
+  if (!(await checkIsAdmin(userData, supabase))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
-  const supabase = await createRouteSupabase();
   const { data, error } = await supabase
     .from("plan_status")
     .select("*")
@@ -38,7 +49,8 @@ export async function GET() {
 // ── POST: activar plan para una tienda ────────────────────────────────────────
 export async function POST(request) {
   const userData = await getServerUser();
-  if (!(await checkIsAdmin(userData))) {
+  const supabase = await createRouteSupabase();
+  if (!(await checkIsAdmin(userData, supabase))) {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
@@ -57,7 +69,6 @@ export async function POST(request) {
     );
   }
 
-  const supabase = await createRouteSupabase();
   const { data, error } = await supabase.rpc("activar_plan", {
     p_sitio_uuid: body.sitio_uuid,
     p_plan: body.plan,

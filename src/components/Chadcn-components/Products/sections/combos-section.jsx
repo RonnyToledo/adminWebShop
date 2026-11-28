@@ -46,7 +46,7 @@ export function CombosSection({
                 key={p.productId}
                 className="flex items-center gap-3 p-2.5 rounded-xl border border-border bg-background"
               >
-                <div className="w-9 h-9 rounded-lg bg-secondary border border-border shrink-0 flex items-center justify-center text-[10px] text-muted-foreground">
+                <div className="w-9 h-9 rounded-lg bg-secondary border border-border shrink-0 flex items-center justify-center text-[11px] text-muted-foreground">
                   {variant?.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img

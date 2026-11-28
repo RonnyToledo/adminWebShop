@@ -43,16 +43,22 @@ async function getAuthenticatedSupabase() {
 export async function GET() {
   try {
     const supabase = await getAuthenticatedSupabase();
-    const { data: tienda, error } = await supabase.from("Sitios").select("*");
+    const { data: tienda, error } = await supabase.from("stores").select("*");
     if (error)
       return NextResponse.json({ message: error.message }, { status: 500 });
 
     const a = (tienda || []).map((obj) => {
       return {
         ...obj,
+        UUID: obj.id_uuid ?? obj.UUID,
+        sitioweb: obj.slug ?? obj.sitioweb,
+        Editor: obj.editor_id ?? obj.Editor,
+        plan: obj.plan_id ?? obj.plan,
+        plan_vence: obj.plan_expires_at ?? obj.plan_vence,
+        stocks: obj.stock_enabled ?? obj.stocks,
+        envios: parseJSONOr(obj.shipping_config ?? obj.envios, null),
         categoria: parseJSONOr(obj.categoria, null),
         comentario: parseJSONOr(obj.comentario, null),
-        envios: parseJSONOr(obj.envios, null),
       };
     });
 

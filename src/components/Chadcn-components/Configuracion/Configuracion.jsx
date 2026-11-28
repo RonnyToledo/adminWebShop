@@ -12,15 +12,22 @@ import {
   Mail,
   Loader2,
   BadgeCheck,
-  AlertCircle,
   Sparkles,
   Trash2,
   Store,
   Clock,
   Coins,
   Settings2,
+  Package,
+  PackageX,
+  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  DirtyStatus,
+  WorkbenchHeader,
+  WorkbenchMetrics,
+} from "../shared/workbench";
 import {
   CARD_CLASS,
   CardHeading,
@@ -203,10 +210,10 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
     store?.monedas?.find((m) => m.defecto)?.nombre ?? "CUP";
 
   const resumen = [
-    { label: "productos activos", value: productosActivos },
-    { label: "agotados", value: productosAgotados },
-    { label: "categorías", value: totalCategorias },
-    { label: "monedas", value: store?.monedas?.length ?? 0 },
+    { label: "Productos activos", value: productosActivos, icon: Package },
+    { label: "Agotados", value: productosAgotados, icon: PackageX },
+    { label: "Categorías", value: totalCategorias, icon: Layers },
+    { label: "Monedas", value: store?.monedas?.length ?? 0, icon: Coins },
   ];
 
   const operaciones = [
@@ -234,50 +241,41 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
         setStore={setStore}
         ThemeContext={ThemeContext}
       >
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-8 px-4 sm:px-6 lg:px-8">
           {/* ── Encabezado + resumen ─────────────────────────────────────── */}
-          <header className="space-y-3 px-4 sm:px-6 lg:px-8 ">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="text-2xl font-semibold text-foreground">
-                  Configuración
-                </h1>
-                <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
-                  {store?.name ?? "Mi tienda"}
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs">
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        store?.active ? "bg-foreground" : "bg-destructive",
-                      )}
-                    />
-                    {store?.active ? "Activa" : "Inactiva"}
-                  </span>
-                </p>
-              </div>
-              {hasPending && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 rounded-full border border-border bg-secondary px-3 py-1.5 text-sm text-foreground"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  Cambios sin guardar
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground">
-              {resumen.map(({ label, value }) => (
-                <span key={label}>
-                  <span className="font-semibold text-foreground">{value}</span>{" "}
-                  {label}
-                </span>
-              ))}
-            </div>
-          </header>
+          <WorkbenchHeader
+            eyebrow="Tienda"
+            title="Configuración"
+            description={store?.name ?? "Mi tienda"}
+            status={
+              <span
+                className={cn(
+                  "inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                  store?.active
+                    ? "bg-primary/10 text-primary"
+                    : "bg-destructive/10 text-destructive",
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    store?.active ? "bg-primary" : "bg-destructive",
+                  )}
+                />
+                {store?.active ? "Activa" : "Inactiva"}
+              </span>
+            }
+            actions={<DirtyStatus dirty={hasPending} />}
+            meta={
+              <WorkbenchMetrics
+                label="Resumen de la tienda"
+                items={resumen}
+              />
+            }
+          />
 
           <SectionNav sections={SECTIONS} />
-          <div className="px-4 sm:px-6 lg:px-8">
+          <div>
             {/* ── 1. Operación: lo que se toca con más frecuencia ──────────── */}
             <section id="operacion" className="scroll-mt-20 space-y-4">
               <SectionHeading
@@ -669,8 +667,15 @@ const SECTIONS = [
 
 // ─── Helpers internos ─────────────────────────────────────────────────────────
 
-const hasPendingChanges = (data, store) =>
-  serializeForComparison(data) !== serializeForComparison(store);
+const hasPendingChanges = (data, store) => {
+  // Comparar solo las claves del baseline (ignorar campos extra que el
+  // `webshop.store` añade al sincronizar) para no marcar "sucio" en carga limpia.
+  if (!data || !store) return false;
+  return Object.keys(data).some(
+    (key) =>
+      serializeForComparison(data[key]) !== serializeForComparison(store[key]),
+  );
+};
 
 function getFirstAvailableId(monedas) {
   const used = new Set((monedas || []).map((m) => Number(m.id)));

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog"
 import { cn } from "cn"
+import { asChildProps } from "@/lib/asChild"
 
 import { Button } from "@/components/ui/button"
 
@@ -13,10 +14,13 @@ function AlertDialog({
 }
 
 function AlertDialogTrigger({
+  asChild = false,
+  children,
   ...props
 }) {
+  const composed = asChildProps({ asChild, children, ...props });
   return (
-    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />
+    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...composed} />
   )
 }
 

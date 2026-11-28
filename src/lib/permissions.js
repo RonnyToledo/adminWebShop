@@ -27,6 +27,21 @@ export const NAV_PERMISSIONS = {
   Equipo: "members",
 };
 
+const STORE_OWNER_ROLES = new Set(["owner", "admin", "manager"]);
+
+/**
+ * Roles de tienda que implican control sobre la tienda (owner/admin o el rol
+ * global legacy "manager"). Se usa para detectar onboarding completado:
+ * crear una tienda no siempre eleva `public.user.role` (depende de cómo se
+ * desplegó la función create_sitio), pero la propiedad queda reflejada en
+ * store_role / Sitios.Editor. Solo los roles de control saltan el bloqueo
+ * de /welcome; los miembros invitados con roles de menor privilegio
+ * (editor/analyst/support) siguen aterrizando en la vista de membresías.
+ */
+export function hasElevatedStoreRole(storeRole) {
+  return typeof storeRole === "string" && STORE_OWNER_ROLES.has(storeRole);
+}
+
 /**
  * @param {string} storeRole
  * @param {string} action

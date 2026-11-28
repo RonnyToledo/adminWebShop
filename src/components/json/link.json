@@ -16,7 +16,7 @@
       {
         "label": "Productos",
         "href": "/products",
-        "icon": "AppRegistrationRoundedIcon",
+        "icon": "Inventory2RoundedIcon",
         "requiredAction": "write"
       },
       {
@@ -42,7 +42,7 @@
     "group": "Ventas y análisis",
     "links": [
       {
-        "label": "Marketing",
+        "label": "Descuentos",
         "href": "/codeDiscount",
         "icon": "AttachMoneyRoundedIcon",
         "requiredAction": "write"
@@ -76,6 +76,12 @@
         "href": "/configuracion",
         "icon": "Settings",
         "requiredAction": "settings"
+      },
+      {
+        "label": "Notificaciones",
+        "href": "/notifications",
+        "icon": "NotificationsIcon",
+        "requiredAction": "read"
       },
 
       {

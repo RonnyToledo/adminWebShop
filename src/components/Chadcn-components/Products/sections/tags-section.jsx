@@ -64,7 +64,7 @@ export function TagsSection({ tags, onChange }) {
 
       {unusedSuggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Sugerencias:
           </span>
           {unusedSuggestions.map((s) => (

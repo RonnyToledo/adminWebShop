@@ -8,9 +8,38 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { mapStore } from "@/lib/schema-compat";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+// ─── Rate limit simple en memoria (fuerza bruta) ─────────────────────────────
+// Máximo 10 intentos por IP+email por ventana de 5 minutos.
+const RATE_WINDOW_MS = 5 * 60_000;
+const RATE_LIMIT = 10;
+const loginAttempts = new Map();
+
+function rateLimitFor(key) {
+  const now = Date.now();
+  const attempts = (loginAttempts.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < RATE_WINDOW_MS,
+  );
+  if (attempts.length >= RATE_LIMIT) {
+    loginAttempts.set(key, attempts);
+    return false;
+  }
+  attempts.push(now);
+  loginAttempts.set(key, attempts);
+  return true;
+}
+
+function clientIp(request) {
+  return (
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}
 
 // ─── Respuestas de error tipadas ──────────────────────────────────────────────
 const ERRORS = {
@@ -189,6 +218,19 @@ export async function POST(request) {
     if (!body?.email || !body?.password) return errorResponse("MISSING_FIELDS");
 
     const { email, password } = body;
+
+    // Rate limit por IP+email para mitigar fuerza bruta
+    const rateKey = `${clientIp(request)}:${String(email).toLowerCase()}`;
+    if (!rateLimitFor(rateKey)) {
+      return NextResponse.json(
+        {
+          error: true,
+          code: "RATE_LIMITED",
+          message: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+        },
+        { status: 429 },
+      );
+    }
     const supabase = await makeClient();
 
     // 1. Autenticar
@@ -197,11 +239,12 @@ export async function POST(request) {
     if (authError || !authData.user) return errorResponse("BAD_CREDENTIALS");
 
     // 2. Consultar tienda asociada
-    const { data: sitio, error: sitioError } = await supabase
-      .from("Sitios")
-      .select("UUID, sitioweb, active, plan, plan_vence, name")
-      .eq("Editor", authData.user.id)
+    const { data: sitioRow, error: sitioError } = await supabase
+      .from("stores")
+      .select("id_uuid, slug, active, plan_id, plan_expires_at, name")
+      .eq("editor_id", authData.user.id)
       .maybeSingle();
+    const sitio = mapStore(sitioRow);
 
     // Bloquear solo si tiene tienda pero está en mal estado
     if (!sitioError && sitio) {

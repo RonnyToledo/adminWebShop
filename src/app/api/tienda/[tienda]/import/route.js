@@ -63,7 +63,11 @@ export async function POST(request) {
 
       const settled = await Promise.allSettled(
         batch.map(async (product, idx) => {
-          const rowNumber = i + idx + 1;
+          const sourceRow = Number(product?.sourceRow);
+          const rowNumber =
+            Number.isFinite(sourceRow) && sourceRow > 0
+              ? sourceRow
+              : i + idx + 1;
 
           if (!product.title?.trim()) {
             throw {
@@ -131,16 +135,22 @@ export async function POST(request) {
 
           // ── Insertar variantes ──────────────────────────────────────────
           if (variants.length > 0) {
-            const upsertData = variants.map((v) => ({
-              product_id: newProduct.productId,
-              label: v.label ?? "",
-              attributes: v.attributes ?? {},
-              price: Number(v.price) || 0,
-              old_price: Number(v.old_price) || 0,
-              stock: Number(v.stock) || 0,
-              image: v.image ?? null,
-              default_variant: !!v.default_variant,
-            }));
+            const upsertData = variants.map((v) => {
+              const image =
+                typeof v.image === "string" && /^https?:\/\//i.test(v.image.trim())
+                  ? v.image.trim()
+                  : null;
+              return {
+                product_id: newProduct.productId,
+                label: v.label ?? "",
+                attributes: v.attributes ?? {},
+                price: Number(v.price) || 0,
+                old_price: Number(v.old_price) || 0,
+                stock: Number(v.stock) || 0,
+                image,
+                default_variant: !!v.default_variant,
+              };
+            });
 
             const { error: varErr } = await supabase
               .from("product_variants")

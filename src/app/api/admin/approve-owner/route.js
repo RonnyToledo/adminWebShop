@@ -55,9 +55,9 @@ export async function POST(request) {
 
     // Validar que la tienda exista
     const { data: store, error: storeError } = await supabase
-      .from("Sitios")
-      .select("UUID, Editor, name")
-      .eq("UUID", store_id)
+      .from("stores")
+      .select("id_uuid, editor_id, name")
+      .eq("id_uuid", store_id)
       .maybeSingle();
 
     if (storeError) return err(storeError.message, 500);
@@ -140,13 +140,19 @@ export async function POST(request) {
 
     // Notificar al usuario
     const notificationMessage = `Felicidades! Ahora eres owner de la tienda: ${store.name}`;
-    const { error: notificationError } = await supabase.from("Notification").insert({
-      userID: targetUser.id,
-      mensaje: notificationMessage,
-      link: "/",
-    });
+    const { error: notificationError } = await supabase
+      .from("notifications")
+      .insert({
+        user_id: targetUser.id,
+        message: notificationMessage,
+        link: "/",
+        is_read: false,
+      });
     if (notificationError) {
-      console.error("No se pudo guardar la notificación de aprobación:", notificationError);
+      console.error(
+        "No se pudo guardar la notificación de aprobación:",
+        notificationError,
+      );
     } else {
       await sendPushToUser(targetUser.id, {
         title: "Acceso de owner aprobado",

@@ -1,84 +1,71 @@
 "use client";
-import React, { useContext, useState, useEffect } from "react";
-import { ThemeContext } from "@/context/useContext";
-import { useRouter, usePathname } from "next/navigation";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "../ui/button";
+import { useEffect } from "react";
 
+const MESSAGE = "Tenés cambios sin guardar. ¿Querés salir de todos modos?";
+
+/**
+ * Avisa antes de salir/recargar si hay cambios sin guardar.
+ *
+ * `beforeunload` cubre recargas y cierre de pestaña. En App Router las
+ * navegaciones con <Link> son client-side y no disparan ese evento, así que
+ * también interceptamos clics en anclas del mismo origen en fase de captura.
+ * No parcheamos `router.push`: los flujos internos de guardado ya controlan
+ * cuándo debe navegar la app.
+ */
 export default function ConfirmationOut({ action }) {
-  useContext(ThemeContext);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [pendingRoute, setPendingRoute] = useState(null);
-  const router = useRouter();
-  const pathname = usePathname();
-  // Manejar cambios de ruta para confirmar si hay cambios pendientes
   useEffect(() => {
-    const handleRouteChangeStart = (url) => {
-      if (url !== pathname && action) {
-        setPendingRoute(url);
-        setIsDialogOpen(true);
-        return false;
-      }
-      return true;
-    };
+    if (!action) return undefined;
 
     const handleBeforeUnload = (e) => {
-      if (action) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
+      e.preventDefault();
+      // Compatibilidad: algunos navegadores requieren `returnValue`.
+      e.returnValue = "";
+      return "";
     };
 
-    const originalPush = router.push;
-    router.push = async (url) => {
-      if (handleRouteChangeStart(url)) {
-        return originalPush(url);
+    const handleClickCapture = (e) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+      const target =
+        e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!target) return;
+      if (target.hasAttribute("download")) return;
+
+      const targetAttr = target.getAttribute("target");
+      if (targetAttr && targetAttr !== "_self") return;
+
+      const href = target.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+
+      let url;
+      try {
+        url = new URL(target.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (url.origin !== window.location.origin) return;
+      if (
+        url.pathname === window.location.pathname &&
+        url.search === window.location.search
+      ) {
+        return;
+      }
+
+      if (!window.confirm(MESSAGE)) {
+        e.preventDefault();
+        e.stopPropagation();
       }
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
+    document.addEventListener("click", handleClickCapture, true);
 
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      router.push = originalPush; // Restaurar el push original al desmontar el componente
+      document.removeEventListener("click", handleClickCapture, true);
     };
-  }, [action, pathname, router]);
+  }, [action]);
 
-  const handleDialogClose = () => {
-    setIsDialogOpen(false);
-    setPendingRoute(null);
-  };
-
-  const handleConfirmLeave = () => {
-    setIsDialogOpen(false);
-    if (pendingRoute) {
-      router.replace(pendingRoute);
-    }
-  };
-
-  return (
-    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-      <DialogContent>
-        <DialogTitle>Cambios sin guardar</DialogTitle>
-        <DialogDescription>
-          Tienes cambios sin guardar. ¿Estás seguro de que quieres salir sin
-          guardar?
-        </DialogDescription>
-        <DialogFooter>
-          <Button variant="outline" onClick={handleDialogClose}>
-            Regresar
-          </Button>
-          <Button variant="destructive" onClick={handleConfirmLeave}>
-            Salir sin guardar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  return null;
 }

@@ -96,7 +96,7 @@ export function TablaGranos({ clientes = [] }) {
                           }}
                         />
                       </div>
-                      <span className="text-[10px] text-muted-foreground w-7">
+                      <span className="text-[11px] text-muted-foreground w-7">
                         {progreso}%
                       </span>
                     </div>

@@ -46,6 +46,15 @@ const ChartContainer = React.forwardRef(({ id, className, children, config, ...p
 })
 ChartContainer.displayName = "Chart"
 
+// Solo caracteres seguros para incluir dentro de CSS en un <style>:
+// letras, dígitos, espacio, guión y coma. Bloquea cierres de comentario,
+// selectores y cualquier cosa que pueda romper el bloque o inyectar CSS.
+function safeCssValue(value) {
+  return String(value ?? "")
+    .replace(/[^a-zA-Z0-9\s.,;#()-]/g, "")
+    .replace(/<\//g, "");
+}
+
 const ChartStyle = ({
   id,
   config
@@ -61,13 +70,13 @@ const ChartStyle = ({
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
           .map(([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${safeCssValue(id)}] {
 ${colorConfig
 .map(([key, itemConfig]) => {
 const color =
   itemConfig.theme?.[theme] ||
   itemConfig.color
-return color ? `  --color-${key}: ${color};` : null
+return color ? `  --color-${safeCssValue(key)}: ${safeCssValue(color)};` : null
 })
 .join("\n")}
 }

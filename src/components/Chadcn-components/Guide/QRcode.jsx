@@ -3,12 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { ArrowDownToLine } from "lucide-react";
 import { useQRCode } from "next-qrcode";
+import { storefrontUrl } from "@/lib/storefront";
 
 export default function QrCode({ value2, name }) {
   const { Image } = useQRCode();
   const [downloading, setDownloading] = useState(false);
   const svgRef = useRef(null);
-  const url = `https://roumenu.vercel.app/t/${value2}`;
+  const url = storefrontUrl(value2);
 
   const downloadQRCode = () => {
     setDownloading(true);
@@ -37,6 +38,7 @@ export default function QrCode({ value2, name }) {
     <div ref={svgRef} className="flex flex-col justify-center">
       <Image
         text={url}
+        alt={`Código QR de la tienda ${name ?? ""}`}
         options={{
           type: "image/jpeg",
           quality: 0.3,
@@ -50,6 +52,7 @@ export default function QrCode({ value2, name }) {
           },
         }}
       />
+      <span className="sr-only">Código QR de la tienda {name}</span>
 
       {!downloading ? (
         <Button onClick={downloadQRCode}>

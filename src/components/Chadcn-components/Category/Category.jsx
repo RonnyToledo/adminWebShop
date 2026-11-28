@@ -50,6 +50,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
@@ -107,6 +117,24 @@ export default function Category({ ThemeContext, initialData }) {
           ),
     );
   }, [searchTerm, data.category]);
+
+  // Abre el diálogo de "Nueva categoría" cuando se llega desde la barra móvil
+  // con /category?new=1, y limpia el parámetro para que recargar no lo repita.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "1") {
+      setIsAddDialogOpen(true);
+      router.replace("/category", { scroll: false });
+    }
+  }, [router]);
+
+  // La barra móvil ya está en /category y pide abrir el diálogo sin navegar.
+  useEffect(() => {
+    const openNew = () => setIsAddDialogOpen(true);
+    window.addEventListener("rou:new-category", openNew);
+    return () => window.removeEventListener("rou:new-category", openNew);
+  }, []);
 
   const handleDelete = async (categoryToDelete, image) => {
     setDeleting(true);
@@ -195,8 +223,8 @@ export default function Category({ ThemeContext, initialData }) {
     }
     const payload = {
       ...newCat,
-      storeId: webshop.store.UUID,
-      order: data?.category?.length ?? 0,
+      store_id: webshop.store.UUID,
+      sort_order: data?.category?.length ?? 0,
     };
     const postPromise = apiClient.post(
       `/api/tienda/${webshop.store.sitioweb}/categoria`,
@@ -240,7 +268,7 @@ export default function Category({ ThemeContext, initialData }) {
       const newIndex = prev.category.findIndex((c) => c.id === over.id);
       if (oldIndex === -1 || newIndex === -1) return prev;
       const reordered = arrayMove(prev.category, oldIndex, newIndex).map(
-        (obj, ind) => ({ ...obj, order: ind }),
+        (obj, ind) => ({ ...obj, sort_order: ind }),
       );
       return { ...prev, category: reordered };
     });
@@ -294,7 +322,7 @@ export default function Category({ ThemeContext, initialData }) {
               </DialogHeader>
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground uppercase tracking-[0.1em]">
+                  <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
                     Nombre
                   </Label>
                   <Input
@@ -306,7 +334,7 @@ export default function Category({ ThemeContext, initialData }) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground uppercase tracking-[0.1em]">
+                  <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
                     Descripción (opcional)
                   </Label>
                   <Textarea
@@ -387,14 +415,14 @@ export default function Category({ ThemeContext, initialData }) {
         <form onSubmit={handleSubmit} className="space-y-2">
           <SortableContext
             items={filteredCategories
-              .sort((a, b) => a.order - b.order)
+              .sort((a, b) => a.sort_order - b.sort_order)
               .map((c) => c.id)}
             strategy={verticalListSortingStrategy}
           >
             <div className="space-y-2">
               <AnimatePresence>
                 {filteredCategories
-                  .sort((a, b) => a.order - b.order)
+                  .sort((a, b) => a.sort_order - b.sort_order)
                   .map((category, index) => (
                     <CategoryItem
                       key={category.id || index}
@@ -443,6 +471,7 @@ const CategoryItem = ({
   deleting,
   setData,
 }) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const productCount = (products || []).filter(
     (p) => p.caja === category.id,
   ).length;
@@ -502,12 +531,12 @@ const CategoryItem = ({
             {category.name}
           </span>
           {category.subtienda && (
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+            <Badge variant="secondary" className="text-[11px] px-1.5 py-0">
               Subtienda
             </Badge>
           )}
           {category.premium && (
-            <Badge className="text-[10px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
+            <Badge className="text-[11px] px-1.5 py-0 bg-amber-500/10 text-amber-600 border-amber-500/30">
               Premium
             </Badge>
           )}
@@ -569,18 +598,38 @@ const CategoryItem = ({
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onClick={() => onDelete(category.id, category.image)}
+            onClick={() => setConfirmOpen(true)}
             className="gap-2 text-destructive focus:text-destructive"
           >
-            {deleting ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Trash2 size={13} />
-            )}
+            <Trash2 size={13} />
             Eliminar
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar “{category.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La categoría se eliminará y sus productos quedarán sin categoría
+              asignada. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOpen(false);
+                if (!deleting) onDelete(category.id, category.image);
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Eliminar categoría
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

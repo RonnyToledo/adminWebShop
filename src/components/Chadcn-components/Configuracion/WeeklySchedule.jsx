@@ -210,7 +210,7 @@ export default function WeeklySchedule({ horario, onHorarioChange }) {
                       key={i}
                       variant="outline"
                       className={cn(
-                        "text-[10px] font-normal py-0 h-5 gap-0.5",
+                        "text-[11px] font-normal py-0 h-5 gap-0.5",
                         t.es_24h && "border-foreground/40 text-foreground",
                         t.cruza && "border-foreground/40 text-foreground",
                         erroresDia[i] && "border-destructive text-destructive",
@@ -368,7 +368,7 @@ function TurnoRow({ turno, error, onChange, onRemove }) {
 
       {/* Indicador de cruza medianoche */}
       {turno.cruza && !error && (
-        <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground shrink-0">
+        <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground shrink-0">
           <Moon className="w-3 h-3" />
           +1d
         </span>
@@ -376,7 +376,7 @@ function TurnoRow({ turno, error, onChange, onRemove }) {
 
       {/* Indicador de error */}
       {error && (
-        <span className="flex items-center gap-0.5 text-[10px] text-destructive shrink-0">
+        <span className="flex items-center gap-0.5 text-[11px] text-destructive shrink-0">
           <AlertCircle className="w-3 h-3" />
         </span>
       )}

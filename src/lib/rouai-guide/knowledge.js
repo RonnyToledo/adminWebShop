@@ -3,7 +3,11 @@ import { can } from "@/lib/permissions";
 
 function requiredAction(route) {
   const firstSegment = route.split("/").filter(Boolean)[0] ?? "";
-  if (["products", "newProduct", "category", "blog", "codeDiscount"].includes(firstSegment)) {
+  if (
+    ["products", "newProduct", "category", "blog", "codeDiscount"].includes(
+      firstSegment,
+    )
+  ) {
     return "write";
   }
   if (["analytics", "ventas"].includes(firstSegment)) return "analytics";

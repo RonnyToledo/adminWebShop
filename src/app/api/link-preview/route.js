@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
+import { requireRouteUser } from "@/lib/route-handler-auth";
+import { fetchPublicResource } from "@/lib/url-public";
 
 function extractMetaContent(html, property) {
-  // Try og: properties
   const ogRegex = new RegExp(
     `<meta[^>]*property=["']${property}["'][^>]*content=["']([^"']*)["']`,
     "i",
@@ -9,7 +10,6 @@ function extractMetaContent(html, property) {
   let match = ogRegex.exec(html);
   if (match) return match[1];
 
-  // Try reversed attribute order (content before property)
   const ogRegexReversed = new RegExp(
     `<meta[^>]*content=["']([^"']*)["'][^>]*property=["']${property}["']`,
     "i",
@@ -17,7 +17,6 @@ function extractMetaContent(html, property) {
   match = ogRegexReversed.exec(html);
   if (match) return match[1];
 
-  // Try name= attribute (for twitter: and description)
   const nameRegex = new RegExp(
     `<meta[^>]*name=["']${property}["'][^>]*content=["']([^"']*)["']`,
     "i",
@@ -41,7 +40,6 @@ function extractTitle(html) {
 }
 
 function extractFavicon(html, baseUrl) {
-  // Try link[rel="icon"] or link[rel="shortcut icon"]
   const iconRegex =
     /<link[^>]*rel=["'](?:shortcut )?icon["'][^>]*href=["']([^"']*)["']/i;
   let match = iconRegex.exec(html);
@@ -63,7 +61,6 @@ function extractFavicon(html, baseUrl) {
     }
   }
 
-  // Default to /favicon.ico
   try {
     const url = new URL(baseUrl);
     return `${url.origin}/favicon.ico`;
@@ -85,6 +82,12 @@ function resolveUrl(src, baseUrl) {
 }
 
 export async function GET(request) {
+  try {
+    await requireRouteUser();
+  } catch {
+    return NextResponse.json({ error: "No autenticado" }, { status: 401 });
+  }
+
   const url = request.nextUrl.searchParams.get("url");
 
   if (!url) {
@@ -92,42 +95,23 @@ export async function GET(request) {
   }
 
   try {
-    // Validate URL
-    new URL(url);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-
-    const response = await fetch(url, {
-      signal: controller.signal,
+    const { buffer, response } = await fetchPublicResource(url, {
+      maxBytes: 2 * 1024 * 1024,
       headers: {
-        "User-Agent":
-          "Mozilla/5.0 (compatible; LinkPreviewBot/1.0; +https://example.com)",
+        "User-Agent": "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)",
         Accept: "text/html,application/xhtml+xml",
       },
     });
 
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: `Failed to fetch URL: ${response.status}` },
-        { status: 502 },
-      );
-    }
-
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("text/html") && !contentType.includes("xhtml")) {
-      return NextResponse.json(
-        { error: "URL does not return HTML content" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "URL does not return HTML content" }, { status: 400 });
     }
 
-    const html = await response.text();
+    const html = buffer.toString("utf-8");
 
     const ogData = {
-      url,
+      url: response.url ?? url,
       title:
         extractMetaContent(html, "og:title") ||
         extractMetaContent(html, "twitter:title") ||
@@ -137,8 +121,7 @@ export async function GET(request) {
         extractMetaContent(html, "twitter:description") ||
         extractMetaContent(html, "description"),
       image: resolveUrl(
-        extractMetaContent(html, "og:image") ||
-          extractMetaContent(html, "twitter:image"),
+        extractMetaContent(html, "og:image") || extractMetaContent(html, "twitter:image"),
         url,
       ),
       siteName:
@@ -148,17 +131,12 @@ export async function GET(request) {
     };
 
     return NextResponse.json(ogData, {
-      headers: {
-        "Cache-Control": "public, max-age=86400, s-maxage=86400",
-      },
+      headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       return NextResponse.json({ error: "Request timeout" }, { status: 504 });
     }
-    return NextResponse.json(
-      { error: "Failed to fetch link preview" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "Failed to fetch link preview" }, { status: 500 });
   }
 }

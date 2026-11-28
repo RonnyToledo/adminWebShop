@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import Image from "next/image";
 
 export function FeatureCard({
   title,
@@ -52,10 +53,12 @@ export function FeatureCard({
         {/* Image */}
         {image && (
           <div className="relative w-full h-32 mb-4 rounded-lg overflow-hidden bg-secondary">
-            <img
+            <Image
               src={image}
               alt={title}
-              className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+              fill
+              sizes="100%"
+              className="object-cover transition-transform duration-300 group-hover:scale-105"
             />
           </div>
         )}

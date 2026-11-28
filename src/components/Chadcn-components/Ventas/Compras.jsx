@@ -55,6 +55,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/lib/supa";
+import { fetchOrderDetailView } from "@/lib/orders-queries";
 import PlanGuard from "../Planes/PlanGuard";
 // Imports nuevos al inicio:
 import {
@@ -411,7 +412,7 @@ function DesgloseCards({ compras }) {
 }
 
 // Dialog de búsqueda por UID_Venta
-function BuscarPedidoDialog({ compras }) {
+function BuscarPedidoDialog({ compras, storeId }) {
   const [busqueda, setBusqueda] = useState("");
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -429,21 +430,18 @@ function BuscarPedidoDialog({ compras }) {
       return;
     }
 
-    // 2. Si no está local, consultar Supabase
-    const { data } = await supabase
-      .from("Events")
-      .select("*")
-      .eq("UID_Venta", busqueda.trim());
-    if (data?.length) {
-      const desc =
-        typeof data[0].desc === "string"
-          ? JSON.parse(data[0].desc)
-          : data[0].desc;
-      setEvent({ ...desc, created_at: data[0].created_at });
-    } else {
+    // 2. Si no está local, consultar `orders` + tablas hijas
+    try {
+      const found = storeId
+        ? await fetchOrderDetailView(supabase, storeId, busqueda.trim())
+        : null;
+      setEvent(found ? { ...found.desc, ...found } : null);
+    } catch (error) {
+      console.error("Error al buscar pedido:", error);
       setEvent(null);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   const PAGO_LABEL = {
@@ -611,7 +609,10 @@ export default function VentasDashboard({ ThemeContext }) {
                 {webshop?.store?.name ?? "Tienda"} · {webshop?.store?.Provincia}
               </p>
             </div>
-            <BuscarPedidoDialog compras={compras} />
+            <BuscarPedidoDialog
+              compras={compras}
+              storeId={webshop?.store?.UUID}
+            />
           </div>
 
           {/* KPIs */}

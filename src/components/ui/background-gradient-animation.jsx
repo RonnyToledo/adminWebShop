@@ -41,7 +41,18 @@ export const BackgroundGradientAnimation = ({
     document.body.style.setProperty("--pointer-color", pointerColor);
     document.body.style.setProperty("--size", size);
     document.body.style.setProperty("--blending-value", blendingValue);
-  }, []);
+  }, [
+    gradientBackgroundStart,
+    gradientBackgroundEnd,
+    firstColor,
+    secondColor,
+    thirdColor,
+    fourthColor,
+    fifthColor,
+    pointerColor,
+    size,
+    blendingValue,
+  ]);
 
   useEffect(() => {
     function move() {
@@ -56,6 +67,9 @@ export const BackgroundGradientAnimation = ({
     }
 
     move();
+    // `move` lee `curX/curY` del estado actual; no re-ejecutar por esos cambios
+    // (evita bucle de animación). Solo reacciona a cambios de `tgX/tgY`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tgX, tgY]);
 
   const handleMouseMove = (event) => {

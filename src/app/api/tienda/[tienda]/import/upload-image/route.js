@@ -1,6 +1,7 @@
 // api/tienda/[tienda]/products/import/upload-image/route.js
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
+import { requireStoreAccess } from "@/lib/store-membership";
 import { UploadNewImage } from "@/components/globalFunction/imagesMove";
 import { uploadRemoteImage } from "@/lib/remote-image-upload";
 
@@ -13,17 +14,41 @@ const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
  *
  * El front llama esto en lotes pequeños (5 en paralelo) para no saturar.
  */
-export async function POST(request) {
+export async function POST(request, { params }) {
   try {
+    let supabase;
+    let user;
     try {
-      await requireRouteUser();
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
 
     const formData = await request.formData();
+    const requestedStoreId = String(formData.get("storeId") ?? "").trim();
     let file = formData.get("file");
     const remoteUrl = formData.get("url");
+
+    // Autorización: el usuario debe tener permiso de escritura en la tienda
+    // dueña de este catálogo. Aceptamos el UUID enviado por el front (el slug
+    // de la ruta puede ser distinto en tiendas migradas).
+    const tienda = (await params).tienda;
+    let storeQuery = supabase.from("stores").select("UUID:id_uuid");
+    if (requestedStoreId) {
+      storeQuery = storeQuery.eq("id_uuid", requestedStoreId);
+    } else {
+      storeQuery = storeQuery.eq("slug", tienda);
+    }
+    const { data: store, error: storeError } = await storeQuery.maybeSingle();
+
+    if (storeError || !store) {
+      return NextResponse.json({ message: "Tienda no encontrada" }, { status: 404 });
+    }
+
+    const access = await requireStoreAccess(supabase, user.id, store.UUID, "write");
+    if (!access.granted) {
+      return NextResponse.json({ message: access.message }, { status: access.status });
+    }
 
     if (!file && typeof remoteUrl === "string") {
       const secureUrl = await uploadRemoteImage(remoteUrl);
