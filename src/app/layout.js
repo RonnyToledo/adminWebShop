@@ -6,6 +6,7 @@ import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
 import { BannerAdmin } from "@/utils/image";
+import { ErrorMonitoring } from "@/components/monitoring/ErrorMonitoring";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -278,6 +279,7 @@ export default async function AdminLayout({ children }) {
           sessionError={errorType}
           isAddMode={isAddMode} // ← NUEVO: prop que controla el guard de redirección
         >
+          <ErrorMonitoring />
           <main>{children}</main>
         </MyProvider>
       </body>
