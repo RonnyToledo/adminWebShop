@@ -82,3 +82,21 @@ export async function PUT(request) {
     return NextResponse.json({ error: "No se pudo guardar la tasa" }, { status: 500 });
   }
 }
+
+export async function DELETE() {
+  try {
+    const auth = await getAuthorizedAdmin();
+    if (!auth) {
+      return NextResponse.json({ error: "No autorizado" }, { status: 403 });
+    }
+    const { error } = await auth.adminClient
+      .from("platform_pricing_settings")
+      .update({ usd_to_cup_rate: null, updated_by: auth.userId, updated_at: new Date().toISOString() })
+      .eq("id", "default");
+    if (error) throw error;
+    return NextResponse.json({ ok: true, usd_to_cup_rate: null });
+  } catch (error) {
+    console.error("[admin/pricing/exchange-rate][DELETE]", error);
+    return NextResponse.json({ error: "No se pudo desactivar la conversión" }, { status: 500 });
+  }
+}
