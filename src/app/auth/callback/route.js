@@ -50,12 +50,18 @@ export async function GET(request) {
 
   const nextUrl = new URL(next, requestUrl.origin);
   const requestedPlan = nextUrl.searchParams.get("plan");
+  const requestedPeriod = nextUrl.searchParams.get("billing_period");
   if (
     nextUrl.pathname === "/welcome" &&
     /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
   ) {
     const { error: metadataError } = await supabase.auth.updateUser({
-      data: { requested_plan: requestedPlan },
+      data: {
+        requested_plan: requestedPlan,
+        requested_billing_period: ["monthly", "yearly"].includes(requestedPeriod)
+          ? requestedPeriod
+          : "monthly",
+      },
     });
     if (metadataError) {
       console.error(
