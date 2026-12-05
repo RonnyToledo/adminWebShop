@@ -106,11 +106,7 @@ export async function POST(request) {
       .eq("id_uuid", storeId);
     if (storeUpdateError) return err(storeUpdateError.message, 500);
 
-    const { error: userUpdateError } = await supabase
-      .from("user")
-      .update({ role: "manager", owner_aproved: true })
-      .eq("id", targetUserId);
-    if (userUpdateError) return err(userUpdateError.message, 500);
+    // La propiedad se representa en store_members; el rol global de user no se modifica aquí.
 
     const { error: auditError } = await supabase.from("audit_log").insert({
       store_id: storeId,
