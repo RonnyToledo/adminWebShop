@@ -307,4 +307,11 @@ revoke all on public.store_subscriptions from anon,authenticated;
 grant all on public.subscription_plans,public.plan_limits,public.plan_features,public.plan_prices,
  public.store_subscriptions to service_role;
 
+update public.plan_config set precio_mensual=3.99,currency_code='USD' where id='pro';
+update public.plan_config set currency_code='USD' where id='trial';
+
+drop policy if exists plan_config_public_read on public.plan_config;
+create policy plan_config_public_read on public.plan_config
+for select to anon,authenticated using (is_legacy is false);
+
 commit;
