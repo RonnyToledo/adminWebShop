@@ -18,7 +18,7 @@ import axios from "axios";
 // ─── Icono por plan ───────────────────────────────────────────────────────────
 const PLAN_ICON = {
   trial: <Clock size={16} />,
-  basico: <Zap size={16} />,
+  starter: <Zap size={16} />,
   growth: <Zap size={16} />,
   pro: <Crown size={16} />,
   business: <Crown size={16} />,
@@ -46,6 +46,12 @@ function PlanCard({
     { label: "Control de stock", active: config.stocks },
     { label: "Envíos a domicilio", active: config.domicilio },
     { label: "Carrito de compras", active: config.carrito ?? true },
+    { label: "Estadísticas básicas", active: config.analitycs },
+    { label: "Estadísticas avanzadas", active: config.analytics_advanced ?? (planId === "pro" || planId === "business") },
+    { label: "Personalización básica", active: planId !== "trial" },
+    { label: "Personalización avanzada", active: config.theme },
+    { label: "RouAI Sales", active: config.sales_agent },
+    { label: "RouAI Guide", active: planId !== "trial" },
     { label: "Soporte prioritario", active: config.soporte_prioritario },
   ];
 
@@ -78,6 +84,7 @@ function PlanCard({
             <p className="text-sm font-medium text-foreground">
               {config.nombre}
             </p>
+            {billingPeriod === "yearly" && <p className="text-xs text-muted-foreground">Facturación anual · pago único</p>}
             {billingPeriod === "yearly" && <p className="text-[10px] text-muted-foreground">Pago único · 12 meses</p>}
             <p className={`text-[11px] font-medium ${config.color}`}>
               {planId === "trial"
@@ -129,6 +136,7 @@ function PlanCard({
 function VistaUsuario({ productCount }) {
   const {
     plan,
+    billingPeriod,
     config,
     diasRestantes,
     vencido,
@@ -233,7 +241,9 @@ function VistaUsuario({ productCount }) {
             { label: "Envíos a domicilio", active: config.domicilio },
             { label: "Carrito de compras", active: true },
             { label: "Analíticas y ventas", active: config.analitycs },
-            { label: "Temas y Social", active: config.theme },
+            { label: "Personalización avanzada", active: config.theme },
+            { label: "RouAI Sales", active: config.sales_agent },
+            { label: "RouAI Guide", active: plan !== "trial" },
             {
               label: "Soporte prioritario",
               active: config.soporte_prioritario,
