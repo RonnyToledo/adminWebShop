@@ -19,7 +19,9 @@ import axios from "axios";
 const PLAN_ICON = {
   trial: <Clock size={16} />,
   basico: <Zap size={16} />,
+  growth: <Zap size={16} />,
   pro: <Crown size={16} />,
+  business: <Crown size={16} />,
 };
 
 // ─── Card de un plan ─────────────────────────────────────────────────────────
@@ -31,6 +33,7 @@ function PlanCard({
   loading,
   adminMode,
   sitioUUID,
+  billingPeriod,
 }) {
   const isUnlimited = config.max_productos === -1;
 
@@ -109,7 +112,7 @@ function PlanCard({
       {/* Botón — solo en modo admin */}
       {adminMode && !isCurrent && (
         <button
-          onClick={() => onActivar(sitioUUID, planId)}
+          onClick={() => onActivar(sitioUUID, planId, billingPeriod)}
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 text-xs py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 font-medium"
         >
@@ -266,12 +269,14 @@ function VistaUsuario({ productCount }) {
 function VistaAdmin({ sitioUUID, planActual }) {
   const [loading, setLoading] = useState(false);
   const [notas, setNotas] = useState("");
+  const [billingPeriod, setBillingPeriod] = useState("monthly");
 
-  const activarPlan = async (uuid, planId) => {
+  const activarPlan = async (uuid, planId, period) => {
     setLoading(true);
     const promise = axios.post("/api/admin/planes", {
       sitio_uuid: uuid,
       plan: planId,
+      billing_period: period,
       notas: notas || undefined,
     });
     toast.promise(promise, {
@@ -308,9 +313,13 @@ function VistaAdmin({ sitioUUID, planActual }) {
         />
       </div>
 
-      {/* Cards de planes */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {Object.entries(PLAN_CONFIG).map(([planId, config]) => (
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-secondary/40 p-1 w-fit">
+        <button type="button" onClick={() => setBillingPeriod("monthly")} className={`rounded-lg px-3 py-2 text-xs font-medium ${billingPeriod === "monthly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>Mensual</button>
+        <button type="button" onClick={() => setBillingPeriod("yearly")} className={`rounded-lg px-3 py-2 text-xs font-medium ${billingPeriod === "yearly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>Anual · ahorra 20%</button>
+      </div>
+      {/* Cards de planes comerciales */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {Object.entries(PLAN_CONFIG).filter(([planId]) => planId !== "trial").map(([planId, config]) => (
           <PlanCard
             key={planId}
             planId={planId}
@@ -320,6 +329,7 @@ function VistaAdmin({ sitioUUID, planActual }) {
             loading={loading}
             adminMode
             sitioUUID={sitioUUID}
+            billingPeriod={billingPeriod}
           />
         ))}
       </div>
