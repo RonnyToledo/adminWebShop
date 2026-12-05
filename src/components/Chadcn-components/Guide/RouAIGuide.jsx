@@ -1061,7 +1061,7 @@ export default function RouAIGuide({
     const file = event.target.files?.[0];
     if (!file) return;
     if (!advancedEnabled) {
-      setError("Cargar instrucciones .md está disponible solo en el plan Anual.");
+      setError("Cargar instrucciones .md está disponible en Pro y Business.");
       event.target.value = "";
       return;
     }
@@ -1530,7 +1530,7 @@ export default function RouAIGuide({
                   variant="secondary"
                   className="hidden text-[11px] sm:inline-flex"
                 >
-                  {advancedEnabled ? "Anual · avanzado" : "Pro · informativo"}
+                  {advancedEnabled ? "Pro/Business · avanzado" : "Starter/Growth · informativo"}
                 </Badge>
               </div>
               <p className="truncate text-xs text-muted-foreground">
@@ -1883,7 +1883,7 @@ export default function RouAIGuide({
                   size="icon-sm"
                   aria-label={
                     !advancedEnabled
-                      ? "Cargar instrucciones .md, disponible solo en el plan Anual"
+                      ? "Cargar instrucciones .md, disponible en Pro y Business"
                       : instructionsMd
                       ? `Instrucciones .md cargadas${instructionsName ? ` (${instructionsName})` : ""}. Pulsa para cambiar`
                       : "Cargar instrucciones .md para el agente (se guarda en local)"
