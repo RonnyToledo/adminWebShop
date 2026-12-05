@@ -256,7 +256,7 @@ export async function POST(request) {
     !advancedEnabled
   ) {
     return jsonResponse(
-      { error: "Cargar instrucciones .md requiere el plan Anual." },
+      { error: "Cargar instrucciones .md requiere Pro o Business." },
       403,
     );
   }
@@ -444,7 +444,7 @@ export async function POST(request) {
     "- Al final de cada respuesta informativa añade, en una última línea, exactamente: [[sugerencias: pregunta 1 | pregunta 2 | pregunta 3]] con 2 o 3 preguntas de seguimiento cortas. No lo añadas cuando propongas una acción.",
     advancedEnabled
       ? "- Solo usa web_research cuando el usuario pida buscar en Internet o completar datos externos de un producto."
-      : "- El plan del usuario es Pro (solo informativo): no puedes buscar en Internet ni preparar cambios. Si lo pide, explica que requiere el plan Anual, aclara que no modificaste nada y orienta paso a paso en la interfaz.",
+      : "- El plan del usuario es Pro (solo informativo): no puedes buscar en Internet ni preparar cambios. Si lo pide, explica que requiere Pro o Business, aclara que no modificaste nada y orienta paso a paso en la interfaz.",
   ].join("\n");
   // Sugerencia: en buildRouAIGuideInstruction pon lo estático (knowledge) primero
   // y lo dinámico (tienda, catálogo) al final para aprovechar la caché implícita.
