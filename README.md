@@ -93,6 +93,17 @@ Los scripts `predev` y `prebuild` preparan el worker de MapLibre antes de inicia
 
 RouAdmin trabaja junto con RouMenu: el panel administra la información que se presenta en los catálogos públicos de cada negocio.
 
+## Correos con Resend
+
+Las invitaciones de equipo, las decisiones de superadministración y las campañas usan Resend. Solo se requiere `RESEND_API_KEY`: RouAdmin usa `RouMenu <onboarding@resend.dev>` en todos los entornos y no necesita `RESEND_FROM_EMAIL`. El remitente compartido de Resend puede limitar los destinatarios permitidos en la cuenta; los rechazos del proveedor se muestran en la aplicación.
+
+La sección **Marketing y descuentos → Correo a clientes** permite enviar ofertas a suscriptores que aceptaron recibirlas y confirmaron su dirección. El segmento de compradores solo incluye cuentas con un pedido `compra` no cancelado cuya dirección también esté confirmada para marketing; los pedidos de invitados sin cuenta quedan fuera. Las direcciones de la lista global de supresión siempre se excluyen. La aceptación de Resend confirma que la API aceptó el mensaje, no que haya llegado a la bandeja del destinatario.
+
+RouAI puede mejorar el asunto y el mensaje a partir de instrucciones del propietario. No recibe la lista de clientes ni envía el borrador automáticamente. El botón de prueba usa el simulador de Resend en local y el correo de la cuenta autenticada en producción. Las campañas a clientes quedan bloqueadas con el remitente sandbox. Antes de usar campañas, aplica en Supabase `scripts/migrations/20261201_store_marketing_subscribers.sql`. El API valida tienda, plan, rol y marketing activo; cada campaña incluye una opción de baja.
+
+Configura en ambos despliegues el mismo `MARKETING_UNSUBSCRIBE_SECRET` y el `NEXT_PUBLIC_SITE_URL` público de RouMenu. RouAdmin necesita `SUPABASE_SERVICE_ROLE_KEY` para resolver direcciones de compradores tras autorizar el acceso; RouMenu lo necesita para gestionar suscripciones. No añadas claves a `NEXT_PUBLIC_*` ni a archivos versionados.
+Para la asistencia de RouAI configura `GEMINI_API_KEY` en el servidor. Las campañas requieren `RESEND_API_KEY` y el secreto de baja; Resend puede rechazar destinatarios que no estén permitidos con el remitente compartido.
+
 ## Autor
 
 **Ronny Toledo Ramos** · [GitHub](https://github.com/RonnyToledo) · [RouDev](https://roudev.vercel.app)

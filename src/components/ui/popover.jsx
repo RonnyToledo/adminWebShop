@@ -12,14 +12,16 @@ function Popover({
 }
 
 function PopoverTrigger({
-  asChild = false,
+  asChild,
   children,
   ...props
 }) {
-  // Base UI no soporta `asChild`; traducimos a `render`/`nativeButton`
-  // y evitamos anidar <button> dentro de <button> (error de hidratación).
-  const composed = asChildProps({ asChild, children, ...props });
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...composed} />;
+  return (
+    <PopoverPrimitive.Trigger
+      data-slot="popover-trigger"
+      {...asChildProps({ asChild, children, ...props })}
+    />
+  )
 }
 
 function PopoverContent({
@@ -28,6 +30,7 @@ function PopoverContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
+  collisionPadding,
   ...props
 }) {
   return (
@@ -37,6 +40,7 @@ function PopoverContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className="isolate z-50"
       >
         <PopoverPrimitive.Popup

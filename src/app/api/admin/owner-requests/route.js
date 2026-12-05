@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { sendPushToUser } from "@/lib/server/push-notifications";
+import {
+  getResendErrorMessage,
+  sendOwnerRequestDecisionEmail,
+} from "../../../../utils/resend";
 
 function err(msg, status = 400) {
   return NextResponse.json({ error: true, message: msg }, { status });
@@ -148,14 +152,19 @@ export async function POST(request) {
 
       // Notificar usuario de aprobación
       const notificationMessage = `¡Felicidades! Tu solicitud para crear la tienda "${ownerRequest.store_name}" fue aprobada.`;
-      const { error: notificationError } = await supabase.from("notifications").insert({
-        user_id: ownerRequest.user_id,
-        message: notificationMessage,
-        link: "/",
-        is_read: false,
-      });
+      const { error: notificationError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: ownerRequest.user_id,
+          message: notificationMessage,
+          link: "/",
+          is_read: false,
+        });
       if (notificationError) {
-        console.error("No se pudo guardar la notificación de aprobación:", notificationError);
+        console.error(
+          "No se pudo guardar la notificación de aprobación:",
+          notificationError,
+        );
       } else {
         await sendPushToUser(ownerRequest.user_id, {
           title: "Solicitud aprobada",
@@ -166,14 +175,19 @@ export async function POST(request) {
     } else {
       // Notificar rechazo
       const notificationMessage = `Tu solicitud para crear tienda fue rechazada. Razón: ${rejection_reason || "No especificada"}`;
-      const { error: notificationError } = await supabase.from("notifications").insert({
-        user_id: ownerRequest.user_id,
-        message: notificationMessage,
-        link: "/",
-        is_read: false,
-      });
+      const { error: notificationError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: ownerRequest.user_id,
+          message: notificationMessage,
+          link: "/",
+          is_read: false,
+        });
       if (notificationError) {
-        console.error("No se pudo guardar la notificación de rechazo:", notificationError);
+        console.error(
+          "No se pudo guardar la notificación de rechazo:",
+          notificationError,
+        );
       } else {
         await sendPushToUser(ownerRequest.user_id, {
           title: "Solicitud revisada",
@@ -181,6 +195,33 @@ export async function POST(request) {
           link: "/",
         });
       }
+    }
+
+    let emailSent = false;
+    let emailError =
+      "La solicitud se actualizó, pero no se pudo enviar el correo.";
+    if (ownerRequest.email) {
+      try {
+        await sendOwnerRequestDecisionEmail({
+          to: ownerRequest.email,
+          storeName: ownerRequest.store_name,
+          approved,
+          rejectionReason: rejection_reason,
+        });
+        emailSent = true;
+        emailError = null;
+      } catch (error) {
+        console.error(
+          "[owner-requests] No se pudo enviar el email de decisión:",
+          error,
+        );
+        emailError = `La solicitud se actualizó, pero el correo no se envió: ${getResendErrorMessage(
+          error,
+          "error desconocido de Resend.",
+        )}`;
+      }
+    } else {
+      emailError = "La solicitud no tiene una dirección de correo registrada.";
     }
 
     // Auditar
@@ -199,6 +240,8 @@ export async function POST(request) {
       message: approve
         ? "Solicitud aprobada. Tienda creada."
         : "Solicitud rechazada.",
+      email_sent: emailSent,
+      email_error: emailError,
     });
   } catch (e) {
     return err(e.message, 500);

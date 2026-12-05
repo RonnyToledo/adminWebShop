@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Globe,
   House,
+  LockKeyhole,
   LoaderCircle,
   MessageSquareText,
   Plus,
@@ -100,6 +101,10 @@ import {
   TraceTitle,
 } from "@/components/ui/trace";
 import Link from "next/link";
+
+const ROUAI_MD_STORAGE_KEY = "rouai-guide:instructions-md";
+const ROUAI_MD_NAME_KEY = "rouai-guide:instructions-md-name";
+const ROUAI_MD_MAX_CHARS = 30_000;
 
 const ACTION_LABELS = {
   create_category: "Crear categoría",
@@ -995,6 +1000,23 @@ export default function RouAIGuide({
     }
   }
 
+  // Cargar instrucciones .md guardadas localmente.
+  useEffect(() => {
+    if (!advancedEnabled) {
+      setInstructionsMd("");
+      setInstructionsName("");
+      return;
+    }
+    try {
+      const saved = window.localStorage.getItem(ROUAI_MD_STORAGE_KEY);
+      const savedName = window.localStorage.getItem(ROUAI_MD_NAME_KEY);
+      if (saved) setInstructionsMd(saved);
+      if (savedName) setInstructionsName(savedName);
+    } catch {
+      /* localStorage no disponible */
+    }
+  }, [advancedEnabled]);
+
   useEffect(() => {
     const controller = new AbortController();
     async function initialize() {
@@ -1033,6 +1055,51 @@ export default function RouAIGuide({
     setError("");
     setIsSending(false);
     setIsHistoryVisible(false);
+  }
+
+  async function loadInstructionsFile(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!advancedEnabled) {
+      setError("Cargar instrucciones .md está disponible solo en el plan Anual.");
+      event.target.value = "";
+      return;
+    }
+    // Solo archivos Markdown (.md).
+    if (!/\.md$/i.test(file.name) && file.type !== "text/markdown") {
+      setError("Sube un archivo Markdown con extensión .md.");
+      event.target.value = "";
+      return;
+    }
+    try {
+      let text = await file.text();
+      if (text.length > ROUAI_MD_MAX_CHARS) text = text.slice(0, ROUAI_MD_MAX_CHARS);
+      setInstructionsMd(text);
+      setInstructionsName(file.name);
+      try {
+        window.localStorage.setItem(ROUAI_MD_STORAGE_KEY, text);
+        window.localStorage.setItem(ROUAI_MD_NAME_KEY, file.name);
+      } catch {
+        /* localStorage no disponible */
+      }
+      setError("");
+    } catch (readError) {
+      console.error("RouAI Guide instructions file could not be read:", readError);
+      setError("No se pudo leer el archivo .md.");
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  function clearInstructionsMd() {
+    setInstructionsMd("");
+    setInstructionsName("");
+    try {
+      window.localStorage.removeItem(ROUAI_MD_STORAGE_KEY);
+      window.localStorage.removeItem(ROUAI_MD_NAME_KEY);
+    } catch {
+      /* localStorage no disponible */
+    }
   }
 
   async function copyMessage(message) {
@@ -1136,6 +1203,9 @@ export default function RouAIGuide({
           content,
           conversationId: activeConversationId,
           pathname: initialPath,
+          // Instrucciones .md locales; no se persisten en servidor.
+          instructionsMd:
+            advancedEnabled && instructionsMd ? instructionsMd : undefined,
         }),
       });
 
@@ -1797,6 +1867,56 @@ export default function RouAIGuide({
                 className="max-h-28 min-h-12 p-3 text-sm"
               />
               <InputGroupAddon align="block-end">
+                {/* Cargar instrucciones de trabajo (.md), guardadas en local. */}
+                <input
+                  ref={instructionsFileRef}
+                  type="file"
+                  accept=".md,text/markdown"
+                  className="hidden"
+                  onChange={loadInstructionsFile}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                />
+                <InputGroupButton
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  aria-label={
+                    !advancedEnabled
+                      ? "Cargar instrucciones .md, disponible solo en el plan Anual"
+                      : instructionsMd
+                      ? `Instrucciones .md cargadas${instructionsName ? ` (${instructionsName})` : ""}. Pulsa para cambiar`
+                      : "Cargar instrucciones .md para el agente (se guarda en local)"
+                  }
+                  title={
+                    !advancedEnabled
+                      ? "Cargar instrucciones .md requiere el plan Anual"
+                      : instructionsMd
+                      ? `Instrucciones .md activas${instructionsName ? `: ${instructionsName}` : ""}`
+                      : "Cargar instrucciones .md"
+                  }
+                  onClick={() => instructionsFileRef.current?.click()}
+                  disabled={isSending || !advancedEnabled}
+                >
+                  {advancedEnabled ? (
+                    <MessageSquareText aria-hidden="true" size={14} />
+                  ) : (
+                    <LockKeyhole aria-hidden="true" size={14} />
+                  )}
+                </InputGroupButton>
+                {instructionsMd && advancedEnabled && (
+                  <InputGroupButton
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label="Quitar instrucciones .md"
+                    title="Quitar instrucciones .md"
+                    onClick={clearInstructionsMd}
+                    disabled={isSending}
+                  >
+                    <Trash2 aria-hidden="true" size={14} />
+                  </InputGroupButton>
+                )}
                 {isSending ? (
                   <InputGroupButton
                     type="button"
@@ -1853,4 +1973,15 @@ export default function RouAIGuide({
               className="bg-destructive text-white hover:bg-destructive/90"
               onClick={() => {
                 const id = chatToDelete?.id;
-                setChatToDelete(null
+                setChatToDelete(null);
+                if (id) deleteConversation(id);
+              }}
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

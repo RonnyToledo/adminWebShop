@@ -1,11 +1,13 @@
 "use client";
 // ─── AppSidebar.jsx ───────────────────────────────────────────────────────────
-// Drawer en móvil (cuando el dock está oculto) y sidebar fijo en escritorio.
-// Mismo lenguaje visual que MobileNav: paleta slate, vidrio con desenfoque,
-// iconos lucide y animaciones que responden a la acción del usuario.
+// < lg : no se muestra nada.
+// ≥ lg : dock lateral flotante bajo el header, contraíble a iconos
+//        (botón del header, rail o Ctrl/⌘ + B).
+// El SidebarProvider vive en MyProvider.
 
 import React, { useContext, useEffect, useMemo } from "react";
-import { useRouter, usePathname } from "next/navigation";
+
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
   Home,
@@ -33,8 +35,19 @@ import {
 import navLinks from "@/components/json/link.json";
 import { cn } from "@/lib/utils";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
-import AccountSwitcher from "@/components/AccountSwitcher";
-import { signOutClient } from "@/lib/signOutClient";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
+} from "@/components/ui/sidebar";
 
 const iconMap = {
   ChecklistIcon: ReceiptText,
@@ -68,46 +81,24 @@ const sentenceCase = (text = "") =>
   text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 const pathOf = (href) => href.split("?")[0];
+const HEADER_MENU_HREFS = new Set(["/notifications", "/planes", "/team"]);
 
-export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
+export default function AppSidebar({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
   const pathname = usePathname();
-  const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
 
-  const handleSignOut = async () => {
-    await signOutClient(router);
-  };
-
-  useEffect(() => {
-    const handleEscape = (e) => {
-      if (e.key === "Escape" && isOpen) onClose?.();
-    };
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  // Secciones filtradas por permisos; cada enlace lleva un índice global
-  // para escalonar la entrada del drawer en móvil.
+  // Secciones filtradas por permisos
   const sections = useMemo(() => {
-    let index = 0;
     return navLinks
       .map((section) => {
         const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
         if (!can(storeRole, requiredAction)) return null;
-        const links = section.links
-          .filter(
-            (item) =>
-              !item.requiredAction || can(storeRole, item.requiredAction),
-          )
-          .map((item) => ({ ...item, index: index++ }));
+        const links = section.links.filter(
+          (item) =>
+            !HEADER_MENU_HREFS.has(pathOf(item.href)) &&
+            (!item.requiredAction || can(storeRole, item.requiredAction)),
+        );
         return links.length ? { ...section, links } : null;
       })
       .filter(Boolean);
@@ -130,106 +121,135 @@ export default function AppSidebar({ ThemeContext, isOpen, onClose }) {
   }, [sections, pathname]);
 
   return (
-    <>
-      {/* Velo móvil */}
-      <div
-        className={cn(
-          "fixed inset-x-0 bottom-0 top-14 z-40 bg-slate-900/25 backdrop-blur-md transition-opacity duration-300 motion-reduce:transition-none lg:hidden",
-          isOpen ? "opacity-100" : "pointer-events-none opacity-0",
-        )}
-        onClick={onClose}
-        aria-hidden="true"
-      />
+    <TooltipProvider delayDuration={0}>
+      <DisableShadcnSheet />
 
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          "fixed bottom-0 left-0 top-14 z-[49] flex h-[calc(100dvh-3.5rem)] w-[220px] shrink-0 flex-col lg:sticky lg:top-14",
-          "border-r border-slate-200/70 bg-slate-50/90 backdrop-blur-xl",
-          "transform transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:transform-none",
-          isOpen
-            ? "translate-x-0 shadow-2xl shadow-slate-900/20 lg:shadow-none"
-            : "-translate-x-full lg:translate-x-0",
-        )}
-      >
-        {/* Navegación (key: reinicia la entrada escalonada cada vez que se abre) */}
-        <nav
-          key={String(isOpen)}
-          aria-label="Navegación del panel"
-          className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-3 [scrollbar-width:thin]"
+      {/* Solo visible desde lg. El hueco no fuerza 100svh (ya hay header) */}
+      <div className="hidden shrink-0 lg:block **:data-[slot=sidebar-gap]:h-auto">
+        <Sidebar
+          variant="floating"
+          collapsible="icon"
+          className={cn(
+            // Empieza donde termina el header: no lo tapa
+            "top-(--header-height)! bottom-auto! h-[calc(100svh-var(--header-height))]! p-3!",
+            // Superficie del dock
+            "**:data-[sidebar=sidebar]:overflow-hidden **:data-[sidebar=sidebar]:rounded-2xl! **:data-[sidebar=sidebar]:border **:data-[sidebar=sidebar]:border-slate-200/80 **:data-[sidebar=sidebar]:bg-white/80 **:data-[sidebar=sidebar]:shadow-lg! **:data-[sidebar=sidebar]:shadow-slate-900/10 **:data-[sidebar=sidebar]:backdrop-blur-xl",
+          )}
         >
+          <SidebarPanel sections={sections} activeHref={activeHref} />
+          <SidebarRail />
+        </Sidebar>
+      </div>
+    </TooltipProvider>
+  );
+}
+
+// shadcn trae su propio Sheet móvil (< 768px) y Ctrl/⌘ + B podría abrirlo.
+// Por debajo de lg no se muestra nada, así que se mantiene siempre cerrado.
+function DisableShadcnSheet() {
+  const { openMobile, setOpenMobile } = useSidebar();
+
+  useEffect(() => {
+    if (openMobile) setOpenMobile(false);
+  }, [openMobile, setOpenMobile]);
+
+  return null;
+}
+
+function SidebarPanel({ sections, activeHref }) {
+  const { state } = useSidebar();
+  const collapsed = state === "collapsed";
+
+  return (
+    <>
+      <SidebarContent className="min-h-0 flex-1 overscroll-contain py-2 scrollbar-thin group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:scrollbar-none">
+        <nav aria-label="Navegación del panel" className="space-y-2">
           {sections.map((section, sectionIndex) => (
-            <div key={section.group ?? `seccion-${sectionIndex}`}>
-              {section.group && (
-                <p className="mb-1.5 px-3 text-xs font-medium text-slate-400">
-                  {sentenceCase(section.group)}
-                </p>
+            <SidebarGroup
+              key={section.group ?? `seccion-${sectionIndex}`}
+              className={cn(
+                "px-3 py-1 group-data-[collapsible=icon]:px-2",
+                collapsed &&
+                  sectionIndex > 0 &&
+                  "border-t border-slate-200/70 pt-3",
               )}
-              <ul className="space-y-0.5">
-                {section.links.map((item) => {
-                  const Icon = iconMap[item.icon] || Home;
-                  const isActive = pathOf(item.href) === activeHref;
-                  return (
-                    <li
-                      key={item.href}
-                      style={
-                        isOpen
-                          ? { animationDelay: `${item.index * 28}ms` }
-                          : undefined
-                      }
-                      className={cn(
-                        isOpen &&
-                          "max-lg:animate-in max-lg:fade-in-0 max-lg:slide-in-from-left-3 max-lg:fill-mode-both max-lg:duration-300",
-                      )}
-                    >
-                      <Link
-                        href={item.href}
-                        onClick={() => onClose?.()}
-                        aria-current={isActive ? "page" : undefined}
-                        className={cn(
-                          "group relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[background-color,color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none",
-                          isActive
-                            ? "bg-slate-800 text-white shadow-sm shadow-slate-900/20"
-                            : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900",
-                        )}
-                      >
-                        <Icon
-                          size={18}
-                          strokeWidth={isActive ? 2.2 : 1.9}
+            >
+              {section.group && (
+                <SidebarGroupLabel className="px-3 text-xs font-medium text-slate-400 group-data-[collapsible=icon]:pointer-events-none">
+                  {sentenceCase(section.group)}
+                </SidebarGroupLabel>
+              )}
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:items-center">
+                  {section.links.map((item) => {
+                    const Icon = iconMap[item.icon] || Home;
+                    const isActive = pathOf(item.href) === activeHref;
+                    return (
+                      <SidebarMenuItem key={item.href}>
+                        <SidebarMenuButton
+                          isActive={isActive}
+                          tooltip={item.label}
                           className={cn(
-                            "shrink-0 transition-colors duration-200",
+                            "group/link h-auto min-h-11 gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[width,height,padding,background-color,color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none",
+                            "group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&>svg]:size-4.5! text-primary",
                             isActive
-                              ? "text-white"
-                              : "text-slate-400 group-hover:text-slate-700",
+                              ? "bg-slate-800! text-white! shadow-sm shadow-slate-900/20 hover:bg-slate-800! hover:text-white!"
+                              : "text-slate-600! hover:bg-slate-200/70! hover:text-slate-900!",
                           )}
-                        />
-                        <span className="truncate">{item.label}</span>
-                        {item.badge && (
-                          <span
+                        >
+                          <Link
+                            href={item.href}
+                            aria-current={isActive ? "page" : undefined}
+                            aria-label={collapsed ? item.label : undefined}
                             className={cn(
-                              "ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                              isActive
-                                ? "bg-white/20 text-white"
-                                : "bg-slate-200 text-slate-600",
+                              "flex items-center w-full",
+                              !collapsed
+                                ? "gap-2 justify-start"
+                                : "justify-center",
                             )}
                           >
-                            {item.badge}
-                          </span>
+                            <Icon
+                              strokeWidth={isActive ? 2.2 : 1.9}
+                              className={cn(
+                                "shrink-0 transition-colors duration-200",
+                                isActive
+                                  ? "text-white!"
+                                  : "text-slate-400 group-hover/link:text-slate-700",
+                              )}
+                            />
+                            {!collapsed && (
+                              <span className="truncate">{item.label}</span>
+                            )}
+                            {!collapsed && item.badge && (
+                              <span
+                                className={cn(
+                                  "ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                                  isActive
+                                    ? "bg-white/20 text-white"
+                                    : "bg-slate-200 text-slate-600",
+                                )}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                          </Link>
+                        </SidebarMenuButton>
+                        {/* Contraído: el badge se resume en un punto */}
+                        {collapsed && item.badge && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute right-1 top-1 size-2 rounded-full bg-rose-500 ring-2 ring-slate-50"
+                          />
                         )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
           ))}
         </nav>
-
-        {/* Cuenta */}
-        <div className="sticky bottom-0 border-t border-slate-200/70 bg-slate-50/80 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:static">
-          <AccountSwitcher webshop={webshop} onSignOut={handleSignOut} />
-        </div>
-      </aside>
+      </SidebarContent>
     </>
   );
 }

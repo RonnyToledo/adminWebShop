@@ -42,7 +42,7 @@
     "group": "Ventas y análisis",
     "links": [
       {
-        "label": "Descuentos",
+        "label": "Marketing y descuentos",
         "href": "/codeDiscount",
         "icon": "AttachMoneyRoundedIcon",
         "requiredAction": "write"

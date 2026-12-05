@@ -725,12 +725,58 @@ async function runAction(access, action, payload) {
       }
     }
 
+    // Precio / inventario opcionales sobre la variante por defecto.
+    const wantsPrice = typeof payload.price === "number" && payload.price >= 0;
+    const wantsStock = typeof payload.stock === "number" && payload.stock >= 0;
+    if (wantsPrice || wantsStock) {
+      const { data: variants, error: variantLookupError } = await supabase
+        .from("product_variants")
+        .select("id, default_variant, attributes")
+        .eq("product_id", productId);
+      if (variantLookupError) {
+        console.error(
+          "RouAI Guide variant lookup for price/stock failed:",
+          variantLookupError,
+        );
+        throw actionError("No se pudo localizar la variante principal.", 500);
+      }
+      const targetVariant =
+        variants?.find((v) => v.default_variant) ??
+        variants?.find((v) => v.attributes?.es_default) ??
+        variants?.[0] ??
+        null;
+      if (!targetVariant) {
+        throw actionError(
+          "No se encontró la variante principal del producto.",
+          409,
+        );
+      }
+      const variantPatch = {};
+      if (wantsPrice) variantPatch.price = payload.price;
+      if (wantsStock) variantPatch.stock = payload.stock;
+      const { error: variantUpdateError } = await supabase
+        .from("product_variants")
+        .update(variantPatch)
+        .eq("id", targetVariant.id)
+        .eq("product_id", productId);
+      if (variantUpdateError) {
+        console.error(
+          "RouAI Guide price/stock update failed:",
+          variantUpdateError,
+        );
+        throw actionError(
+          "No se pudo actualizar precio/inventario.",
+          500,
+        );
+      }
+    }
+
     const { data, error } = await supabase
       .from("products")
-      .update({ title, descripcion: description, caja: categoryId })
+      .update({ title, description, category_id: categoryId })
       .eq("product_id", productId)
       .eq("store_id", store.UUID)
-      .select("productId, title, descripcion, caja, storeId")
+      .select("product_id, title, description, category_id, store_id")
       .maybeSingle();
 
     if (error) {

@@ -288,11 +288,63 @@ function DragOverlayCard({ product }) {
 function AddCategoryLink() {
   return (
     <Link
-      href={ROUTES.categories}
-      className="group flex h-14 items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 px-4 text-sm font-medium text-primary transition-all duration-200 hover:border-primary/60 hover:bg-primary/10 active:scale-[0.99] md:h-20"
+      href={`${ROUTES.categories}?new=1`}
+      aria-label="Crear una nueva categoría"
+      className="group block rounded-xl border border-dashed border-primary/30 bg-card px-3 py-2.5 text-left transition-colors duration-200 hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
     >
-      <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
-      Nueva categoría
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-primary/40 bg-primary/5 text-primary">
+          <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-foreground">
+            Crear nueva categoría
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            Añade otra sección a tu catálogo
+          </span>
+        </span>
+        <span className="rounded-full border border-dashed border-border px-2 py-1 text-[10px] font-medium text-muted-foreground">
+          Nueva
+        </span>
+      </div>
+      <div
+        aria-hidden="true"
+        className="mt-2 flex items-center gap-2 border-t border-dashed border-border/80 pt-2"
+      >
+        <span className="size-8 shrink-0 rounded-lg bg-muted/70" />
+        <span className="flex-1 space-y-1.5">
+          <span className="block h-2 w-28 max-w-full animate-pulse rounded bg-muted" />
+          <span className="block h-1.5 w-16 animate-pulse rounded bg-muted/70" />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+function AddProductLink({ category }) {
+  return (
+    <Link
+      href={`${ROUTES.newProduct}?categoryId=${encodeURIComponent(String(category.id))}`}
+      data-no-swipe
+      aria-label={`Crear producto en la categoría ${category.name}`}
+      className="group flex min-h-14 w-full items-center gap-2 rounded-xl border border-dashed border-border bg-background px-2 py-1.5 text-left transition-colors duration-200 hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 md:gap-3 md:px-3"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-primary/30 bg-primary/5 text-primary md:size-11">
+        <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-foreground">
+          Agregar producto
+        </span>
+        <span className="mt-1 flex items-center gap-2" aria-hidden="true">
+          <span className="block h-1.5 w-24 max-w-[45%] animate-pulse rounded bg-muted" />
+          <span className="block h-1.5 w-14 animate-pulse rounded bg-muted/70" />
+        </span>
+      </span>
+      <span className="shrink-0 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
+        En esta categoría
+      </span>
     </Link>
   );
 }
@@ -360,8 +412,7 @@ function UndoRow({ product, onUndo }) {
 }
 
 // ─── Fila deslizable ──────────────────────────────────────────────────────────
-// ← Izquierda (corto): revela [⋯ más opciones] [🗑 eliminar]
-// ← Izquierda (largo): acción confirmada "Eliminar" (con opción de deshacer)
+// ← Izquierda: primero revela las acciones; desde ahí un segundo arrastre elimina
 // → Derecha (largo): cambia visibilidad (publicar / ocultar)
 function SwipeableRow({
   productId,
@@ -519,7 +570,8 @@ function SwipeableRow({
       setOffset(isOpen ? -ACTION_W : 0);
       return;
     }
-    if (o <= -w * COMMIT_RATIO) {
+    const rowWasOpen = isOpen && s.base <= -ACTION_W / 2;
+    if (o <= -w * COMMIT_RATIO && rowWasOpen) {
       triggerDelete();
     } else if (o <= -ACTION_W / 2) {
       setOffset(-ACTION_W);
@@ -1039,9 +1091,20 @@ const dropAnimationConfig = {
 };
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export function ProductManagementSystem() {
+export function ProductManagementSystem({ initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const [products, setProducts] = useState([]);
+  const initialProducts = Array.isArray(initialData?.products)
+    ? initialData.products
+    : null;
+  const initialCategories = Array.isArray(initialData?.store?.categoria)
+    ? initialData.store.categoria
+    : [];
+  const [products, setProducts] = useState(
+    () => initialProducts ?? webshop?.products ?? [],
+  );
+  const [savedProducts, setSavedProducts] = useState(
+    () => initialProducts ?? webshop?.products ?? [],
+  );
   const [downloading, setDownloading] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState([]);
@@ -1070,8 +1133,15 @@ export function ProductManagementSystem() {
   );
 
   useEffect(() => {
-    setProducts(webshop?.products || []);
-  }, [webshop?.products]);
+    const currentProducts = webshop?.products;
+    if (
+      Array.isArray(currentProducts) &&
+      (currentProducts.length > 0 || !initialProducts?.length)
+    ) {
+      setProducts(currentProducts);
+      setSavedProducts(currentProducts);
+    }
+  }, [webshop?.products, initialProducts]);
 
   // Limpia timers de "deshacer" al desmontar (cancela eliminaciones pendientes)
   useEffect(() => {
@@ -1115,15 +1185,20 @@ export function ProductManagementSystem() {
     setPreviewId(id);
   }, []);
 
+  const categories =
+    webshop?.store?.categoria?.length > 0
+      ? webshop.store.categoria
+      : initialCategories;
+
   const uncategorizedProducts = useMemo(() => {
-    const validIds = new Set(webshop?.store?.categoria?.map((c) => c.id) ?? []);
+    const validIds = new Set(categories.map((c) => c.id));
     return products.filter(
       (p) => !p.caja || p.caja === UNCATEGORIZED_ID || !validIds.has(p.caja),
     );
-  }, [products, webshop?.store?.categoria]);
+  }, [products, categories]);
 
   const allCategories = useMemo(() => {
-    const cats = [...(webshop?.store?.categoria || [])];
+    const cats = [...categories];
     if (uncategorizedProducts.length > 0)
       cats.push({
         id: UNCATEGORIZED_ID,
@@ -1131,7 +1206,7 @@ export function ProductManagementSystem() {
         isVirtual: true,
       });
     return cats;
-  }, [webshop?.store?.categoria, uncategorizedProducts]);
+  }, [categories, uncategorizedProducts]);
 
   const productsByCategory = useMemo(() => {
     const map = new Map(allCategories.map((c) => [c.id, []]));
@@ -1483,7 +1558,7 @@ export function ProductManagementSystem() {
   const SaveData = useCallback(async () => {
     setDownloading(true);
     const modified = obtenerProductosModificados(
-      webshop?.products || [],
+      savedProducts,
       products,
     );
     if (!modified.length) {
@@ -1503,6 +1578,7 @@ export function ProductManagementSystem() {
           loading: "Guardando cambios...",
           success: () => {
             setWebshop((prev) => ({ ...prev, products }));
+            setSavedProducts(products);
             const n = modified.length;
             return `${n} producto${n === 1 ? "" : "s"} actualizado${n === 1 ? "" : "s"}`;
           },
@@ -1517,15 +1593,20 @@ export function ProductManagementSystem() {
     } finally {
       setDownloading(false);
     }
-  }, [webshop?.products, webshop?.store?.sitioweb, products, setWebshop]);
+  }, [
+    savedProducts,
+    webshop?.store?.sitioweb,
+    products,
+    setWebshop,
+  ]);
 
   const dirty = useMemo(
-    () => hasPendingChanges(products, webshop?.products || []),
-    [products, webshop?.products],
+    () => hasPendingChanges(products, savedProducts),
+    [products, savedProducts],
   );
 
   const totalSelected = selectedProducts.length;
-  const realCategoriesCount = webshop?.store?.categoria?.length ?? 0;
+  const realCategoriesCount = categories.length;
   const pendingCount = Object.keys(pendingDeletes).length;
   const totalProducts = products.length - pendingCount;
 
@@ -1548,7 +1629,7 @@ export function ProductManagementSystem() {
               className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
             >
               <ArrowLeft className="size-3.5 text-primary" aria-hidden="true" />
-              opciones y eliminar
+              arrastrá para ver acciones; vuelve a arrastrar para eliminar
               <span className="text-border" aria-hidden="true">
                 ·
               </span>
@@ -1852,6 +1933,9 @@ export function ProductManagementSystem() {
                               ? "No hay productos sin categoría"
                               : "Arrastra productos aquí o agrega nuevos"}
                           </div>
+                        )}
+                        {!category.isVirtual && !normalizedSearch && (
+                          <AddProductLink category={category} />
                         )}
                       </div>
                     </SortableContext>

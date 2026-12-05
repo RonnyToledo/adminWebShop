@@ -1,5 +1,6 @@
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { requireStoreAccess } from "@/lib/store-membership";
+import { calculateOrderEditSummary } from "@/lib/order-edit-summary";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -228,13 +229,17 @@ export async function PUT(request, params) {
       ...(order.legacy_desc ?? {}),
       ...desc,
     };
-    const newTotal = Number(desc.total ?? order.total ?? 0) || 0;
+    const summary = calculateOrderEditSummary(
+      desc,
+      order.shipping_cost ?? desc.shipping ?? 0,
+    );
+    nextDesc.total = summary.total;
     const { data: updated, error: orderError } = await supabase
       .from("orders")
       .update({
-        total: newTotal,
-        subtotal: Math.max(0, newTotal - Number(order.shipping_cost ?? 0)),
-        item_count: desc.pedido.length,
+        total: summary.total,
+        subtotal: summary.subtotal,
+        item_count: summary.itemCount,
         legacy_desc: nextDesc,
         description: desc.descripcion ?? order.description,
         updated_at: new Date().toISOString(),

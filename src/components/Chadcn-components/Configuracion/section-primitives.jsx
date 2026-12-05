@@ -101,7 +101,7 @@ export function SectionNav({ sections }) {
               href={`#${id}`}
               aria-current={active === id ? "true" : undefined}
               className={cn(
-                "flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] md:min-h-9 md:w-auto",
+                "flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] md:min-h-9 md:w-auto",
                 active === id
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",

@@ -1,14 +1,47 @@
 "use client";
 import React, { useContext, useEffect, useState, useMemo } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import navLinks from "@/components/json/link.json";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Search } from "lucide-react";
+import {
+  Bell,
+  Search,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
+  CreditCard,
+  Users,
+  UserRound,
+} from "lucide-react";
+import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/components/ui/avatar";
 import { supabase } from "@/lib/supa";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
+import { HeaderActionsContext } from "@/context/useContext";
+import { AccountSwitcherInline } from "@/components/AccountSwitcher";
+import { signOutClient } from "@/lib/signOutClient";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Command,
   CommandDialog,
   CommandInput,
   CommandList,
@@ -19,7 +52,8 @@ import {
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollHide } from "@/hooks/useHeaderBehavior";
 import { useHeaderMetrics } from "@/hooks/useNavMetrics";
-
+import { useAccountSwitcher } from "@/lib/useAccountSwitcher";
+import { CgMoreVertical } from "react-icons/cg";
 // ─── Generador de títulos dinámicos ──────────────────────────────────────────
 function getDynamicTitle(pathname, webshop) {
   const hour = new Date().getHours();
@@ -48,7 +82,7 @@ function getDynamicTitle(pathname, webshop) {
     "/ventas": { name: "Ventas", group: "Ventas y análisis" },
     "/analytics": { name: "Analíticas", group: "Ventas y análisis" },
     "/codeDiscount": {
-      name: "Códigos de descuento",
+      name: "Marketing y descuentos",
       group: "Ventas y análisis",
     },
     "/notifications": { name: "Notificaciones", group: "Configuración" },
@@ -74,8 +108,28 @@ const ICON_BUTTON =
   "relative size-11 shrink-0 rounded-xl p-0 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-slate-200/70 hover:text-slate-900 active:scale-95 focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none";
 
 // ─── HeaderAdmin ──────────────────────────────────────────────────────────────
-export default function HeaderAdmin({ ThemeContext }) {
+export default function HeaderAdmin({
+  ThemeContext,
+  showSidebarToggle = true,
+}) {
   const { webshop } = useContext(ThemeContext);
+  const { accounts } = useAccountSwitcher();
+  const activeAccount = accounts.find(
+    (account) => account.id === webshop?.user?.id,
+  );
+  const accountName =
+    activeAccount?.name ||
+    webshop?.user?.name ||
+    activeAccount?.email ||
+    webshop?.user?.email;
+  const accountEmail = activeAccount?.email || webshop?.user?.email;
+  const accountImage = activeAccount?.avatar || webshop?.user?.image || "";
+  const hasAccountName = Boolean(activeAccount?.name || webshop?.user?.name);
+  const { actions: pageActions } = useContext(HeaderActionsContext);
+  const { state, toggleSidebar } = useSidebar();
+  const sidebarOpen = state === "expanded";
+  const SidebarIcon = sidebarOpen ? PanelLeftClose : PanelLeftOpen;
+  const sidebarLabel = sidebarOpen ? "Contraer menú" : "Expandir menú";
   const [notificaciones, setNotificaciones] = useState({
     count: 0,
     unread: false,
@@ -88,6 +142,7 @@ export default function HeaderAdmin({ ThemeContext }) {
   });
   const [searchingDatabase, setSearchingDatabase] = useState(false);
   const [databaseSearchError, setDatabaseSearchError] = useState("");
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
@@ -121,6 +176,10 @@ export default function HeaderAdmin({ ThemeContext }) {
     setSearchOpen(false);
     setSearchQuery("");
     router.push(href);
+  };
+  const runPageAction = (action) => {
+    if (action.href) router.push(action.href);
+    else action.onSelect?.();
   };
 
   // Cargar notificaciones pendientes
@@ -237,25 +296,41 @@ export default function HeaderAdmin({ ThemeContext }) {
 
   return (
     <header
-      className="sticky top-0 z-10 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 backdrop-blur-xl sm:gap-4 sm:px-6 transition-transform duration-300"
+      className="sticky top-0 z-30 flex h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-slate-50/80 px-3 py-2 backdrop-blur-xl sm:gap-4 sm:px-6 lg:pl-5.75 transition-transform duration-300"
       style={{
         transform: hidden ? "translateY(-100%)" : "translateY(0)",
       }}
       ref={headerRef}
     >
-      {/* Izquierda: migas + título (el título se anima al cambiar de ruta) */}
-      <div
-        key={pathname}
-        className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
-      >
-        <p className="flex items-center gap-1 text-[11px] font-medium leading-none text-slate-400">
-          <span>RouAdmin</span>
-          <span aria-hidden="true">/</span>
-          <span className="truncate text-slate-500">{title.group}</span>
-        </p>
-        <h1 className="mt-1 truncate text-sm font-semibold leading-tight text-slate-900">
-          {title.name}
-        </h1>
+      <div className="flex justify-start items-center gap-2">
+        {showSidebarToggle && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="hidden size-10 shrink-0 rounded-xl text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 lg:inline-flex"
+            onClick={toggleSidebar}
+            aria-label={sidebarLabel}
+            aria-expanded={sidebarOpen}
+            title={`${sidebarLabel} (Ctrl/⌘ + B)`}
+          >
+            <SidebarIcon size={18} />
+          </Button>
+        )}
+        <div
+          key={pathname}
+          className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
+        >
+          {/* Izquierda: migas + título (el título se anima al cambiar de ruta) */}
+          <p className="flex items-center gap-1 text-[11px] font-medium leading-none text-slate-400">
+            <span>RouAdmin</span>
+            <span aria-hidden="true">/</span>
+            <span className="truncate text-slate-500">{title.group}</span>
+          </p>
+          <h1 className="mt-1 truncate text-sm font-semibold leading-tight text-slate-900">
+            {title.name}
+          </h1>
+        </div>
       </div>
 
       {/* Centro: búsqueda (escritorio) */}
@@ -276,7 +351,7 @@ export default function HeaderAdmin({ ThemeContext }) {
         </Button>
       </div>
 
-      {/* Derecha: búsqueda (móvil) · notificaciones · RouAI */}
+      {/* Derecha: búsqueda y acciones contextuales */}
       <div className="flex shrink-0 items-center gap-1">
         <Button
           variant="ghost"
@@ -288,35 +363,136 @@ export default function HeaderAdmin({ ThemeContext }) {
           <Search size={18} strokeWidth={1.9} />
         </Button>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className={ICON_BUTTON}
-          onClick={() => router.push("/notifications")}
-          aria-label={
-            notificaciones.unread
-              ? `Notificaciones: ${notificaciones.count} sin leer`
-              : "Notificaciones"
-          }
-        >
-          <Bell size={18} strokeWidth={1.9} />
-          {notificaciones.unread && (
-            <span className="absolute right-1 top-1 flex size-4.5 animate-in zoom-in-50 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-slate-50 duration-200">
-              {notificaciones.count > 9 ? "9+" : notificaciones.count}
-            </span>
-          )}
-        </Button>
-
-        <Button asChild variant="ghost" size="icon" className={ICON_BUTTON}>
-          <Link
-            href={`/rouai-guide?from=${encodeURIComponent(pathname)}`}
-            aria-label="Abrir RouAI Guide"
-            title="RouAI Guide"
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={
+              notificaciones.unread
+                ? `Abrir acciones, ${notificaciones.count} notificaciones sin leer`
+                : "Abrir acciones"
+            }
+            variant="ghost"
+            size="icon"
+            className="relative inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white/70 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
           >
-            <Image src="/rouai-guide.svg" alt="" width={22} height={22} />
-          </Link>
-        </Button>
+            <ChevronDown size={15} strokeWidth={2} />
+            {notificaciones.unread && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-1 -top-1 size-2.5 rounded-full bg-destructive ring-2 ring-white shadow-sm"
+              />
+            )}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            {pageActions.length > 0 && (
+              <>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>{title.group}</DropdownMenuLabel>
+                  {pageActions.map((action) => {
+                    const Icon = action.icon;
+                    return (
+                      <DropdownMenuItem
+                        key={action.id ?? action.label}
+                        disabled={action.disabled}
+                        onClick={() => runPageAction(action)}
+                      >
+                        {Icon ? <Icon size={16} /> : null}
+                        <span>{action.label}</span>
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
+
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Herramientas</DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() =>
+                  router.push(
+                    `/rouai-guide?from=${encodeURIComponent(pathname)}`,
+                  )
+                }
+              >
+                <Image src="/rouai-guide.svg" alt="" width={16} height={16} />
+                RouAI
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => router.push("/notifications")}>
+                <Bell size={16} />
+                <span className="flex-1">Notificaciones</span>
+                {notificaciones.unread && (
+                  <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold leading-none text-destructive-foreground">
+                    {notificaciones.count > 9 ? "9+" : notificaciones.count}
+                  </span>
+                )}
+              </DropdownMenuItem>
+              {can(storeRole, "billing") && (
+                <DropdownMenuItem onClick={() => router.push("/planes")}>
+                  <CreditCard size={16} />
+                  Planes
+                </DropdownMenuItem>
+              )}
+              {can(storeRole, "members") && (
+                <DropdownMenuItem onClick={() => router.push("/team")}>
+                  <Users size={16} />
+                  Miembros
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
+              <DropdownMenuItem
+                onClick={() => setAccountsOpen(true)}
+                className={webshop?.user?.id ? "gap-3 py-2" : undefined}
+              >
+                {webshop?.user?.id ? (
+                  <>
+                    <Avatar className="size-8">
+                      <AvatarImage
+                        src={accountImage}
+                        alt=""
+                      />
+                      <AvatarFallback>
+                        <UserRound className="size-4" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">
+                        {accountName || "Cuenta activa"}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {hasAccountName && accountEmail
+                          ? accountEmail
+                          : "Administrar cuentas"}
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <UserRound size={16} />
+                    <span>Cuentas</span>
+                  </>
+                )}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
+
+      <Dialog open={accountsOpen} onOpenChange={setAccountsOpen}>
+        <DialogContent className="max-w-sm p-0">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Administrar cuentas</DialogTitle>
+          </DialogHeader>
+          <AccountSwitcherInline
+            webshop={webshop}
+            onSignOut={() => signOutClient(router)}
+            onClose={() => setAccountsOpen(false)}
+            showCloseButton={false}
+          />
+        </DialogContent>
+      </Dialog>
 
       {/* Diálogo de búsqueda (compartido por escritorio y móvil) */}
       <CommandDialog
@@ -324,83 +500,89 @@ export default function HeaderAdmin({ ThemeContext }) {
         onOpenChange={setSearchOpen}
         className="max-h-[80vh]"
       >
-        <CommandInput
-          placeholder="Buscar secciones, productos o categorías..."
-          value={searchQuery}
-          onValueChange={setSearchQuery}
-        />
-        <CommandList className="max-h-[calc(80vh-3.5rem)] overflow-y-auto">
-          {searchQuery.trim().length < 2 ? (
-            <>
-              <CommandEmpty>Escribe al menos 2 caracteres.</CommandEmpty>
-              {sectionGroups}
-            </>
-          ) : (
-            <>
-              {databaseSearchError ? (
-                <p role="alert" className="px-4 py-3 text-sm text-destructive">
-                  {databaseSearchError}
-                </p>
-              ) : null}
-              {searchingDatabase ? (
-                <p
-                  role="status"
-                  className="px-4 py-3 text-sm text-muted-foreground"
-                >
-                  Buscando en productos y categorías...
-                </p>
-              ) : null}
-              {sectionGroups}
-              {databaseResults.products.length ? (
-                <CommandGroup heading="Productos">
-                  {databaseResults.products.map((product) => (
-                    <CommandItem
-                      key={product.productId}
-                      value={`${product.title} producto`}
-                      onSelect={() =>
-                        navigateFromSearch(
-                          `/products/${encodeURIComponent(product.productId)}`,
-                        )
-                      }
-                    >
-                      {product.title}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ) : null}
-              {databaseResults.categories.length ? (
-                <CommandGroup heading="Categorías">
-                  {databaseResults.categories.map((category) => (
-                    <CommandItem
-                      key={category.id}
-                      value={`${category.name} categoría`}
-                      onSelect={() =>
-                        navigateFromSearch(
-                          `/category/${encodeURIComponent(category.id)}`,
-                        )
-                      }
-                    >
-                      {category.name}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              ) : null}
-              {!searchingDatabase &&
-              !databaseSearchError &&
-              !databaseResults.products.length &&
-              !databaseResults.categories.length &&
-              !searchableSections.some((section) =>
-                section.links.some((item) =>
-                  `${item.label} ${section.group}`
-                    .toLowerCase()
-                    .includes(searchQuery.trim().toLowerCase()),
-                ),
-              ) ? (
-                <CommandEmpty>No se encontraron resultados.</CommandEmpty>
-              ) : null}
-            </>
-          )}
-        </CommandList>
+        {/* Command aporta el contexto de cmdk que usan Input, List e Items */}
+        <Command>
+          <CommandInput
+            placeholder="Buscar secciones, productos o categorías..."
+            value={searchQuery}
+            onValueChange={setSearchQuery}
+          />
+          <CommandList className="max-h-[calc(80vh-3.5rem)] overflow-y-auto">
+            {searchQuery.trim().length < 2 ? (
+              <>
+                <CommandEmpty>Escribe al menos 2 caracteres.</CommandEmpty>
+                {sectionGroups}
+              </>
+            ) : (
+              <>
+                {databaseSearchError ? (
+                  <p
+                    role="alert"
+                    className="px-4 py-3 text-sm text-destructive"
+                  >
+                    {databaseSearchError}
+                  </p>
+                ) : null}
+                {searchingDatabase ? (
+                  <p
+                    role="status"
+                    className="px-4 py-3 text-sm text-muted-foreground"
+                  >
+                    Buscando en productos y categorías...
+                  </p>
+                ) : null}
+                {sectionGroups}
+                {databaseResults.products.length ? (
+                  <CommandGroup heading="Productos">
+                    {databaseResults.products.map((product) => (
+                      <CommandItem
+                        key={product.productId}
+                        value={`${product.title} producto`}
+                        onSelect={() =>
+                          navigateFromSearch(
+                            `/products/${encodeURIComponent(product.productId)}`,
+                          )
+                        }
+                      >
+                        {product.title}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ) : null}
+                {databaseResults.categories.length ? (
+                  <CommandGroup heading="Categorías">
+                    {databaseResults.categories.map((category) => (
+                      <CommandItem
+                        key={category.id}
+                        value={`${category.name} categoría`}
+                        onSelect={() =>
+                          navigateFromSearch(
+                            `/category/${encodeURIComponent(category.id)}`,
+                          )
+                        }
+                      >
+                        {category.name}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ) : null}
+                {!searchingDatabase &&
+                !databaseSearchError &&
+                !databaseResults.products.length &&
+                !databaseResults.categories.length &&
+                !searchableSections.some((section) =>
+                  section.links.some((item) =>
+                    `${item.label} ${section.group}`
+                      .toLowerCase()
+                      .includes(searchQuery.trim().toLowerCase()),
+                  ),
+                ) ? (
+                  <CommandEmpty>No se encontraron resultados.</CommandEmpty>
+                ) : null}
+              </>
+            )}
+          </CommandList>
+        </Command>
       </CommandDialog>
     </header>
   );

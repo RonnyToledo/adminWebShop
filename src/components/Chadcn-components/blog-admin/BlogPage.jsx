@@ -1,5 +1,5 @@
 "use client";
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ThemeContext } from "@/context/useContext";
+import { ThemeContext, useHeaderActions } from "@/context/useContext";
 import { logoAdmin } from "@/utils/image";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -33,6 +33,18 @@ export default function BlogPage({ initialData }) {
   const router = useRouter();
   const [loading, setLoading] = useState("");
   const [pendingPost, setPendingPost] = useState(null);
+  const pageActions = useMemo(
+    () => [
+      {
+        id: "new-post",
+        label: "Nuevo post",
+        icon: Plus,
+        href: "/blog/new",
+      },
+    ],
+    [],
+  );
+  useHeaderActions(pageActions);
 
   useEffect(() => {
     if (!initialData) return;
@@ -127,13 +139,6 @@ export default function BlogPage({ initialData }) {
           </p>
           <h1 className="text-2xl font-normal text-foreground italic">Blog</h1>
         </div>
-        <Link
-          href="/blog/new"
-          className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium"
-        >
-          <Plus size={14} />
-          Nuevo post
-        </Link>
       </div>
 
       {/* Grid */}

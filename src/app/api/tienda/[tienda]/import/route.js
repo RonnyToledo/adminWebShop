@@ -1,14 +1,24 @@
-// api/tienda/[tienda]/products/import/route.js
+// api/tienda/[tienda]/import/route.js
 import { NextResponse } from "next/server";
-import {
-  createRouteSupabase,
-  requireRouteUser,
-} from "@/lib/route-handler-auth";
+import { requireRouteUser } from "@/lib/route-handler-auth";
+import { requireStoreAccess } from "@/lib/store-membership";
 
-const BATCH_SIZE = 10;
+const RPC_BATCH_SIZE = 100;
+const IMPORT_RPC_UNAVAILABLE =
+  "La función de importación no está instalada o aún no aparece en el esquema de Supabase. Aplica la migración en una branch de prueba antes de volver a intentarlo.";
+
+function isMissingImportRpc(error) {
+  return (
+    error?.code === "PGRST202" ||
+    /Could not find the function public\.import_catalog_products/i.test(
+      error?.message ?? "",
+    )
+  );
+}
 
 /**
  * Importación masiva de productos.
+ * Ruta: POST /api/tienda/[tienda]/import.
  *
  * Diferencias intencionales respecto a POST /products (creación individual):
  *  - NO llama a GeminiAsk (no tiene sentido pagar/latencia por cada fila de
@@ -16,8 +26,8 @@ const BATCH_SIZE = 10;
  *    archivo o vacía).
  *  - No maneja combos ni quantity_discounts (se agregan después, producto
  *    por producto, desde ProductEditForm si hace falta).
- *  - Procesa en lotes de BATCH_SIZE con Promise.allSettled, así un producto
- *    con error no detiene el resto de la importación.
+ *  - Procesa en lotes de hasta 100 filas mediante una RPC transaccional por
+ *    producto, así un error no detiene el resto de la importación.
  *
  * Body esperado:
  * {
@@ -35,157 +45,114 @@ const BATCH_SIZE = 10;
 export async function POST(request) {
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
 
     const body = await request.json();
-    const { storeId, products } = body ?? {};
+    const { storeId, products, preflight } = body ?? {};
 
     if (!storeId) {
       return NextResponse.json({ message: "Falta storeId" }, { status: 400 });
     }
-    if (!Array.isArray(products) || products.length === 0) {
+    if (
+      preflight !== true &&
+      (!Array.isArray(products) || products.length === 0)
+    ) {
       return NextResponse.json(
         { message: "No hay productos para importar" },
         { status: 400 },
       );
     }
 
+    const access = await requireStoreAccess(
+      supabase,
+      user.id,
+      [storeId],
+      "write",
+    );
+    if (!access.granted) {
+      return NextResponse.json(
+        { message: access.message },
+        { status: access.status },
+      );
+    }
+
+    if (preflight === true) {
+      const { error } = await supabase.rpc("import_catalog_products", {
+        _store_id: storeId,
+        _products: [],
+      });
+
+      if (isMissingImportRpc(error)) {
+        return NextResponse.json(
+          { message: IMPORT_RPC_UNAVAILABLE, code: "IMPORT_RPC_UNAVAILABLE" },
+          { status: 503 },
+        );
+      }
+      if (
+        error &&
+        !(
+          error.code === "22023" &&
+          /_products debe ser una lista no vacía/.test(error.message ?? "")
+        )
+      ) {
+        throw error;
+      }
+
+      // The migration rejects an empty batch before any product write.
+      return NextResponse.json({ ready: true });
+    }
+
     const results = [];
     const errors = [];
-    const now = new Date().toISOString();
 
-    for (let i = 0; i < products.length; i += BATCH_SIZE) {
-      const batch = products.slice(i, i + BATCH_SIZE);
+    for (let offset = 0; offset < products.length; offset += RPC_BATCH_SIZE) {
+      const batch = products.slice(offset, offset + RPC_BATCH_SIZE);
+      const { data, error } = await supabase.rpc("import_catalog_products", {
+        _store_id: storeId,
+        _products: batch,
+      });
 
-      const settled = await Promise.allSettled(
-        batch.map(async (product, idx) => {
-          const sourceRow = Number(product?.sourceRow);
-          const rowNumber =
-            Number.isFinite(sourceRow) && sourceRow > 0
-              ? sourceRow
-              : i + idx + 1;
-
-          if (!product.title?.trim()) {
-            throw {
-              row: rowNumber,
-              title: product.title,
-              message: "Falta el nombre.",
-            };
-          }
-          if (!product.caja) {
-            throw {
-              row: rowNumber,
-              title: product.title,
-              message: "Falta la categoría.",
-            };
-          }
-
-          const variants = product.product_variants ?? [];
-          const defaultVariant = variants.find((v) => v.default_variant);
-          const price = Number(defaultVariant?.price);
-          if (!defaultVariant || !Number.isFinite(price) || price < 0) {
-            throw {
-              row: rowNumber,
-              title: product.title,
-              message: "Precio inválido.",
-            };
-          }
-
-          // ── Crear producto vía la misma RPC que usa la creación individual ──
-          const payload = {
-            _title: product.title,
-            _default_moneda: Number(product.default_moneda ?? 0),
-            _caja: product.caja,
-            _venta: product.venta ?? true,
-            _descripcion: product.descripcion ?? "",
-            _span: product.span ?? false,
-            _caracteristicas: JSON.stringify(product.caracteristicas ?? []),
-            _storeid: storeId,
-            _creado: now,
-            _order: 10000,
-            _visible: product.visible ?? true,
-            _info_sections: product.info_sections ?? [],
-            _publish_at: product.publish_at
-              ? new Date(product.publish_at).toISOString()
-              : null,
-          };
-
-          const { data: newProduct, error } = await supabase
-            .rpc("create_product", payload)
-            .single();
-
-          if (error) {
-            throw {
-              row: rowNumber,
-              title: product.title,
-              message: error.message,
-            };
-          }
-          if (newProduct?.error) {
-            throw {
-              row: rowNumber,
-              title: product.title,
-              message: newProduct.error,
-            };
-          }
-
-          // ── Insertar variantes ──────────────────────────────────────────
-          if (variants.length > 0) {
-            const upsertData = variants.map((v) => {
-              const image =
-                typeof v.image === "string" && /^https?:\/\//i.test(v.image.trim())
-                  ? v.image.trim()
-                  : null;
-              return {
-                product_id: newProduct.productId,
-                label: v.label ?? "",
-                attributes: v.attributes ?? {},
-                price: Number(v.price) || 0,
-                old_price: Number(v.old_price) || 0,
-                stock: Number(v.stock) || 0,
-                image,
-                default_variant: !!v.default_variant,
-              };
-            });
-
-            const { error: varErr } = await supabase
-              .from("product_variants")
-              .insert(upsertData);
-
-            if (varErr) {
-              throw {
-                row: rowNumber,
-                title: product.title,
-                message: varErr.message,
-              };
-            }
-          }
-
-          return {
-            row: rowNumber,
-            title: product.title,
-            productId: newProduct.productId,
-          };
-        }),
-      );
-
-      settled.forEach((r) => {
-        if (r.status === "fulfilled") {
-          results.push(r.value);
-        } else {
-          errors.push(
-            r.reason ?? {
-              row: null,
-              title: null,
-              message: "Error desconocido",
-            },
+      if (error) {
+        if (isMissingImportRpc(error)) {
+          return NextResponse.json(
+            { message: IMPORT_RPC_UNAVAILABLE, code: "IMPORT_RPC_UNAVAILABLE" },
+            { status: 503 },
           );
         }
-      });
+        errors.push(
+          ...batch.map((product, index) => {
+            const sourceRow = Number(product?.sourceRow);
+            return {
+              row:
+                Number.isFinite(sourceRow) && sourceRow > 0
+                  ? sourceRow
+                  : offset + index + 1,
+              title:
+                typeof product?.title === "string"
+                  ? product.title.trim()
+                  : null,
+              message: error.message,
+            };
+          }),
+        );
+        continue;
+      }
+
+      if (
+        !data ||
+        !Array.isArray(data.results) ||
+        !Array.isArray(data.errors)
+      ) {
+        throw new Error("La RPC devolvió una respuesta de importación inválida.");
+      }
+
+      results.push(...data.results);
+      errors.push(...data.errors);
     }
 
     return NextResponse.json({
@@ -196,7 +163,7 @@ export async function POST(request) {
       errors,
     });
   } catch (error) {
-    console.error("Error en POST /products/import:", error);
+    console.error("Error en POST /api/tienda/[tienda]/import:", error);
     return NextResponse.json(
       { message: error.message || "Error al importar catálogo" },
       { status: 500 },

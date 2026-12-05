@@ -6,7 +6,9 @@ import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
 import { hasElevatedStoreRole } from "@/lib/permissions";
-import { BannerAdmin } from "@/utils/image";
+import { BannerAdmin } from "../utils/image";
+import { parseJsonValue } from "@/lib/schema-compat";
+import ErrorReporter from "@/components/monitoring/ErrorReporter";
 import "./globals.css";
 import "./navigation.css";
 
@@ -102,8 +104,9 @@ const ROUTE_METADATA = [
   },
   {
     route: "/codeDiscount",
-    title: "Códigos de descuento",
-    description: "Crea y administra promociones para tus clientes.",
+    title: "Marketing y descuentos",
+    description:
+      "Administra descuentos y campañas de correo con consentimiento.",
   },
   {
     route: "/blog",
@@ -194,9 +197,7 @@ export async function generateMetadata() {
       ? pathname.startsWith(route)
       : matchesRoute(pathname, route),
   );
-  const title = pageMetadata
-    ? `${pageMetadata.title} | RouAdmin`
-    : adminTitle;
+  const title = pageMetadata ? `${pageMetadata.title} | RouAdmin` : adminTitle;
   const description = pageMetadata?.description ?? adminDescription;
 
   return {
@@ -205,6 +206,9 @@ export async function generateMetadata() {
     robots: {
       index: false,
       follow: false,
+    },
+    icons: {
+      icon: "/icon-192x192.svg",
     },
     openGraph: {
       type: "website",
@@ -264,7 +268,8 @@ export default async function AdminLayout({ children }) {
       // (owner/admin/manager) vía store_members o Sitios.Editor legacy. La
       // función create_sitio no siempre eleva public.user.role; store_role es
       // la señal fiable de "ya tiene tienda".
-      const globalAccess = Boolean(data.user?.role) && data.user.role !== "user";
+      const globalAccess =
+        Boolean(data.user?.role) && data.user.role !== "user";
       const hasControl = hasElevatedStoreRole(data.store_role);
       if (!globalAccess && !hasControl) {
         redirect("/welcome");
@@ -275,6 +280,7 @@ export default async function AdminLayout({ children }) {
   return (
     <html lang="es">
       <body>
+        <ErrorReporter />
         <MyProvider
           key={userId ?? "guest"}
           user={userId}
@@ -371,12 +377,7 @@ async function initializeFullData(userId, options = {}) {
       (first, second) => (first.order ?? 0) - (second.order ?? 0),
     );
     const safeJsonParse = (value, fallback = []) => {
-      try {
-        if (value == null || value === "") return fallback;
-        return JSON.parse(value);
-      } catch {
-        return fallback;
-      }
+      return parseJsonValue(value, fallback);
     };
     const tiendaParsed = {
       ...store,

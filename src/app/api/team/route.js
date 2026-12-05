@@ -1,6 +1,6 @@
 //api/team/route.js
 import { NextResponse } from "next/server";
-import { sendInviteEmail } from "@/utils/resend";
+import { getResendErrorMessage, sendInviteEmail } from "../../../utils/resend";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { sendPushToUser } from "@/lib/server/push-notifications";
 
@@ -13,6 +13,25 @@ const ASSIGNABLE_BY_ROLE = {
   owner: ["admin", "editor", "analyst", "support"],
   admin: ["editor", "analyst", "support"],
 };
+
+async function sendInvitationNotice({ to, storeName, role }) {
+  try {
+    await sendInviteEmail({ to, storeName, role });
+    return { email_sent: true, email_error: null };
+  } catch (error) {
+    console.error(
+      "[team/route] No se pudo enviar el email de invitación:",
+      error,
+    );
+    return {
+      email_sent: false,
+      email_error: `La invitación quedó registrada, pero el correo no se envió: ${getResendErrorMessage(
+        error,
+        "error desconocido de Resend.",
+      )}`,
+    };
+  }
+}
 
 // GET — listar miembros de la tienda
 export async function GET(request) {
@@ -147,7 +166,8 @@ export async function POST(request) {
         .maybeSingle();
 
       if (pendingInviteError) return err(pendingInviteError.message, 500);
-      if (pendingInvite) return err("Ya hay una invitación pendiente para ese correo", 409);
+      if (pendingInvite)
+        return err("Ya hay una invitación pendiente para ese correo", 409);
 
       const { error: inviteInsertError } = await supabase
         .from("team_invites")
@@ -170,14 +190,19 @@ export async function POST(request) {
 
       // Notificación in-app
       const notificationMessage = `Te invitaron a trabajar en "${storeInfo?.name ?? "tu tienda"}" como ${role}. Abre RouAdmin → Bienvenido para aceptar la invitación.`;
-      const { error: notificationError } = await supabase.from("notifications").insert({
-        user_id: existingUser.id,
-        message: notificationMessage,
-        link: "/welcome",
-        is_read: false,
-      });
+      const { error: notificationError } = await supabase
+        .from("notifications")
+        .insert({
+          user_id: existingUser.id,
+          message: notificationMessage,
+          link: "/welcome",
+          is_read: false,
+        });
       if (notificationError) {
-        console.error("No se pudo guardar la notificación de invitación:", notificationError);
+        console.error(
+          "No se pudo guardar la notificación de invitación:",
+          notificationError,
+        );
       } else {
         await sendPushToUser(existingUser.id, {
           title: "Te invitaron a una tienda",
@@ -197,24 +222,15 @@ export async function POST(request) {
         payload: { email, role, user_existed: true },
       });
 
-      // Email de bienvenida (no bloquea el flujo si Resend no está configurado)
-      try {
-        await sendInviteEmail({
-          to: email,
-          storeName: storeInfo?.name ?? "tu tienda",
-          role,
-          storeId: store_id,
-        });
-      } catch (emailError) {
-        console.warn(
-          "[team/route] No se pudo enviar el email de invitación:",
-          emailError?.message,
-        );
-      }
+      const emailResult = await sendInvitationNotice({
+        to: email,
+        storeName: storeInfo?.name ?? "tu tienda",
+        role,
+      });
 
       return NextResponse.json({
-        message: "Invitación enviada. El usuario debe aceptarla desde /welcome.",
-        email_sent: false,
+        message: "Invitación creada. El usuario debe aceptarla desde /welcome.",
+        ...emailResult,
       });
     }
 
@@ -242,24 +258,15 @@ export async function POST(request) {
       payload: { email, role, user_existed: false },
     });
 
-    // Email de invitación (no bloquea si Resend no está configurado)
-    try {
-      await sendInviteEmail({
-        to: email,
-        storeName: storeInfo?.name ?? "tu tienda",
-        role,
-        storeId: store_id,
-      });
-    } catch (emailError) {
-      console.warn(
-        "[team/route] No se pudo enviar el email de invitación:",
-        emailError?.message,
-      );
-    }
+    const emailResult = await sendInvitationNotice({
+      to: email,
+      storeName: storeInfo?.name ?? "tu tienda",
+      role,
+    });
 
     return NextResponse.json({
-      message: "Invitación enviada",
-      email_sent: false,
+      message: "Invitación creada.",
+      ...emailResult,
     });
   } catch (e) {
     return err(e.message, 500);

@@ -44,16 +44,15 @@ function Button({
   className,
   variant = "default",
   size = "default",
-  asChild = false,
+  asChild,
   children,
   ...props
 }) {
-  const composed = asChildProps({ asChild, children, ...props });
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
-      {...composed}
+      {...asChildProps({ asChild, children, ...props })}
     />
   )
 }

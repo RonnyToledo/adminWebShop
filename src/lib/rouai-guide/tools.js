@@ -154,6 +154,16 @@ const ACTION_TOOLS = [
           description: "ID de una categoría del catálogo autorizado",
         },
         imageUrl: imageUrlField,
+        price: {
+          type: "NUMBER",
+          description:
+            "Precio propuesto para la variante por defecto (opcional; no negativo)",
+        },
+        stock: {
+          type: "INTEGER",
+          description:
+            "Inventario propuesto para la variante por defecto (opcional; entero no negativo; solo si el negocio controla inventario real)",
+        },
       },
       required: ["productId", "title", "categoryId"],
     },
@@ -590,6 +600,27 @@ export function validateRouAIGuideToolCall({
     }
     const image = getValidatedUserImageUrl(args.imageUrl, userImageUrls);
     if (image.error) return image;
+    // Precio/inventario opcionales sobre la variante por defecto.
+    const pricePatch =
+      args.price === undefined
+        ? {}
+        : (() => {
+            const price = Number(args.price);
+            if (!Number.isFinite(price) || price < 0)
+              return { error: "El precio debe ser un número no negativo." };
+            return { price };
+          })();
+    if (pricePatch.error) return pricePatch;
+    const stockPatch =
+      args.stock === undefined
+        ? {}
+        : (() => {
+            const stock = Number(args.stock);
+            if (!Number.isInteger(stock) || stock < 0)
+              return { error: "El inventario debe ser un entero no negativo." };
+            return { stock };
+          })();
+    if (stockPatch.error) return stockPatch;
     return {
       action: tool.action,
       payload: {
@@ -599,6 +630,8 @@ export function validateRouAIGuideToolCall({
           typeof args.description === "string" ? args.description.trim() : "",
         categoryId: String(args.categoryId),
         ...(image.imageUrl ? { imageUrl: image.imageUrl } : {}),
+        ...(pricePatch.price !== undefined ? { price: pricePatch.price } : {}),
+        ...(stockPatch.stock !== undefined ? { stock: stockPatch.stock } : {}),
       },
     };
   }

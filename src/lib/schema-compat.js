@@ -16,17 +16,36 @@ export function mapCategory(row) {
   };
 }
 
+export function parseJsonValue(value, fallback = []) {
+  if (value == null || value === "") return fallback;
+  if (typeof value !== "string") return value;
+
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
 export function mapProduct(row) {
   if (!row) return row;
+  const characteristics = parseJsonValue(
+    row.characteristics ?? row.caracteristicas,
+    [],
+  );
   return {
     ...row,
     productId: row.product_id ?? row.productId,
     storeId: row.store_id ?? row.storeId,
     caja: row.category_id ?? row.caja,
     default_moneda: row.default_currency_id ?? row.default_moneda,
-    caracteristicas: row.characteristics ?? row.caracteristicas,
+    descripcion: row.description ?? row.descripcion,
+    venta: row.for_sale ?? row.venta,
+    favorito: row.favorite ?? row.favorito,
+    caracteristicas: Array.isArray(characteristics) ? characteristics : [],
     creado: row.created_at ?? row.creado,
     order: row.sort_order ?? row.order ?? 0,
+    product_variants: row.product_variants ?? row.variants ?? [],
     coment: (row.coment ?? row.product_comments ?? []).map(mapComment),
   };
 }
@@ -84,6 +103,7 @@ export function mapStore(row) {
     contacto: row.contacts ?? row.contacto,
     local: row.local_enabled ?? row.local,
     stocks: row.stock_enabled ?? row.stocks,
+    carrito: row.cart_enabled ?? row.carrito,
     limit: row.limit_value ?? row.limit,
     plan: row.plan_id ?? row.plan,
     plan_vence: row.plan_expires_at ?? row.plan_vence,

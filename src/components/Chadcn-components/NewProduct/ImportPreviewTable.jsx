@@ -50,7 +50,7 @@ export function ImportPreviewTable({
   return (
     <div className="border border-border rounded-xl overflow-hidden">
       <div className="max-h-[50vh] overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[960px] table-fixed text-sm">
           <thead className="bg-secondary/50 sticky top-0 z-10">
             <tr className="text-left text-muted-foreground">
               <th className="px-3 py-2 w-8">

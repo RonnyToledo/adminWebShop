@@ -14,13 +14,15 @@ function AlertDialog({
 }
 
 function AlertDialogTrigger({
-  asChild = false,
+  asChild,
   children,
   ...props
 }) {
-  const composed = asChildProps({ asChild, children, ...props });
   return (
-    <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...composed} />
+    <AlertDialogPrimitive.Trigger
+      data-slot="alert-dialog-trigger"
+      {...asChildProps({ asChild, children, ...props })}
+    />
   )
 }
 

@@ -74,6 +74,7 @@ function AccountPanel({
   onRemove,
   onSignOut,
   onClose,
+  showCloseButton = Boolean(onClose),
 }) {
   const otherAccounts = accounts.filter((a) => a.id !== activeId);
   const hasOthers = otherAccounts.length > 0;
@@ -85,7 +86,7 @@ function AccountPanel({
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           Cuentas
         </p>
-        {onClose && (
+        {showCloseButton && onClose && (
           <button
             type="button"
             onClick={onClose}
@@ -294,7 +295,12 @@ export default function AccountSwitcher({ webshop, onSignOut }) {
 
 // Variante sin trigger ni panel flotante: se embebe dentro del popover de
 // configuración de la barra móvil. Incluye su propio botón de cerrar.
-export function AccountSwitcherInline({ webshop, onSignOut, onClose }) {
+export function AccountSwitcherInline({
+  webshop,
+  onSignOut,
+  onClose,
+  showCloseButton = true,
+}) {
   const {
     accounts,
     activeId,
@@ -319,6 +325,7 @@ export function AccountSwitcherInline({ webshop, onSignOut, onClose }) {
         onRemove={handleRemove}
         onSignOut={onSignOut}
         onClose={onClose}
+        showCloseButton={showCloseButton}
       />
     </div>
   );

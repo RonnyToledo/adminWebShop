@@ -8,6 +8,8 @@ import {
 import { askGemini } from "@/lib/gemini-server";
 import { getDarkDominantColor } from "@/lib/color/get-dark-dominant-color";
 import { requireStoreAccess } from "@/lib/store-membership";
+import { matchesProductDescription } from "@/lib/product-description";
+import { mapProduct } from "@/lib/schema-compat";
 
 const FORCE_PRICE_MODES = new Set(["default", "fixed", "disabled"]);
 
@@ -168,6 +170,25 @@ export async function POST(request) {
     }
 
     const data = await request.formData();
+    const caracteristicas = parseFormJSON(data, "caracteristicas", []);
+    if (!Array.isArray(caracteristicas)) {
+      return NextResponse.json(
+        { message: "Las etiquetas deben enviarse en una lista." },
+        { status: 400 },
+      );
+    }
+    const rawCurrencyId = String(data.get("default_moneda") ?? "").trim();
+    const defaultCurrencyId = rawCurrencyId ? Number(rawCurrencyId) : null;
+    const favorite = data.get("favorito") === "true";
+    if (
+      rawCurrencyId &&
+      (!Number.isFinite(defaultCurrencyId) || defaultCurrencyId <= 0)
+    ) {
+      return NextResponse.json(
+        { message: "La moneda seleccionada no es válida." },
+        { status: 400 },
+      );
+    }
 
     // ── Variantes con sus imágenes ────────────────────────────────────────────
     // Todas las imágenes del producto viven acá, incluida la principal (la
@@ -213,7 +234,10 @@ export async function POST(request) {
             section.content.trim().length > 0,
         );
 
-      if (sectionsWithContent.length > 0) {
+      if (
+        sectionsWithContent.length > 0 &&
+        !matchesProductDescription(descripcion, infoSections)
+      ) {
         const result = await askGemini(
           `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(sectionsWithContent)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
         );
@@ -230,12 +254,12 @@ export async function POST(request) {
     // ── Crear producto ────────────────────────────────────────────────────────
     const payload = {
       _title: data.get("title") ?? "",
-      _default_moneda: Number(data.get("default_moneda") ?? 0),
+      _default_moneda: defaultCurrencyId,
       _caja: data.get("caja"),
       _venta: data.get("venta") === "true",
       _descripcion: descripcion,
       _span: data.get("span") === "true",
-      _caracteristicas: parseJSONOr(data.get("caracteristicas"), []),
+      _caracteristicas: JSON.stringify(caracteristicas),
       _storeid: data.get("UID"),
       _creado: parseNullableIsoDate(data.get("creado"), "creado"),
       _order: Number(data.get("order") ?? 10000),
@@ -250,20 +274,32 @@ export async function POST(request) {
 
     if (error) {
       console.error("RPC create_product error:", error);
-      return NextResponse.json({ message: error.message }, { status: 500 });
+      throw error;
     }
     if (newProduct?.error) {
-      return NextResponse.json(
-        { message: newProduct.error, code: newProduct.code },
-        { status: 400 },
-      );
+      const createError = new Error(newProduct.error);
+      createError.status = 400;
+      createError.code = newProduct.code;
+      throw createError;
+    }
+
+    const productId = mapProduct(newProduct).productId;
+    if (!productId) {
+      throw new Error("La función de creación no devolvió el ID del producto.");
+    }
+
+    if (favorite) {
+      const { error: favoriteError } = await supabase
+        .from("products")
+        .update({ favorite: true })
+        .eq("product_id", productId);
+      if (favoriteError) throw favoriteError;
     }
 
     // ── Insertar variantes ────────────────────────────────────────────────────
     let insertedVariantsWithDiscounts = null;
 
     if (variants.length > 0) {
-      const productId = newProduct.productId;
       const upsertData = variants.map((v) => ({
         product_id: productId,
         label: v.label ?? "",
@@ -286,6 +322,14 @@ export async function POST(request) {
 
       if (varErr) {
         console.error("Error insertando variantes:", varErr);
+        const { error: cleanupError } = await supabase
+          .from("products")
+          .delete()
+          .eq("product_id", productId);
+        if (cleanupError) {
+          console.error("No se pudo limpiar el producto incompleto:", cleanupError);
+        }
+        throw varErr;
       } else {
         const labelToId = new Map(
           (insertedVariants ?? []).map((iv) => [iv.label, iv.id]),
@@ -328,9 +372,9 @@ export async function POST(request) {
       const incomingCombos = parseFormJSON(data, "combos", []);
 
       const comboRows = incomingCombos
-        .filter((rid) => rid && rid !== newProduct.productId)
+        .filter((rid) => rid && rid !== productId)
         .map((rid) => ({
-          product_id: newProduct.productId,
+          product_id: productId,
           related_id: rid,
         }));
 
@@ -348,12 +392,31 @@ export async function POST(request) {
     // hay columna image en Products ni sincronización que hacer acá.
     const finalVariants = insertedVariantsWithDiscounts ?? variants;
 
+    const { data: savedProduct, error: savedProductError } = await supabase
+      .from("products")
+      .select("*, product_variants(*, quantity_discounts(*))")
+      .eq("product_id", productId)
+      .single();
+    if (savedProductError) throw savedProductError;
+
+    const normalizedProduct = mapProduct(savedProduct);
     const result = {
-      ...newProduct,
+      ...normalizedProduct,
+      productId,
+      storeId: normalizedProduct.storeId ?? payload._storeid,
+      caja: normalizedProduct.caja ?? payload._caja,
+      default_moneda:
+        normalizedProduct.default_moneda ?? payload._default_moneda,
+      title: normalizedProduct.title ?? payload._title,
+      descripcion: normalizedProduct.descripcion ?? descripcion,
+      venta: normalizedProduct.venta ?? payload._venta,
+      favorito: normalizedProduct.favorito ?? favorite,
+      visible: normalizedProduct.visible ?? payload._visible,
+      span: normalizedProduct.span ?? payload._span,
+      caracteristicas: normalizedProduct.caracteristicas ?? caracteristicas,
       variants: finalVariants,
       product_variants: finalVariants,
       combos: parseFormJSON(data, "combos", []),
-      caracteristicas: parseJSONOr(newProduct?.caracteristicas, []),
     };
 
     return NextResponse.json(result, { status: 201 });
@@ -361,7 +424,10 @@ export async function POST(request) {
     await Promise.allSettled(uploadedImages.map((url) => DestroyImage(url)));
     console.error("Error en POST /products:", error);
     return NextResponse.json(
-      { message: error.message || "Error al crear producto" },
+      {
+        message: error.message || "Error al crear producto",
+        ...(error.code ? { code: error.code } : {}),
+      },
       { status: error.status ?? 500 },
     );
   }

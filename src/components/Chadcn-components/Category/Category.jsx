@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useContext, useState, useEffect, useRef } from "react";
+import React, { useContext, useState, useEffect, useRef, useMemo } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import apiClient from "@/lib/apiClient";
@@ -12,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   DndContext,
@@ -46,6 +45,7 @@ import {
   Package,
   GripVertical,
   Crown,
+  Save,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,6 +63,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence } from "framer-motion";
+import { useHeaderActions } from "@/context/useContext";
 
 export default function Category({ ThemeContext, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
@@ -277,10 +278,41 @@ export default function Category({ ThemeContext, initialData }) {
   const hasPending =
     JSON.stringify(data.category) !== JSON.stringify(webshop?.store?.categoria);
 
+  const pageActions = useMemo(
+    () => [
+      {
+        id: "premium-clients",
+        label: "Clientes Premium",
+        icon: Crown,
+        href: "/premium-clientes",
+      },
+      {
+        id: "new-category",
+        label: "Nueva categoría",
+        icon: Plus,
+        disabled: add || downloading || deleting,
+        onSelect: () => setIsAddDialogOpen(true),
+      },
+      ...(hasPending
+        ? [
+            {
+              id: "save-categories",
+              label: downloading ? "Guardando categorías..." : "Guardar cambios",
+              icon: Save,
+              disabled: downloading,
+              onSelect: () => form.current?.requestSubmit(),
+            },
+          ]
+        : []),
+    ],
+    [add, deleting, downloading, hasPending],
+  );
+  useHeaderActions(pageActions);
+
   return (
     <main className="p-6 space-y-6 max-w-4xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
         <div>
           <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
             Catálogo
@@ -295,25 +327,8 @@ export default function Category({ ThemeContext, initialData }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/premium-clientes"
-            className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl border border-amber-500/30 text-amber-600 bg-amber-500/10 hover:bg-amber-500/20 transition-colors font-medium"
-          >
-            <Crown size={14} /> Clientes Premium
-          </Link>
-
-          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-            <DialogTrigger asChild>
-              <button
-                disabled={add || downloading || deleting}
-                className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Plus size={14} />
-                {add ? "Agregando..." : "Nueva categoría"}
-              </button>
-            </DialogTrigger>
-            <DialogContent>
+        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+          <DialogContent>
               <DialogHeader>
                 <DialogTitle>Nueva categoría</DialogTitle>
                 <DialogDescription>
@@ -387,9 +402,8 @@ export default function Category({ ThemeContext, initialData }) {
                   {add ? "Creando..." : "Crear"}
                 </button>
               </DialogFooter>
-            </DialogContent>
-          </Dialog>
-        </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Buscador */}
@@ -438,24 +452,31 @@ export default function Category({ ThemeContext, initialData }) {
             </div>
           </SortableContext>
 
-          {hasPending && (
-            <div className="sticky bottom-4 flex justify-center pt-4">
-              <button
-                type="submit"
-                disabled={downloading}
-                className={`flex items-center gap-2 text-sm px-8 py-3 rounded-xl font-medium shadow-lg transition-all ${
-                  downloading
-                    ? "bg-muted text-muted-foreground cursor-not-allowed"
-                    : "bg-primary text-primary-foreground hover:bg-primary/90"
-                }`}
-              >
-                {downloading && <Loader2 size={14} className="animate-spin" />}
-                {downloading ? "Guardando..." : "Guardar cambios"}
-              </button>
-            </div>
-          )}
         </form>
       </DndContext>
+
+      <button
+        type="button"
+        onClick={() => setIsAddDialogOpen(true)}
+        aria-label="Crear nueva categoría"
+        className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/30 bg-primary/[0.025] px-4 py-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary">
+          <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-foreground">
+            Agregar categoría
+          </span>
+          <span className="mt-1 flex items-center gap-2" aria-hidden="true">
+            <span className="block h-1.5 w-32 max-w-[55%] animate-pulse rounded bg-muted" />
+            <span className="block h-1.5 w-16 animate-pulse rounded bg-muted/70" />
+          </span>
+        </span>
+        <span className="rounded-full border border-dashed border-border px-2 py-1 text-[10px] font-medium text-muted-foreground">
+          Nueva
+        </span>
+      </button>
 
       <ConfirmationOut action={hasPending} />
     </main>

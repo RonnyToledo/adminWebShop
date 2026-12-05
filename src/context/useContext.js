@@ -4,6 +4,7 @@ import React, {
   createContext,
   useEffect,
   useState,
+  useContext,
   useCallback,
   useRef,
 } from "react";
@@ -20,6 +21,20 @@ import { hasElevatedStoreRole } from "@/lib/permissions";
 import { useSessionSyncOnVisibility } from "@/hooks/useSessionSync";
 
 export const ThemeContext = createContext();
+export const HeaderActionsContext = createContext({
+  actions: [],
+  setActions: () => {},
+});
+
+export function useHeaderActions(actions) {
+  const { setActions } = useContext(HeaderActionsContext);
+
+  useEffect(() => {
+    setActions(actions);
+    return () =>
+      setActions((current) => (current === actions ? [] : current));
+  }, [actions, setActions]);
+}
 
 const initialState = {
   store: {
@@ -47,6 +62,15 @@ const PROTECTED_ROUTES = [
   "/team-of-service",
   "/welcome",
 ];
+
+const SIDEBAR_STORAGE_KEY = "roumenu:sidebar-open";
+
+// --header-height debe coincidir con la altura del header (h-14 = 3.5rem)
+const SIDEBAR_STYLE = {
+  "--header-height": "3.5rem",
+  "--sidebar-width": "16rem",
+  "--sidebar-width-icon": "4rem",
+};
 
 const PUBLIC_ROUTES = [
   "/configPage",
@@ -81,8 +105,23 @@ export default function MyProvider({
   isAddMode = false,
 }) {
   const [webshop, setWebshop] = useState(() => buildWebshopState(data));
-  const [OpenSidebar, setOpenSidebar] = useState(false);
-  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [headerActions, setHeaderActions] = useState([]);
+  // Dock lateral expandido/contraído (persistido)
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === "true") setSidebarOpen(true);
+    } catch {}
+  }, []);
+
+  const handleSidebarOpenChange = useCallback((open) => {
+    setSidebarOpen(open);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(open));
+    } catch {}
+  }, []);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -292,29 +331,35 @@ export default function MyProvider({
       supabase.removeChannel(channel);
     };
   }, [user, router]);
+  const showChrome = !isPublicRoute && !isProtectedRoute;
+  const showNav = showChrome && !isRouAIGuideRoute;
+
   return (
-    <ThemeContext.Provider value={{ webshop, setWebshop }}>
-      <Toaster position="top-center" />
-      <SidebarProvider>
-        <div className="flex min-h-dvh w-full flex-col">
-          {!isPublicRoute && !isProtectedRoute && (
-            <HeaderAdmin ThemeContext={ThemeContext} />
+    <HeaderActionsContext.Provider
+      value={{ actions: headerActions, setActions: setHeaderActions }}
+    >
+      <ThemeContext.Provider value={{ webshop, setWebshop }}>
+        <Toaster position="top-center" />
+        {/* Único provider. En columna: header arriba y, debajo, dock + contenido */}
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={handleSidebarOpenChange}
+          className="min-h-dvh flex-col"
+          style={SIDEBAR_STYLE}
+        >
+          {showChrome && (
+            <HeaderAdmin
+              ThemeContext={ThemeContext}
+              showSidebarToggle={showNav}
+            />
           )}
-          <div className="flex min-h-0 flex-1">
-            {!isPublicRoute && !isProtectedRoute && !isRouAIGuideRoute && (
-              <AppSidebar
-                ThemeContext={ThemeContext}
-                isOpen={OpenSidebar}
-                onClose={() => setOpenSidebar(false)}
-              />
-            )}
-            <div className="w-full min-w-0 flex-1  lg:pb-0">{children}</div>
+          <div className="flex w-full flex-1">
+            {showNav && <AppSidebar ThemeContext={ThemeContext} />}
+            <div className="w-full min-w-0 flex-1 lg:pb-0">{children}</div>
           </div>
-          {!isPublicRoute && !isProtectedRoute && !isRouAIGuideRoute && (
-            <MobileNav ThemeContext={ThemeContext} />
-          )}
-        </div>
-      </SidebarProvider>
-    </ThemeContext.Provider>
+          {showNav && <MobileNav ThemeContext={ThemeContext} />}
+        </SidebarProvider>
+      </ThemeContext.Provider>
+    </HeaderActionsContext.Provider>
   );
 }

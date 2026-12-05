@@ -1,6 +1,13 @@
 "use client";
-import React, { useEffect, useState, useContext, useRef } from "react";
+import React, {
+  useEffect,
+  useState,
+  useContext,
+  useRef,
+  useMemo,
+} from "react";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableHeader,
@@ -16,7 +23,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import "@github/relative-time-element";
 import apiClient from "@/lib/apiClient";
@@ -31,11 +37,21 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Search, Calendar, Percent, Trash2 } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Calendar,
+  Percent,
+  Trash2,
+  Mail,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import PlanGuard from "../Planes/PlanGuard";
 import { useRouter } from "next/navigation";
+import { useHeaderActions } from "@/context/useContext";
 
 export function Marketing({ ThemeContext, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
@@ -52,6 +68,18 @@ export function Marketing({ ThemeContext, initialData }) {
     discount: 0,
     expiresAt: "",
   });
+  const [subscriberCount, setSubscriberCount] = useState(0);
+  const [buyerSubscriberCount, setBuyerSubscriberCount] = useState(0);
+  const [subscriberLoading, setSubscriberLoading] = useState(false);
+  const [subscriberError, setSubscriberError] = useState("");
+  const [buyerAudienceError, setBuyerAudienceError] = useState("");
+  const [campaignAudience, setCampaignAudience] = useState("subscribers");
+  const [campaignSubject, setCampaignSubject] = useState("");
+  const [campaignMessage, setCampaignMessage] = useState("");
+  const [campaignInstructions, setCampaignInstructions] = useState("");
+  const [sendingCampaign, setSendingCampaign] = useState(false);
+  const [sendingTest, setSendingTest] = useState(false);
+  const [improvingCampaign, setImprovingCampaign] = useState(false);
 
   useEffect(() => {
     if (!initialData) return;
@@ -74,6 +102,47 @@ export function Marketing({ ThemeContext, initialData }) {
         : discounts,
     );
   }, [discounts, searchTerm]);
+
+  useEffect(() => {
+    const storeId = webshop?.store?.UUID;
+    if (!storeId || !webshop?.store?.marketing) {
+      setSubscriberCount(0);
+      setBuyerSubscriberCount(0);
+      setSubscriberError("");
+      setBuyerAudienceError("");
+      setSubscriberLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSubscriberLoading(true);
+    setSubscriberError("");
+    fetch(`/api/marketing?store_id=${encodeURIComponent(storeId)}`, {
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.message || "No se pudo consultar la lista.");
+        }
+        return data;
+      })
+      .then((data) => {
+        setSubscriberCount(data.confirmedSubscribers ?? 0);
+        setBuyerSubscriberCount(data.confirmedBuyerSubscribers ?? null);
+        setBuyerAudienceError(data.buyerAudienceError || "");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setSubscriberError(error.message);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSubscriberLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [webshop?.store?.UUID, webshop?.store?.marketing]);
 
   const isExpired = (date, diff = 0) =>
     new Date(date) < new Date().setDate(new Date().getDate() + diff);
@@ -164,6 +233,144 @@ export function Marketing({ ThemeContext, initialData }) {
   const expiringCount = (discounts || []).filter((c) =>
     isExpired(c.expiresAt, 7),
   ).length;
+  const canSendCampaign = ["owner", "admin"].includes(webshop?.store_role);
+  const audienceCount =
+    campaignAudience === "buyers"
+      ? buyerSubscriberCount ?? 0
+      : subscriberCount;
+  const pageActions = useMemo(
+    () => [
+      {
+        id: "add-discount",
+        label: "Agregar código",
+        icon: Plus,
+        disabled: !webshop?.store?.marketing,
+        onSelect: () => setIsAddDialogOpen(true),
+      },
+      {
+        id: "create-email-campaign",
+        label: "Correo a clientes",
+        icon: Mail,
+        disabled: !canSendCampaign,
+        onSelect: () =>
+          document
+            .getElementById("email-campaign")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      },
+    ],
+    [canSendCampaign, webshop?.store?.marketing],
+  );
+  useHeaderActions(pageActions);
+
+  const handleSendCampaign = async (event) => {
+    event.preventDefault();
+    if (
+      sendingCampaign ||
+      !canSendCampaign ||
+      audienceCount === 0 ||
+      (campaignAudience === "buyers" &&
+        (buyerSubscriberCount === null || buyerAudienceError))
+    ) {
+      return;
+    }
+
+    setSendingCampaign(true);
+    try {
+      const response = await fetch("/api/marketing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_id: webshop?.store?.UUID,
+          audience: campaignAudience,
+          subject: campaignSubject,
+          message: campaignMessage,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudo enviar la campaña.");
+      }
+
+      if (data.failed > 0) {
+        toast.error(data.message, {
+          description: data.error || "Revisa la configuración de Resend.",
+        });
+      } else {
+        toast.success(data.message);
+      }
+    } catch (error) {
+      toast.error("No se pudo enviar la campaña", {
+        description: error.message,
+      });
+    } finally {
+      setSendingCampaign(false);
+    }
+  };
+
+  const handleImproveCampaign = async () => {
+    if (improvingCampaign || !canSendCampaign) return;
+
+    setImprovingCampaign(true);
+    try {
+      const response = await fetch("/api/marketing/assist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_id: webshop?.store?.UUID,
+          goal: campaignInstructions,
+          subject: campaignSubject,
+          message: campaignMessage,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || "RouAI no pudo mejorar el borrador.");
+      }
+
+      setCampaignSubject(data.subject);
+      setCampaignMessage(data.message);
+      toast.success("Borrador de RouAI listo", {
+        description: "Revísalo y ajusta los datos antes de enviarlo.",
+      });
+    } catch (error) {
+      toast.error("No se pudo mejorar el correo", {
+        description: error.message,
+      });
+    } finally {
+      setImprovingCampaign(false);
+    }
+  };
+
+  const handleSendTest = async () => {
+    if (sendingTest || !canSendCampaign) return;
+
+    setSendingTest(true);
+    try {
+      const response = await fetch("/api/marketing/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_id: webshop?.store?.UUID,
+          subject: campaignSubject,
+          message: campaignMessage,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.message || "No se pudo enviar el correo de prueba.");
+      }
+
+      toast.success(data.message, {
+        description: data.sentTo,
+      });
+    } catch (error) {
+      toast.error("No se pudo enviar la prueba", {
+        description: error.message,
+      });
+    } finally {
+      setSendingTest(false);
+    }
+  };
 
   const baseInput =
     "w-full bg-secondary/50 rounded-xl px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/40 outline-none border transition-all duration-200";
@@ -179,10 +386,10 @@ export function Marketing({ ThemeContext, initialData }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
-              Ventas
+              Marketing
             </p>
             <h1 className="text-2xl font-normal text-foreground italic">
-              Códigos de descuento
+              Marketing y descuentos
             </h1>
           </div>
 
@@ -202,14 +409,6 @@ export function Marketing({ ThemeContext, initialData }) {
             </div>
 
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-              <DialogTrigger asChild>
-                <button
-                  disabled={!webshop?.store?.marketing}
-                  className="flex items-center gap-2 text-sm px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  <Plus size={14} /> Agregar código
-                </button>
-              </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Nuevo código de descuento</DialogTitle>
@@ -342,6 +541,188 @@ export function Marketing({ ThemeContext, initialData }) {
             </div>
           ))}
         </div>
+
+        <Card id="email-campaign" className="scroll-mt-20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Mail size={17} />
+              Correo a clientes
+            </CardTitle>
+            <CardDescription>
+              {subscriberLoading
+                ? "Consultando destinatarios con consentimiento confirmado…"
+                : !webshop?.store?.marketing
+                  ? "Activa el sistema de marketing para enviar campañas."
+                  : subscriberError
+                    ? subscriberError
+                    : `${subscriberCount} suscriptores confirmados · ${
+                        buyerSubscriberCount ?? "—"
+                      } compradores con pedido`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSendCampaign} className="space-y-4">
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium">
+                  Destinatarios
+                </legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-pressed={campaignAudience === "subscribers"}
+                    onClick={() => setCampaignAudience("subscribers")}
+                    disabled={subscriberLoading}
+                    className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+                      campaignAudience === "subscribers"
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-border hover:bg-accent"
+                    }`}
+                  >
+                    <span>Suscriptores confirmados</span>
+                    <span className="tabular-nums">{subscriberCount}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={campaignAudience === "buyers"}
+                    onClick={() => setCampaignAudience("buyers")}
+                    disabled={
+                      subscriberLoading ||
+                      buyerSubscriberCount === null ||
+                      !!buyerAudienceError
+                    }
+                    className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+                      campaignAudience === "buyers"
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "border-border hover:bg-accent"
+                    }`}
+                  >
+                    <span>Compradores con consentimiento</span>
+                    <span className="tabular-nums">
+                      {buyerSubscriberCount ?? "—"}
+                    </span>
+                  </button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Los compradores deben tener un pedido no cancelado, una
+                  cuenta con email y la suscripción promocional confirmada. La
+                  dirección bloqueada por el propietario nunca se incluye.
+                </p>
+                {buyerAudienceError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {buyerAudienceError}
+                  </p>
+                )}
+              </fieldset>
+              <div className="space-y-2">
+                <Label htmlFor="campaign-instructions">
+                  Instrucciones para RouAI
+                </Label>
+                <Textarea
+                  id="campaign-instructions"
+                  value={campaignInstructions}
+                  onChange={(event) =>
+                    setCampaignInstructions(event.target.value)
+                  }
+                  maxLength={1000}
+                  rows={2}
+                  placeholder="Objetivo, tono y datos verificados de la oferta"
+                />
+                <p className="text-xs text-muted-foreground">
+                  No se comparte con RouAI la lista de clientes. Sus sugerencias
+                  no se envían hasta que las revises y confirmes.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="campaign-subject">Asunto</Label>
+                <Input
+                  id="campaign-subject"
+                  value={campaignSubject}
+                  onChange={(event) => setCampaignSubject(event.target.value)}
+                  maxLength={120}
+                  required
+                  placeholder="Una oferta para esta semana"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="campaign-message">Mensaje</Label>
+                <Textarea
+                  id="campaign-message"
+                  value={campaignMessage}
+                  onChange={(event) => setCampaignMessage(event.target.value)}
+                  maxLength={10000}
+                  required
+                  rows={5}
+                  placeholder="Escribe una oferta o novedad para tus clientes…"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleImproveCampaign}
+                  disabled={
+                    improvingCampaign ||
+                    sendingCampaign ||
+                    sendingTest ||
+                    !canSendCampaign ||
+                    (!campaignInstructions.trim() &&
+                      !campaignSubject.trim() &&
+                      !campaignMessage.trim())
+                  }
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Sparkles size={15} aria-hidden="true" />
+                  {improvingCampaign ? "RouAI está escribiendo…" : "Mejorar con RouAI"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendTest}
+                  disabled={
+                    sendingTest ||
+                    sendingCampaign ||
+                    improvingCampaign ||
+                    !canSendCampaign ||
+                    !campaignSubject.trim() ||
+                    !campaignMessage.trim()
+                  }
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Mail size={15} aria-hidden="true" />
+                  {sendingTest ? "Probando conexión…" : "Probar conexión con Resend"}
+                </button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                La prueba usa el simulador fijo de Resend
+                (delivered@resend.dev) en todos los entornos. No se envía a
+                clientes ni a una bandeja personal.
+              </p>
+              <p className="text-xs text-muted-foreground">
+                El correo promocional solo se envía a personas que confirmaron
+                su suscripción. Cada mensaje incluye un enlace para cancelar.
+              </p>
+              {!canSendCampaign && (
+                <p role="alert" className="text-sm text-destructive">
+                  Solo owner y admin pueden enviar campañas.
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  sendingCampaign ||
+                  subscriberLoading ||
+                  audienceCount === 0 ||
+                  !webshop?.store?.marketing ||
+                  !canSendCampaign ||
+                  (campaignAudience === "buyers" &&
+                    (buyerSubscriberCount === null || !!buyerAudienceError))
+                }
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Send size={15} />
+                {sendingCampaign ? "Enviando…" : "Enviar correo promocional"}
+              </button>
+            </form>
+          </CardContent>
+        </Card>
 
         {/* Buscador */}
         <div className="relative max-w-xs">

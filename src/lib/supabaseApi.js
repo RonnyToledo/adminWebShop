@@ -4,7 +4,11 @@ import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
-import { mapProduct, mapStore } from "@/lib/schema-compat";
+import {
+  mapProduct,
+  mapStore,
+  parseJsonValue,
+} from "@/lib/schema-compat";
 
 async function getServerSupabase() {
   return createServerSupabase();
@@ -480,12 +484,7 @@ export async function fetchCategorySpecificData(userId, categoryId) {
 }
 
 function safeJsonParse(value, fallback = []) {
-  try {
-    if (value == null || value === "") return fallback;
-    return JSON.parse(value);
-  } catch {
-    return fallback;
-  }
+  return parseJsonValue(value, fallback);
 }
 
 export async function fetchCategoryData(userId) {

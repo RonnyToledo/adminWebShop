@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useContext, useRef } from "react";
+import React, { useState, useEffect, useContext, useMemo, useRef } from "react";
 import axios from "axios";
 import { logoAdmin } from "@/utils/image";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ const getInitialProducts = (defaultCurrencyId) => ({
   title: "",
   descripcion: "",
   caracteristicas: [],
+  favorito: false,
   visible: true,
   publish_at: null,
   default_moneda: defaultCurrencyId ?? null,
@@ -26,7 +27,7 @@ const getInitialProducts = (defaultCurrencyId) => ({
   combos: [],
 });
 
-export default function NewProduct({ initialData }) {
+export default function NewProduct({ initialData, initialCategoryId = "" }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const router = useRouter();
   const currencies =
@@ -35,13 +36,19 @@ export default function NewProduct({ initialData }) {
       : (initialData?.store?.monedas ?? []);
   const defaultCurrency = currencies.find((currency) => currency.defecto);
   const defaultCurrencyId = getCurrencyValue(defaultCurrency);
-  const categories = webshop?.store?.categoria?.length
-    ? webshop.store.categoria
-    : webshop?.store?.categorias?.length
-      ? webshop.store.categorias
-      : initialData?.store?.categoria?.length
-        ? initialData.store.categoria
-        : (initialData?.store?.categorias ?? []);
+  const categories = useMemo(() => {
+    if (webshop?.store?.categoria?.length) return webshop.store.categoria;
+    if (webshop?.store?.categorias?.length) return webshop.store.categorias;
+    if (initialData?.store?.categoria?.length) {
+      return initialData.store.categoria;
+    }
+    return initialData?.store?.categorias ?? [];
+  }, [
+    initialData?.store?.categoria,
+    initialData?.store?.categorias,
+    webshop?.store?.categoria,
+    webshop?.store?.categorias,
+  ]);
 
   const initialProductsRef = useRef(null);
   const [products, setProducts] = useState(() => {
@@ -52,6 +59,7 @@ export default function NewProduct({ initialData }) {
   const [variantImageBlobs, setVariantImageBlobs] = useState(new Map());
   const [downloading, setdownloading] = useState(false);
   const [hasMounted, setHasMounted] = useState(false);
+  const appliedInitialCategory = useRef("");
   const submitLock = useRef(false);
 
   useEffect(() => {
@@ -75,6 +83,24 @@ export default function NewProduct({ initialData }) {
       },
     }));
   }, [initialData, setWebshop]);
+
+  useEffect(() => {
+    if (
+      !initialCategoryId ||
+      appliedInitialCategory.current === initialCategoryId
+    ) {
+      return;
+    }
+
+    const category = categories.find(
+      (item) => String(item?.id) === String(initialCategoryId),
+    );
+    if (!category) return;
+
+    appliedInitialCategory.current = initialCategoryId;
+    setProducts((previous) => ({ ...previous, caja: category.id }));
+  }, [categories, initialCategoryId]);
+
   function getLocalISOString(date) {
     const offset = date.getTimezoneOffset();
     return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 19);
@@ -187,6 +213,7 @@ export default function NewProduct({ initialData }) {
     formData.append("order", "10000");
     formData.append("caja", String(products.caja ?? ""));
     formData.append("venta", String(products.venta ?? false));
+    formData.append("favorito", String(products.favorito ?? false));
     formData.append("descripcion", String(products.descripcion ?? ""));
     formData.append("span", String(products.span ?? false));
     formData.append(

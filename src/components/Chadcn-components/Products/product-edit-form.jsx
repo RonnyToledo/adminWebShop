@@ -6,10 +6,13 @@ import {
   BookOpen,
   Eye,
   Layers,
+  LoaderCircle,
   Sparkles,
   Tag as TagIcon,
 } from "lucide-react";
 import { DirtyStatus, WorkbenchHeader } from "../shared/workbench";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 import { ModeToggle } from "./mode-toggle";
 import { QuickEssentials } from "./quick-essentials";
@@ -75,6 +78,7 @@ export function ProductEditForm({
 
   const [mode, setMode] = useState(hasAdvancedData ? "detallado" : "rapido");
   const [showAdvanced, setShowAdvanced] = useState(hasAdvancedData);
+  const [improvingDescription, setImprovingDescription] = useState(false);
 
   // ── Helpers de actualización ──────────────────────────────────────────────
   const update = (field, value) =>
@@ -87,6 +91,103 @@ export function ProductEditForm({
         v.default_variant ? { ...v, ...patch } : v,
       ),
     }));
+
+  async function improveDescription() {
+    if (!product.title?.trim()) {
+      toast.error("Escribe el nombre del producto antes de mejorar la descripción.");
+      return;
+    }
+
+    const sections = product.info_sections ?? [];
+    const description =
+      sections.find((section) => section.id === "description")?.content ||
+      product.descripcion ||
+      product.description ||
+      "";
+    const category = categories.find(
+      (item) =>
+        String(item?.id ?? item?.categoryId ?? item?.codigo) ===
+        String(product.caja),
+    );
+    const facts = {
+      nombre: product.title,
+      categoria: category?.name ?? category?.nombre ?? "",
+      descripcion_actual: description,
+      detalles: sections
+        .filter((section) => section.id !== "description" && section.content)
+        .map((section) => ({
+          seccion: section.label,
+          contenido: section.content,
+        })),
+      variantes: (product.product_variants ?? [])
+        .filter(
+          (variant) =>
+            variant.label || Object.keys(variant.attributes ?? {}).length,
+        )
+        .map((variant) => ({
+          nombre: variant.label,
+          opciones: variant.attributes,
+        })),
+    };
+    const prompt = [
+      "Mejora y adapta la descripción de este producto para su catálogo.",
+      "Corrige la redacción y usa un tono claro, atractivo y conciso.",
+      "Usa solo los datos proporcionados: no inventes beneficios, ingredientes, medidas ni características.",
+      "Devuelve únicamente el texto de la descripción, sin título ni explicaciones.",
+      JSON.stringify(facts).slice(0, 2500),
+    ].join("\n\n");
+
+    setImprovingDescription(true);
+    try {
+      const formData = new FormData();
+      formData.append("text", prompt);
+      const response = await fetch("/api/gemini", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload?.error || "No se pudo generar la descripción.");
+      }
+
+      const improved = String(payload?.result ?? "").trim();
+      if (!improved) throw new Error("La IA no devolvió una descripción.");
+
+      onProductChange((previous) => {
+        const updatedSections = [...(previous.info_sections ?? [])];
+        const descriptionIndex = updatedSections.findIndex(
+          (section) => section.id === "description",
+        );
+        if (descriptionIndex === -1) {
+          updatedSections.unshift({
+            id: "description",
+            label: "Descripción",
+            icon: "FileText",
+            content: improved,
+            order: 0,
+          });
+        } else {
+          updatedSections[descriptionIndex] = {
+            ...updatedSections[descriptionIndex],
+            content: improved,
+          };
+        }
+        return {
+          ...previous,
+          descripcion: improved,
+          info_sections: updatedSections,
+        };
+      });
+      toast.success("Descripción mejorada. Revisa el texto antes de guardar.");
+    } catch (error) {
+      console.error("No se pudo mejorar la descripción del producto:", error);
+      toast.error("No se pudo mejorar la descripción.", {
+        description: error?.message,
+      });
+    } finally {
+      setImprovingDescription(false);
+    }
+  }
 
   // ── Datos derivados ───────────────────────────────────────────────────────
   const defaultVariant =
@@ -214,6 +315,22 @@ export function ProductEditForm({
             : undefined
         }
       >
+        <div className="mb-3 flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={improveDescription}
+            disabled={improvingDescription || !product.title?.trim()}
+          >
+            {improvingDescription ? (
+              <LoaderCircle className="mr-2 size-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 size-4" />
+            )}
+            {improvingDescription ? "Mejorando..." : "Mejorar con RouAI"}
+          </Button>
+        </div>
         <InfoSectionsEditor
           sections={product.info_sections ?? []}
           onChange={(sections) => update("info_sections", sections)}

@@ -1,6 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
+import { monitoringFetch } from "@/lib/monitoring/capture";
 
 // Si en tu proyecto ya tienes un cliente de Supabase compartido (ej. en
 // @/lib/supabase), reemplaza esto por un import de ese cliente en vez de
@@ -8,6 +9,7 @@ import { createClient } from "@supabase/supabase-js";
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  { global: { fetch: monitoringFetch() } },
 );
 
 const credentials = {

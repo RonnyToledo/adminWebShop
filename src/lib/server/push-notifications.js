@@ -1,28 +1,9 @@
 import "server-only";
 
-import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { getAdminClient } from "./supabase-admin";
 
-let adminClient;
-
-export function getAdminClient() {
-  if (adminClient) return adminClient;
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceRoleKey) {
-    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
-  }
-
-  adminClient = createClient(url, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-      persistSession: false,
-    },
-  });
-  return adminClient;
-}
+export { getAdminClient } from "./supabase-admin";
 
 export async function sendPushToUser(userId, { title, body, link = "/" }) {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

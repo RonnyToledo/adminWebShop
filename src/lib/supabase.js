@@ -2,6 +2,7 @@
 // ─── ÚNICO cliente browser para auth/UI. ──────────────────────────────────────
 
 import { createBrowserClient } from "@supabase/ssr";
+import { monitoringFetch } from "@/lib/monitoring/capture";
 
 // Singleton: evita instanciar múltiples GoTrueClient en el browser (HMR safe)
 let _browserClient = null;
@@ -16,6 +17,7 @@ export function getSupabaseClient() {
     _browserClient = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      { global: { fetch: monitoringFetch() } },
     );
   }
   return _browserClient;

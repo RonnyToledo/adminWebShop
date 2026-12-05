@@ -324,6 +324,9 @@ export function CrearClienteComponent({
     return () => ctrl.abort();
   }, [selectedCountryIso, fetchStates, form]);
 
+  const completedJourneySteps = currentStep + 1;
+  const totalJourneySteps = STEPS.length + 1;
+
   // ── Submit / navegación ─────────────────────────────────────────────────────
 
   async function onSubmit(values) {
@@ -792,6 +795,15 @@ export function CrearClienteComponent({
           transition={{ delay: 0.55, duration: 0.8 }}
           className="space-y-3"
         >
+          <div className="flex items-center gap-3">
+            <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-primary/20">
+              <Check size={11} className="text-primary" />
+            </div>
+            <span className="text-sm text-slate-200">Cuenta creada</span>
+            <span className="ml-auto text-[10px] text-slate-400">
+              Completado
+            </span>
+          </div>
           {STEPS.map((step, i) => {
             const done = i < currentStep;
             const active = i === currentStep;
@@ -859,6 +871,10 @@ export function CrearClienteComponent({
             <p className="text-[11px] text-primary uppercase tracking-[0.18em] mb-2 font-medium">
               Paso {currentStep + 1} de {STEPS.length}
             </p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Tu cuenta ya está lista: {completedJourneySteps} de{" "}
+              {totalJourneySteps} avances completados.
+            </p>
             <h1 className="text-2xl font-normal text-foreground italic leading-tight mb-1">
               {STEPS[currentStep].title}
             </h1>
@@ -868,11 +884,18 @@ export function CrearClienteComponent({
           </div>
 
           {/* Barra de progreso */}
-          <div className="w-full h-0.5 bg-border rounded-full overflow-hidden mb-8">
+          <div
+            role="progressbar"
+            aria-label="Progreso de configuración de la tienda"
+            aria-valuemin={0}
+            aria-valuemax={totalJourneySteps}
+            aria-valuenow={completedJourneySteps}
+            className="w-full h-1 bg-border rounded-full overflow-hidden mb-8"
+          >
             <motion.div
               className="h-full bg-primary rounded-full"
               animate={{
-                width: `${((currentStep + 1) / STEPS.length) * 100}%`,
+                width: `${(completedJourneySteps / totalJourneySteps) * 100}%`,
               }}
               transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
             />

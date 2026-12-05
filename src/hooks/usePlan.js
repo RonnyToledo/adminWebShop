@@ -104,7 +104,8 @@ export function usePlan({ productCount } = {}) {
       tieneDomicilio: webshop?.store?.domicilio ?? config.domicilio,
       tieneSoportePrioritario: config.soporte_prioritario,
       tieneAnalitycs: webshop?.store?.analitycs ?? config.analitycs,
-      esPro: plan === "pro",
+      esPro: plan === "pro" || plan === "anual",
+      esAnual: plan === "anual",
       esTrial: plan === "trial",
     };
   }, [webshop?.products?.length, webshop?.store, productCount]);

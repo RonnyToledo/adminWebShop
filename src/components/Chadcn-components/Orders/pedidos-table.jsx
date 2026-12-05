@@ -184,6 +184,7 @@ function usePedidos(storeUID) {
                     visto: payload.new.is_seen,
                     status: payload.new.status,
                     total: payload.new.total ?? p.total,
+                    num_productos: payload.new.item_count ?? p.num_productos,
                     moneda: payload.new.currency ?? p.moneda,
                     nombre: payload.new.customer_name ?? p.nombre,
                     updated_at: payload.new.updated_at,
@@ -442,7 +443,7 @@ function TablesPedidosBody({
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="gap-2 text-sm text-destructive focus:text-destructive"
-                            onSelect={() => setOrderToDelete(order)}
+                            onClick={() => setOrderToDelete(order)}
                           >
                             <Trash2 size={14} /> Eliminar
                           </DropdownMenuItem>

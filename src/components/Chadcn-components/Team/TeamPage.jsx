@@ -102,7 +102,17 @@ export default function TeamPage({ storeId, currentUserId, storeRole }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
-      toast.success("Invitación enviada", { description: data.message });
+      if (data.email_sent) {
+        toast.success("Invitación creada y correo enviado", {
+          description: data.message,
+        });
+      } else {
+        toast.error("Invitación creada, pero el correo no se envió", {
+          description:
+            data.email_error ||
+            "Verifica la configuración de Resend antes de reenviar.",
+        });
+      }
       setInviteEmail("");
     } catch (err) {
       toast.error(err.message);

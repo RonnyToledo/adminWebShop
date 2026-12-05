@@ -37,12 +37,11 @@ import {
   Palette,
   Users,
   ReceiptText,
-  ChevronsUpDown,
-  UserRound,
+  MoreHorizontal,
+  ChevronDown,
 } from "lucide-react";
 import navLinks from "@/components/json/link.json";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
-import { AccountSwitcherInline } from "@/components/AccountSwitcher";
 import {
   Popover,
   PopoverContent,
@@ -50,13 +49,17 @@ import {
 } from "@/components/ui/popover";
 import { signOutClient } from "@/lib/signOutClient";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollHide } from "@/hooks/useHeaderBehavior";
 import { useDockMetrics } from "@/hooks/useNavMetrics";
 
 // Rutas que ya tienen un botón directo en la barra: no se repiten en el popover.
 const DIRECT_HREFS = new Set(["/", "/products", "/blog"]);
+const HEADER_MENU_HREFS = new Set([
+  "/notifications",
+  "/planes",
+  "/team",
+]);
 
 const LINK_ICONS = {
   HomeRoundedIcon: Home,
@@ -122,7 +125,6 @@ export default function MobileNav({ ThemeContext }) {
   const isMobile = useIsMobile();
   const [fanOpen, setFanOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
-  const [accountsOpen, setAccountsOpen] = useState(false);
   const fanRef = useRef(null);
   const newButtonRef = useRef(null);
   // Centro del botón "Nuevo" en coordenadas de viewport (ancla del abanico)
@@ -131,7 +133,6 @@ export default function MobileNav({ ThemeContext }) {
   const closeAll = useCallback(() => {
     setFanOpen(false);
     setConfigOpen(false);
-    setAccountsOpen(false);
   }, []);
 
   // Mide el centro del botón para anclar el abanico (fuera de la barra, así
@@ -179,20 +180,19 @@ export default function MobileNav({ ThemeContext }) {
   }, [fanOpen]);
 
   // Secciones del árbol sin botón directo, filtradas por permisos.
-  const configSections = useMemo(
+  // Todos los enlaces sin botón directo, filtrados por permisos, sin agrupar.
+  const configLinks = useMemo(
     () =>
-      navLinks
-        .map((section) => {
-          const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
-          if (!can(storeRole, requiredAction)) return null;
-          const links = section.links.filter(
-            (item) =>
-              !DIRECT_HREFS.has(item.href) &&
-              (!item.requiredAction || can(storeRole, item.requiredAction)),
-          );
-          return links.length ? { ...section, links } : null;
-        })
-        .filter(Boolean),
+      navLinks.flatMap((section) => {
+        const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+        if (!can(storeRole, requiredAction)) return [];
+        return section.links.filter(
+          (item) =>
+            !DIRECT_HREFS.has(item.href) &&
+            !HEADER_MENU_HREFS.has(item.href.split("?")[0]) &&
+            (!item.requiredAction || can(storeRole, item.requiredAction)),
+        );
+      }),
     [storeRole],
   );
 
@@ -225,12 +225,6 @@ export default function MobileNav({ ThemeContext }) {
   const handleConfigOpenChange = (open) => {
     setConfigOpen(open);
     if (open) setFanOpen(false);
-    else setAccountsOpen(false);
-  };
-
-  const handleSignOut = () => {
-    closeAll();
-    signOutClient(router);
   };
 
   const isActive = (href) => {
@@ -409,31 +403,36 @@ export default function MobileNav({ ThemeContext }) {
             </li>
           )}
 
-          {/* Configuración: Popover de shadcn */}
+          {/* Más: Popover de navegación secundaria */}
           <li className="flex-1">
             <Popover open={configOpen} onOpenChange={handleConfigOpenChange}>
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Configuración y más opciones"
+                  aria-label="Más opciones"
                   className={cn(
                     "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-inset",
                     configOpen ? "text-slate-900" : "text-slate-500",
                   )}
                 >
                   <NavPill active={configOpen}>
-                    <Settings2
+                    <MoreHorizontal
                       size={19}
                       strokeWidth={configOpen ? 2.3 : 1.9}
                       className={cn(
                         "transition-transform duration-300 motion-reduce:transition-none",
                         configOpen
-                          ? "rotate-90 text-slate-900"
+                          ? "text-slate-900"
                           : "text-slate-500",
                       )}
                     />
+                    <ChevronDown
+                      size={10}
+                      strokeWidth={2.2}
+                      className="absolute bottom-0 right-1 text-slate-500"
+                    />
                   </NavPill>
-                  <span>Configuración</span>
+                  <span>Más</span>
                 </button>
               </PopoverTrigger>
 
@@ -445,108 +444,52 @@ export default function MobileNav({ ThemeContext }) {
                 className="z-60 w-[calc(100vw-1rem)] max-w-sm overflow-hidden rounded-3xl border border-slate-200/80 bg-white/90 p-0 shadow-2xl shadow-slate-900/20 backdrop-blur-xl"
               >
                 {/* Árbol de navegación en cuadrícula */}
-                <div className="max-h-[min(58dvh,26rem)] overflow-y-auto overscroll-contain px-3 pb-1 pt-2">
-                  {configSections.map((section, sectionIndex) => (
-                    <section
-                      key={section.group ?? "inicio"}
-                      style={{ animationDelay: `${sectionIndex * 50}ms` }}
-                      className="animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both py-1 duration-300"
-                    >
-                      {section.group && (
-                        <p className="px-1 pb-1 pt-2 text-xs font-medium text-slate-400">
-                          {section.group}
-                        </p>
-                      )}
-                      <ul className="grid grid-cols-3 gap-1">
-                        {section.links.map((item) => {
-                          const Icon = LINK_ICONS[item.icon] ?? Package;
-                          const active =
-                            pathname === item.href ||
-                            (item.href !== "/" &&
-                              pathname.startsWith(`${item.href}/`));
-                          return (
-                            <li key={item.href}>
-                              <Link
-                                href={item.href}
-                                onClick={closeAll}
-                                aria-current={active ? "page" : undefined}
-                                className="group flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-center transition-colors duration-150 hover:bg-slate-100 active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-                              >
-                                <span
-                                  className={cn(
-                                    "flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150",
-                                    active
-                                      ? "bg-slate-800 text-white"
-                                      : "bg-slate-100 text-slate-600 group-hover:bg-slate-200",
-                                  )}
-                                >
-                                  <Icon size={18} strokeWidth={1.9} />
-                                </span>
-                                <span
-                                  className={cn(
-                                    "line-clamp-2 text-[11px] font-medium leading-tight",
-                                    active
-                                      ? "text-slate-900"
-                                      : "text-slate-600",
-                                  )}
-                                >
-                                  {item.label}
-                                </span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </section>
-                  ))}
+                {/* Todos los enlaces en una sola cuadrícula */}
+                <div className="max-h-[min(58dvh,26rem)] overflow-y-auto overscroll-contain px-3 pb-1 pt-3">
+                  <ul className="grid grid-cols-3 gap-1">
+                    {configLinks.map((item, index) => {
+                      const Icon = LINK_ICONS[item.icon] ?? Package;
+                      const active =
+                        pathname === item.href ||
+                        (item.href !== "/" &&
+                          pathname.startsWith(`${item.href}/`));
+                      return (
+                        <li
+                          key={item.href}
+                          style={{ animationDelay: `${index * 30}ms` }}
+                          className="animate-in fade-in-0 slide-in-from-bottom-1 fill-mode-both duration-300"
+                        >
+                          <Link
+                            href={item.href}
+                            onClick={closeAll}
+                            aria-current={active ? "page" : undefined}
+                            className="group flex flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-center transition-colors duration-150 hover:bg-slate-100 active:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                          >
+                            <span
+                              className={cn(
+                                "flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-150",
+                                active
+                                  ? "bg-slate-800 text-white"
+                                  : "bg-slate-100 text-slate-600 group-hover:bg-slate-200",
+                              )}
+                            >
+                              <Icon size={18} strokeWidth={1.9} />
+                            </span>
+                            <span
+                              className={cn(
+                                "line-clamp-2 text-[11px] font-medium leading-tight",
+                                active ? "text-slate-900" : "text-slate-600",
+                              )}
+                            >
+                              {item.label}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
 
-                {/* Segunda línea: cuentas en un popover anidado */}
-                <div className="border-t border-slate-200/80 p-2">
-                  <Popover open={accountsOpen} onOpenChange={setAccountsOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        type="button"
-                        className="w-full justify-start px-2 py-1.5 text-sm"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-                          <UserRound size={17} strokeWidth={1.9} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-slate-800">
-                            Cuentas
-                          </span>
-                          <span className="block truncate text-[11px] text-slate-500">
-                            {webshop?.name ??
-                              "Cambiar de cuenta o cerrar sesión"}
-                          </span>
-                        </span>
-                        <ChevronsUpDown
-                          size={15}
-                          className={cn(
-                            "shrink-0 text-slate-400 transition-transform duration-200",
-                            accountsOpen && "rotate-180",
-                          )}
-                        />
-                      </Button>
-                    </PopoverTrigger>
-
-                    <PopoverContent
-                      side="top"
-                      align="center"
-                      sideOffset={10}
-                      collisionPadding={8}
-                      className="z-70 max-h-[min(50dvh,22rem)] w-(--radix-popover-trigger-width) overflow-y-auto overscroll-contain rounded-2xl border border-slate-200/80 bg-white/95 p-0 shadow-xl shadow-slate-900/15 backdrop-blur-xl"
-                    >
-                      <AccountSwitcherInline
-                        webshop={webshop}
-                        onSignOut={handleSignOut}
-                        onClose={closeAll}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </div>
               </PopoverContent>
             </Popover>
           </li>

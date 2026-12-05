@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   ArrowRight,
   BadgeCheck,
+  ImagePlus,
+  AlertTriangle,
 } from "lucide-react";
 
 import { ThemeContext } from "@/context/useContext";
@@ -28,6 +30,8 @@ import {
   validateImportRow,
   matchEntityByHint,
   isRemoteImageUrl,
+  parseNumber,
+  resolveImportedVariantImage,
 } from "@/lib/catalog-import/normalize";
 import { ImportPreviewTable } from "./ImportPreviewTable";
 import { useRouter } from "next/navigation";
@@ -47,6 +51,7 @@ const STEPS = {
   PREVIEW: "preview",
   RESULT: "result",
 };
+const IMPORT_BATCH_SIZE = 100;
 
 export default function CatalogImporter() {
   const { webshop } = useContext(ThemeContext);
@@ -80,6 +85,10 @@ export default function CatalogImporter() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
+  const [importProgress, setImportProgress] = useState({
+    currentBatch: 0,
+    totalBatches: 0,
+  });
   const [imageWarnings, setImageWarnings] = useState([]);
 
   // Valores para aplicar en lote a las filas seleccionadas
@@ -132,10 +141,14 @@ export default function CatalogImporter() {
   // ── 1. Leer archivo Excel/CSV ─────────────────────────────────────────
   async function handleCatalogFile(file) {
     if (!file) return;
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) {
+      toast.error("Formato no compatible. Selecciona un archivo Excel o CSV.");
+      return;
+    }
     try {
       setLoading(true);
       const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
+      const workbook = XLSX.read(buffer, { type: "array", raw: true });
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
 
@@ -259,6 +272,8 @@ export default function CatalogImporter() {
 
     const resolvedImages = new Map();
     const warnings = [];
+    const imageErrors = [];
+    const failedImageRows = new Set();
     const pending = usable.filter(
       (r) => r.imageFile || isRemoteImageUrl(r.imageUrl),
     );
@@ -267,7 +282,6 @@ export default function CatalogImporter() {
       const batch = pending.slice(i, i + 5);
       await Promise.all(
         batch.map(async (row) => {
-          const fallback = isRemoteImageUrl(row.imageUrl) ? row.imageUrl : null;
           const form = new FormData();
           form.append("storeId", webshop?.store?.UUID ?? "");
           if (row.imageFile) form.append("file", row.imageFile);
@@ -279,17 +293,26 @@ export default function CatalogImporter() {
               form,
               { withCredentials: true },
             );
-            resolvedImages.set(row.__row, data?.secure_url ?? fallback);
-          } catch (err) {
-            // No bloqueamos la importación: la URL original se guarda tal
-            // cual para que la imagen no se pierda, y se avisa al usuario.
-            console.error("Error subiendo imagen:", row.imageName, err);
-            resolvedImages.set(row.__row, fallback);
-            if (fallback) {
-              warnings.push(
-                `Fila ${row.__row}: la imagen se guardó con su URL original.`,
-              );
+            if (!isRemoteImageUrl(data?.secure_url)) {
+              throw new Error("La respuesta no incluyó una URL de imagen válida.");
             }
+            resolvedImages.set(row.__row, data.secure_url);
+          } catch (err) {
+            console.error("Error subiendo imagen:", row.imageName, err);
+            const message =
+              err?.response?.data?.message ??
+              err?.message ??
+              "Error desconocido al subir la imagen.";
+            failedImageRows.add(row.__row);
+            resolvedImages.set(row.__row, null);
+            imageErrors.push({
+              row: row.__row,
+              title: row.title,
+              message: `No se pudo guardar la imagen: ${message}`,
+            });
+            warnings.push(
+              `Fila ${row.__row}: se omitió el producto porque no se pudo guardar su imagen.`,
+            );
           }
         }),
       );
@@ -299,32 +322,74 @@ export default function CatalogImporter() {
 
     return {
       warnings,
-      products: usable.map((row) => ({
-        sourceRow: row.__row,
-        title: row.title,
-        caja: resolveCategoryValue(row.categoryId, categories),
-        default_moneda:
-          resolveCurrencyValue(row.currencyId, currencies) ||
-          defaultCurrencyId,
-        venta: true,
-        visible: true,
-        span: false,
-        descripcion: row.description ?? "",
-        caracteristicas: [],
-        info_sections: [],
-        combos: [],
-        product_variants: [
-          {
-            label: "",
-            attributes: {},
-            price: row.price,
-            old_price: 0,
-            stock: row.stock ?? 1,
-            image: resolvedImages.get(row.__row) ?? row.imageUrl ?? null,
-            default_variant: true,
-          },
-        ],
-      })),
+      errors: imageErrors,
+      products: usable.filter((row) => !failedImageRows.has(row.__row)).map((row) => {
+        const sourceVariants =
+          row.variants.length > 0
+            ? row.variants
+            : [
+                {
+                  label: "",
+                  attributes: {},
+                  price: row.price,
+                  old_price: 0,
+                  stock: row.stock,
+                  image: row.imageUrl,
+                },
+              ];
+        const requestedDefaultIndex = sourceVariants.findIndex(
+          (variant) =>
+            variant.default_variant ||
+            variant.attributes?.es_default === true,
+        );
+        const defaultIndex =
+          requestedDefaultIndex === -1 ? 0 : requestedDefaultIndex;
+
+        return {
+          sourceRow: row.__row,
+          title: row.title,
+          caja: resolveCategoryValue(row.categoryId, categories),
+          default_moneda:
+            resolveCurrencyValue(row.currencyId, currencies) ||
+            defaultCurrencyId,
+          venta: true,
+          visible: true,
+          span: false,
+          descripcion: row.description ?? "",
+          caracteristicas: [],
+          info_sections: [],
+          combos: [],
+          product_variants: sourceVariants.map((variant, index) => {
+            const defaultImage =
+              resolvedImages.has(row.__row)
+                ? resolvedImages.get(row.__row)
+                : row.imageUrl ?? null;
+            return {
+              label: String(variant.label ?? ""),
+              attributes:
+                variant.attributes &&
+                typeof variant.attributes === "object" &&
+                !Array.isArray(variant.attributes)
+                  ? variant.attributes
+                  : {},
+              price:
+                parseNumber(variant.price) ??
+                (index === defaultIndex ? row.price : 0),
+              old_price: parseNumber(variant.old_price) ?? 0,
+              stock:
+                parseNumber(variant.stock) ??
+                (index === defaultIndex ? row.stock : 0),
+              image: resolveImportedVariantImage(
+                variant.image,
+                row.imageUrl,
+                defaultImage,
+                index === defaultIndex,
+              ),
+              default_variant: index === defaultIndex,
+            };
+          }),
+        };
+      }),
     };
   }
 
@@ -341,20 +406,64 @@ export default function CatalogImporter() {
 
     setSubmitting(true);
     try {
-      const { products } = await buildPayload();
-
-      const { data } = await axios.post(
+      await axios.post(
         `/api/tienda/${webshop.store.sitioweb}/import`,
-        { storeId: webshop.store.UUID, products },
+        { storeId: webshop.store.UUID, preflight: true },
         { withCredentials: true },
       );
 
-      setResult(data);
+      const { products, errors: imageErrors } = await buildPayload();
+      const totalBatches = Math.ceil(products.length / IMPORT_BATCH_SIZE);
+      const aggregate = {
+        results: [],
+        errors: imageErrors,
+        interruptionMessage: "",
+      };
+      setResult(null);
+      setImportProgress({ currentBatch: 0, totalBatches });
+
+      for (let offset = 0; offset < products.length; offset += IMPORT_BATCH_SIZE) {
+        const batchNumber = Math.floor(offset / IMPORT_BATCH_SIZE) + 1;
+        const batch = products.slice(offset, offset + IMPORT_BATCH_SIZE);
+        setImportProgress({ currentBatch: batchNumber, totalBatches });
+
+        try {
+          const { data } = await axios.post(
+            `/api/tienda/${webshop.store.sitioweb}/import`,
+            { storeId: webshop.store.UUID, products: batch },
+            { withCredentials: true },
+          );
+          if (
+            !data ||
+            !Array.isArray(data.results) ||
+            !Array.isArray(data.errors)
+          ) {
+            throw new Error("La respuesta de importación no es válida.");
+          }
+          aggregate.results.push(...data.results);
+          aggregate.errors.push(...data.errors);
+        } catch (error) {
+          const message =
+            error?.response?.data?.message ??
+            error?.message ??
+            "Error de conexión desconocido.";
+          aggregate.interruptionMessage =
+            `No se pudo confirmar el lote ${batchNumber} de ${totalBatches}. ` +
+            `Revisa el catálogo antes de reintentar; el servidor pudo completar el lote. ${message}`;
+          break;
+        }
+      }
+
+      setResult({
+        ...aggregate,
+        created: aggregate.results.length,
+        failed: aggregate.errors.length,
+      });
       setStep(STEPS.RESULT);
       router.refresh();
     } catch (err) {
       console.error(err);
-      toast.error("Error al importar el catálogo", {
+      toast.error("No se pudo iniciar la importación", {
         description: err?.response?.data?.message ?? err?.message,
       });
     } finally {
@@ -368,19 +477,30 @@ export default function CatalogImporter() {
     setRows([]);
     setImageFiles(new Map());
     setResult(null);
+    setImportProgress({ currentBatch: 0, totalBatches: 0 });
     setImageWarnings([]);
   }
 
   return (
-    <div className="hidden lg:flex flex-col gap-4 bg-card border border-border rounded-xl p-5 max-w-6xl mx-auto">
+    <div className="flex w-full min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-3 sm:p-5">
       {/* ── PASO 1: Upload ── */}
       {step === STEPS.UPLOAD && (
-        <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-xl py-14 cursor-pointer hover:border-primary/40 hover:bg-accent/20 transition-colors">
+        <label
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            handleCatalogFile(event.dataTransfer.files?.[0]);
+          }}
+          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border py-10 transition-colors hover:border-primary/40 hover:bg-accent/20 sm:py-14"
+        >
           <input
             type="file"
             accept=".xlsx,.xls,.csv"
             className="hidden"
-            onChange={(e) => handleCatalogFile(e.target.files?.[0])}
+            onChange={(event) => {
+              handleCatalogFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
           />
           {loading ? (
             <Loader2 size={28} className="animate-spin text-muted-foreground" />
@@ -397,10 +517,29 @@ export default function CatalogImporter() {
       {/* ── PASO 2: Preview ── */}
       {step === STEPS.PREVIEW && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <FileSpreadsheet size={16} />
-            <span className="font-medium text-foreground">{fileName}</span>
-            <span>· {rows.length} productos detectados</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <FileSpreadsheet size={16} className="shrink-0" />
+              <span className="truncate font-medium text-foreground">
+                {fileName}
+              </span>
+              <span className="shrink-0">· {rows.length} productos</span>
+            </div>
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
+              <ImagePlus size={15} aria-hidden="true" />
+              Adjuntar imágenes
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="sr-only"
+                aria-label="Adjuntar imágenes para los productos importados"
+                onChange={(event) => {
+                  handleImageFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+            </label>
           </div>
 
           {/* Aplicar en lote */}
@@ -458,22 +597,28 @@ export default function CatalogImporter() {
             </div>
           </div>
 
-          <ImportPreviewTable
-            rows={rows}
-            categories={categories}
-            currencies={currencies}
-            onRowChange={handleRowChange}
-            onToggleRow={handleToggleRow}
-            onToggleAll={handleToggleAll}
-          />
+          <div>
+            <ImportPreviewTable
+              rows={rows}
+              categories={categories}
+              currencies={currencies}
+              onRowChange={handleRowChange}
+              onToggleRow={handleToggleRow}
+              onToggleAll={handleToggleAll}
+            />
+          </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <p className="text-xs text-muted-foreground">
-              {validCount} de {rows.length} listos para importar
-              {validCount < selectedCount &&
-                " · revisa filas sin categoría o con errores"}
+          <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
+              {submitting
+                ? `Importando lote ${importProgress.currentBatch} de ${importProgress.totalBatches}...`
+                : `${validCount} de ${rows.length} listos para importar${
+                    validCount < selectedCount
+                      ? " · revisa filas sin categoría o con errores"
+                      : ""
+                  }`}
             </p>
-            <div className="flex gap-2">
+            <div className="flex w-full justify-end gap-2 sm:w-auto">
               <Button variant="ghost" onClick={reset} disabled={submitting}>
                 Cancelar
               </Button>
@@ -496,10 +641,27 @@ export default function CatalogImporter() {
       {/* ── PASO 3: Resultado ── */}
       {step === STEPS.RESULT && result && (
         <div className="space-y-4 text-center py-6">
-          <CheckCircle2 size={40} className="mx-auto text-emerald-500" />
+          {result.interruptionMessage ||
+          (result.created === 0 && result.failed > 0) ? (
+            <AlertTriangle
+              size={40}
+              className="mx-auto text-amber-600"
+              aria-hidden="true"
+            />
+          ) : (
+            <CheckCircle2
+              size={40}
+              className="mx-auto text-emerald-500"
+              aria-hidden="true"
+            />
+          )}
           <div>
             <p className="text-lg font-semibold text-foreground">
-              Importación completada
+              {result.interruptionMessage
+                ? "Importación parcial"
+                : result.created === 0 && result.failed > 0
+                  ? "Importación fallida"
+                  : "Importación completada"}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
               {result.created} producto{result.created === 1 ? "" : "s"} creado
@@ -507,6 +669,15 @@ export default function CatalogImporter() {
               {result.failed > 0 && ` · ${result.failed} con errores`}
             </p>
           </div>
+
+          {result.interruptionMessage && (
+            <p
+              role="alert"
+              className="mx-auto max-w-md rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-left text-xs text-amber-900 dark:text-amber-200"
+            >
+              {result.interruptionMessage}
+            </p>
+          )}
 
           {result.errors?.length > 0 && (
             <div className="text-left max-w-md mx-auto bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 space-y-1 max-h-48 overflow-auto">

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { sendPushToUser } from "@/lib/server/push-notifications";
+import {
+  getResendErrorMessage,
+  sendOwnerAccessDecisionEmail,
+} from "../../../../utils/resend";
 
 function err(msg, status = 400) {
   return NextResponse.json({ error: true, message: msg }, { status });
@@ -77,8 +81,14 @@ export async function POST(request) {
         payload: { reason: "Admin rejected" },
       });
 
+      const emailResult = await sendOwnerAccessEmail({
+        to: targetUser.email,
+        storeName: store.name,
+        approved: false,
+      });
       return NextResponse.json({
         message: "Solicitud de owner rechazada",
+        ...emailResult,
       });
     }
 
@@ -161,12 +171,45 @@ export async function POST(request) {
       });
     }
 
+    const emailResult = await sendOwnerAccessEmail({
+      to: targetUser.email,
+      storeName: store.name,
+      approved: true,
+    });
+
     return NextResponse.json({
       message: "Usuario aprobado como owner",
       user_id: targetUser.id,
       store_id,
+      ...emailResult,
     });
   } catch (e) {
     return err(e.message, 500);
+  }
+}
+
+async function sendOwnerAccessEmail({ to, storeName, approved }) {
+  if (!to) {
+    return {
+      email_sent: false,
+      email_error: "El usuario no tiene una dirección de correo registrada.",
+    };
+  }
+
+  try {
+    await sendOwnerAccessDecisionEmail({ to, storeName, approved });
+    return { email_sent: true, email_error: null };
+  } catch (error) {
+    console.error(
+      "[approve-owner] No se pudo enviar el email de decisión:",
+      error,
+    );
+    return {
+      email_sent: false,
+      email_error: `La decisión se guardó, pero el correo no se envió: ${getResendErrorMessage(
+        error,
+        "error desconocido de Resend.",
+      )}`,
+    };
   }
 }

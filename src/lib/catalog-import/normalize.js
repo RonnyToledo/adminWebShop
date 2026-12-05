@@ -5,6 +5,7 @@
  */
 export const normalizeText = (value) =>
   String(value ?? "")
+    .replace(/^\uFEFF/, "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .trim()
@@ -19,6 +20,27 @@ export const isRemoteImageUrl = (value) => {
     return false;
   }
 };
+
+export function resolveImportedVariantImage(
+  variantImage,
+  sourceImage,
+  uploadedImage,
+  isDefault,
+) {
+  const normalizeUrl = (value) =>
+    isRemoteImageUrl(value) ? String(value).trim() : null;
+  const variantUrl = normalizeUrl(variantImage);
+  const sourceUrl = normalizeUrl(sourceImage);
+  const uploadedUrl = normalizeUrl(uploadedImage);
+
+  if (isDefault && variantUrl === sourceUrl && sourceUrl) {
+    return uploadedUrl;
+  }
+  if (isDefault && !variantUrl) {
+    return uploadedUrl;
+  }
+  return variantUrl;
+}
 
 const HEADER_ALIASES = {
   title: ["nombre", "producto", "articulo", "title", "name", "item"],
@@ -39,6 +61,7 @@ const HEADER_ALIASES = {
   categoryHint: ["categoria", "category", "grupo", "familia", "seccion"],
   // Para moneda SÍ se intenta matching real (ver matchEntityByHint más abajo)
   currencyHint: ["moneda", "currency", "divisa"],
+  variants: ["variantes", "variants", "opciones"],
 };
 
 export function detectColumnMapping(headers) {
@@ -120,7 +143,51 @@ export function validateImportRow(row) {
   ) {
     errors.push("Precio inválido.");
   }
+  if (row.variantsError) errors.push(row.variantsError);
+  if (
+    row.stock !== null &&
+    row.stock !== undefined &&
+    !Number.isInteger(row.stock)
+  ) {
+    errors.push("El stock debe ser un número entero.");
+  }
+  for (const variant of Array.isArray(row.variants) ? row.variants : []) {
+    const stock = parseNumber(variant?.stock);
+    if (stock !== null && !Number.isInteger(stock)) {
+      errors.push("El stock de las variantes debe ser un número entero.");
+      break;
+    }
+  }
+  for (const variant of Array.isArray(row.variants) ? row.variants : []) {
+    const oldPrice = parseNumber(variant?.old_price);
+    if (oldPrice !== null && !Number.isInteger(oldPrice)) {
+      errors.push(
+        "El precio anterior de las variantes debe ser un número entero.",
+      );
+      break;
+    }
+  }
   return errors;
+}
+
+function parseVariants(value) {
+  if (Array.isArray(value)) return value;
+  if (value && typeof value === "object") return [value];
+  if (typeof value !== "string" || !value.trim()) return [];
+
+  const parsed = JSON.parse(value);
+  if (
+    !Array.isArray(parsed) ||
+    parsed.some(
+      (variant) =>
+        !variant ||
+        typeof variant !== "object" ||
+        Array.isArray(variant),
+    )
+  ) {
+    throw new Error("La columna de variantes debe contener una lista JSON.");
+  }
+  return parsed;
 }
 
 /**
@@ -142,6 +209,13 @@ export function buildImportRow(raw, mapping, rowIndex) {
   const currencyHint = String(
     getMappedValue(raw, mapping, "currencyHint") ?? "",
   ).trim();
+  let variants = [];
+  let variantsError = "";
+  try {
+    variants = parseVariants(getMappedValue(raw, mapping, "variants"));
+  } catch {
+    variantsError = "La columna de variantes no contiene JSON válido.";
+  }
 
   const base = {
     __row: rowIndex + 2,
@@ -155,6 +229,8 @@ export function buildImportRow(raw, mapping, rowIndex) {
 
     categoryHint,
     currencyHint,
+    variants,
+    variantsError,
 
     categoryId: null, // siempre manual
     currencyId: null, // se resuelve en el componente (match o default)

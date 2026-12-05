@@ -12,6 +12,7 @@ import { diffArrays } from "@/components/globalFunction/diferenciasDeArray";
 import { askGemini } from "@/lib/gemini-server";
 import { getDarkDominantColor } from "@/lib/color/get-dark-dominant-color";
 import { requireStoreAccess } from "@/lib/store-membership";
+import { matchesProductDescription } from "@/lib/product-description";
 
 const FORCE_PRICE_MODES = new Set(["default", "fixed", "disabled"]);
 
@@ -219,7 +220,10 @@ console.log("PUT /products/[productId] called");
             section.content.trim().length > 0,
         );
 
-        if (sectionsWithContent.length > 0) {
+        if (
+          sectionsWithContent.length > 0 &&
+          !matchesProductDescription(descripcion, infoSections)
+        ) {
           const result = await askGemini(
             `Creame de este json con las diferentes informaciones del producto ${data.get("title") ?? ""}, un resumen de descripción de producto para que sea más atractivo, claro , profesional y corto, manteniendo la intención original. Hazlo más legible, corrige errores y alarga ligeramente si ayuda a la claridad:\n\n${JSON.stringify(sectionsWithContent)}\n\nEntrega solo el texto, sin explicaciones ni formato adicional, de no mas de 20 palabras.`,
           );

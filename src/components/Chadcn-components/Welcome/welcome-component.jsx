@@ -39,7 +39,7 @@ const STATUS_CONFIG = {
     bg: "bg-red-50 border-red-200",
     iconColor: "text-red-600",
     label: "Solicitud rechazada",
-    desc: "Contacta con soporte para más información.",
+    desc: "Revisa los datos y envía una nueva solicitud, o contacta con soporte.",
   },
 };
 
@@ -50,6 +50,68 @@ const ROLE_LABELS = {
   support: "Soporte",
 };
 
+function OwnerOnboardingProgress({ step, status }) {
+  const stages = [
+    "Cuenta creada",
+    "Solicitud enviada",
+    status === "rejected" ? "Actualizar solicitud" : "Revisión del equipo",
+  ];
+
+  return (
+    <div className="space-y-2.5 py-1" aria-label="Progreso para crear tu tienda">
+      <div className="flex items-center justify-between text-[11px] text-slate-400">
+        <span>Tu camino como propietario</span>
+        <span>{step} de {stages.length} avances</span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Progreso para crear tu tienda"
+        aria-valuemin={0}
+        aria-valuemax={stages.length}
+        aria-valuenow={step}
+        className="h-1.5 overflow-hidden rounded-full bg-white/10"
+      >
+        <div
+          className="h-full rounded-full bg-primary transition-[width] duration-300"
+          style={{ width: `${(step / stages.length) * 100}%` }}
+        />
+      </div>
+      <ol className="grid grid-cols-3 gap-2">
+        {stages.map((label, index) => {
+          const done = index < step;
+          const current = index === step;
+          return (
+            <li
+              key={label}
+              aria-current={current ? "step" : undefined}
+              className={`flex items-center gap-1.5 text-[10px] leading-tight ${
+                done
+                  ? "text-slate-200"
+                  : current
+                    ? "font-medium text-white"
+                    : "text-slate-500"
+              }`}
+            >
+              <span
+                className={`grid h-4 w-4 shrink-0 place-items-center rounded-full ${
+                  done
+                    ? "bg-primary/25 text-primary"
+                    : current
+                      ? "border border-primary/70 text-primary"
+                      : "border border-white/15 text-slate-500"
+                }`}
+              >
+                {done ? <Check size={10} /> : index + 1}
+              </span>
+              <span>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export default function WelcomeComponent({
   user,
   requestedPlan,
@@ -59,6 +121,7 @@ export default function WelcomeComponent({
   const [pendingInvites, setPendingInvites] = useState([]); // invitaciones recibidas
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [showOwnerRequestForm, setShowOwnerRequestForm] = useState(false);
   const [actioningInvite, setActioningInvite] = useState(null); // id del invite en acción
   const [error, setError] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -72,8 +135,20 @@ export default function WelcomeComponent({
           fetch("/api/user/invites"), // nuevo endpoint (ver abajo)
         ]);
 
-        const reqData = await reqRes.json();
-        const invData = await invRes.json();
+        const [reqData, invData] = await Promise.all([
+          reqRes.json(),
+          invRes.json(),
+        ]);
+        if (!reqRes.ok) {
+          throw new Error(
+            reqData?.message || "No se pudo consultar la solicitud de tienda.",
+          );
+        }
+        if (!invRes.ok) {
+          throw new Error(
+            invData?.message || "No se pudieron consultar las invitaciones.",
+          );
+        }
 
         if (reqData.requests?.length > 0) {
           // Ordenar por fecha y tomar la más reciente
@@ -88,6 +163,7 @@ export default function WelcomeComponent({
         }
       } catch (e) {
         console.error(e);
+        setError(e.message || "No se pudo cargar el estado de tu cuenta.");
       } finally {
         setLoading(false);
       }
@@ -96,13 +172,44 @@ export default function WelcomeComponent({
   }, []);
 
   // ─── solicitar tienda ─────────────────────────────────────────────────────
-  async function handleRequestStore() {
+  async function handleRequestStore(event) {
+    event.preventDefault();
     setError(null);
     setSubmitting(true);
-    window.open(
-      "https://wa.me/5352489105?text=Hola,%20quiero%20solicitar%20una%20tienda",
-      "_blank",
-    );
+    const formData = new FormData(event.currentTarget);
+
+    try {
+      const res = await fetch("/api/user/request-owner", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          store_name: formData.get("store_name"),
+          store_type: formData.get("store_type"),
+          country: formData.get("country"),
+          provincia: formData.get("provincia"),
+          phone: formData.get("phone"),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || "No se pudo enviar la solicitud.");
+      }
+
+      setOwnerRequest({
+        id: data.request_id,
+        status: "pending",
+        created_at: new Date().toISOString(),
+      });
+      setShowOwnerRequestForm(false);
+      toast.success("Solicitud enviada", {
+        description:
+          data.message || "El equipo revisará los datos de tu negocio.",
+      });
+    } catch (requestError) {
+      setError(requestError.message || "No se pudo enviar la solicitud.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleLogout() {
@@ -181,6 +288,12 @@ export default function WelcomeComponent({
   const hasPendingRequest = ownerRequest?.status === "pending";
   const hasRejectedRequest = ownerRequest?.status === "rejected";
   const showRequestForm = !ownerRequest || hasRejectedRequest;
+  const ownerProgressStep =
+    ownerRequest?.status === "approved"
+      ? 3
+      : ownerRequest
+        ? 2
+        : 1;
 
   if (loading) {
     return (
@@ -326,6 +439,10 @@ export default function WelcomeComponent({
                 {statusInfo.label}
               </p>
               <p className="text-sm text-slate-600 mt-0.5">{statusInfo.desc}</p>
+              <OwnerOnboardingProgress
+                step={ownerProgressStep}
+                status={ownerRequest.status}
+              />
               {statusInfo.action && (
                 <Link href={statusInfo.action.href}>
                   <button className="mt-2 px-4 py-1.5 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors">
@@ -368,6 +485,11 @@ export default function WelcomeComponent({
                   <p className="text-xs text-slate-400">Solicitud a un admin</p>
                 </div>
               </div>
+              <OwnerOnboardingProgress step={ownerProgressStep} />
+              <p className="text-xs text-slate-400">
+                Tu cuenta ya está lista. Ese es tu primer avance; completa los
+                datos del negocio para solicitar la revisión.
+              </p>
               <ul className="text-xs text-slate-400 space-y-1.5">
                 <li className="flex items-center gap-1.5">
                   <Check size={11} className="text-primary" /> Sé dueño (owner)
@@ -381,18 +503,103 @@ export default function WelcomeComponent({
                   equipo
                 </li>
               </ul>
-              <button
-                onClick={handleRequestStore}
-                disabled={submitting}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
-              >
-                {submitting ? (
-                  <Loader2 size={13} className="animate-spin" />
-                ) : (
+              {showOwnerRequestForm ? (
+                <form
+                  id="owner-request-form"
+                  aria-label="Solicitud para crear una tienda"
+                  onSubmit={handleRequestStore}
+                  className="space-y-3"
+                >
+                  <label className="block space-y-1.5 text-xs text-slate-300">
+                    <span>Nombre del negocio</span>
+                    <input
+                      name="store_name"
+                      required
+                      maxLength={120}
+                      placeholder="Ej.: Café Central"
+                      className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    />
+                  </label>
+                  <label className="block space-y-1.5 text-xs text-slate-300">
+                    <span>Tipo de negocio</span>
+                    <input
+                      name="store_type"
+                      required
+                      maxLength={80}
+                      placeholder="Cafetería, tienda, restaurante…"
+                      className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    />
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block space-y-1.5 text-xs text-slate-300">
+                      <span>País</span>
+                      <input
+                        name="country"
+                        required
+                        maxLength={80}
+                        placeholder="Cuba"
+                        className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      />
+                    </label>
+                    <label className="block space-y-1.5 text-xs text-slate-300">
+                      <span>Provincia o región</span>
+                      <input
+                        name="provincia"
+                        required
+                        maxLength={100}
+                        placeholder="La Habana"
+                        className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      />
+                    </label>
+                  </div>
+                  <label className="block space-y-1.5 text-xs text-slate-300">
+                    <span>Teléfono de contacto (opcional)</span>
+                    <input
+                      name="phone"
+                      type="tel"
+                      maxLength={32}
+                      placeholder="Número de contacto"
+                      className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    />
+                  </label>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowOwnerRequestForm(false)}
+                      disabled={submitting}
+                      className="flex-1 rounded-xl border border-white/15 px-3 py-2 text-sm text-slate-300 transition-colors hover:bg-white/5 disabled:opacity-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-wait disabled:opacity-50"
+                    >
+                      {submitting ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Plus size={14} />
+                      )}
+                      Enviar solicitud
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowOwnerRequestForm(true)}
+                  aria-expanded={showOwnerRequestForm}
+                  aria-controls="owner-request-form"
+                  disabled={submitting}
+                  className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+                >
                   <Plus size={13} />
-                )}
-                Solicitar tienda
-              </button>
+                  {hasRejectedRequest
+                    ? "Enviar una nueva solicitud"
+                    : "Solicitar tienda"}
+                </button>
+              )}
             </div>
 
             {/* Unirse a equipo */}

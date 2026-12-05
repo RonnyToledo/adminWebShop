@@ -24,12 +24,16 @@ function Tooltip({
 }
 
 function TooltipTrigger({
-  asChild = false,
+  asChild,
   children,
   ...props
 }) {
-  const composed = asChildProps({ asChild, children, ...props });
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...composed} />
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      {...asChildProps({ asChild, children, ...props })}
+    />
+  )
 }
 
 function TooltipContent({

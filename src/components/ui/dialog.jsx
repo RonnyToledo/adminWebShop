@@ -15,12 +15,16 @@ function Dialog({
 }
 
 function DialogTrigger({
-  asChild = false,
+  asChild,
   children,
   ...props
 }) {
-  const composed = asChildProps({ asChild, children, ...props });
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...composed} />
+  return (
+    <DialogPrimitive.Trigger
+      data-slot="dialog-trigger"
+      {...asChildProps({ asChild, children, ...props })}
+    />
+  )
 }
 
 function DialogPortal({

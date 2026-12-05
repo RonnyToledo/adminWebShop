@@ -199,6 +199,7 @@ export async function PUT(request, { params }) {
     }
 
     const booleanFieldMap = {
+      carrito: "cart_enabled",
       stocks: "stock_enabled",
       domicilio: "delivery_enabled",
       view_news: "show_news",

@@ -250,6 +250,16 @@ export async function POST(request) {
 
   const pathname = getSafeReturnPath(body.pathname);
   const advancedEnabled = access.guideMode === "advanced";
+  if (
+    typeof body.instructionsMd === "string" &&
+    body.instructionsMd.trim() &&
+    !advancedEnabled
+  ) {
+    return jsonResponse(
+      { error: "Cargar instrucciones .md requiere el plan Anual." },
+      403,
+    );
+  }
 
   const quota = consumeUserQuota(access.user.id, access.store.UUID, MODEL);
   if (!quota.allowed) {
@@ -409,7 +419,7 @@ export async function POST(request) {
   // Se guardan en el navegador (localStorage) y se envían por petición; el
   // servidor no las persiste. Complementan, NO anulan, las reglas de seguridad.
   const instructionsMd =
-    typeof body.instructionsMd === "string"
+    advancedEnabled && typeof body.instructionsMd === "string"
       ? body.instructionsMd.trim().slice(0, MAX_MD_CHARS)
       : "";
   const userMdBlock = instructionsMd
