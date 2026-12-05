@@ -78,10 +78,11 @@ function PlanCard({
             <p className="text-sm font-medium text-foreground">
               {config.nombre}
             </p>
+            {billingPeriod === "yearly" && <p className="text-[10px] text-muted-foreground">Pago único · 12 meses</p>}
             <p className={`text-[11px] font-medium ${config.color}`}>
               {planId === "trial"
                 ? "Gratis"
-                : `$${config.precio_mensual ?? "—"}/mes`}
+                : `${(billingPeriod === "yearly" ? config.precio_anual : config.precio_mensual) ?? "—"}/${billingPeriod === "yearly" ? "año" : "mes"}`}
             </p>
           </div>
         </div>
