@@ -68,6 +68,8 @@ create policy stores_public_read on public.stores for select to anon,authenticat
 using (public.is_public_store(id_uuid));
 create policy stores_members_read on public.stores for select to authenticated
 using (public.has_store_role(id_uuid,array['owner','admin','editor','analyst','support']));
+create policy stores_platform_read on public.stores for select to authenticated
+using (public.is_platform_admin());
 create policy stores_create_own on public.stores for insert to authenticated
 with check (editor_id=(select auth.uid()));
 create policy stores_update_own on public.stores for update to authenticated
