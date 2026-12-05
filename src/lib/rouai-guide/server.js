@@ -12,8 +12,8 @@ export function getRouAIGuidePlanMode(store) {
       return "disabled";
     }
   }
-  if (plan === "pro") return "informational";
-  if (plan === "anual") return "advanced";
+  if (plan === "starter" || plan === "growth") return "informational";
+  if (plan === "pro" || plan === "business" || plan === "anual") return "advanced";
   return "disabled";
 }
 
@@ -146,7 +146,7 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
       response: NextResponse.json(
         {
           error:
-            "RouAI está disponible en los planes Pro y Anual. Actualiza tu plan para usar el asistente.",
+            "RouAI Guide está incluido en los planes comerciales. Actualiza tu plan para utilizarlo.",
         },
         { status: 403 },
       ),

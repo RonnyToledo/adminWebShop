@@ -66,9 +66,17 @@ export default function ResponsiveLogin({ user }) {
 
       const requestedPlan =
         searchParams.get("plan") || data.user?.user_metadata?.requested_plan;
-      const nextPath = /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
-        ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
-        : "/";
+      const requestedPeriod =
+        searchParams.get("billing_period") ||
+        data.user?.user_metadata?.requested_billing_period;
+      const nextParams = new URLSearchParams();
+      if (/^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")) {
+        nextParams.set("plan", requestedPlan);
+        if (["monthly", "yearly"].includes(requestedPeriod)) {
+          nextParams.set("billing_period", requestedPeriod);
+        }
+      }
+      const nextPath = nextParams.size ? `/welcome?${nextParams.toString()}` : "/";
       window.location.assign(nextPath);
     } catch (err) {
       console.error(err);
@@ -84,9 +92,15 @@ export default function ResponsiveLogin({ user }) {
     setLoadingGoogle(true);
     try {
       const requestedPlan = searchParams.get("plan");
-      const nextPath = /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
-        ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
-        : "/";
+      const requestedPeriod = searchParams.get("billing_period");
+      const nextParams = new URLSearchParams();
+      if (/^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")) {
+        nextParams.set("plan", requestedPlan);
+        if (["monthly", "yearly"].includes(requestedPeriod)) {
+          nextParams.set("billing_period", requestedPeriod);
+        }
+      }
+      const nextPath = nextParams.size ? `/welcome?${nextParams.toString()}` : "/";
       await authService.signInWithGoogle(nextPath);
     } catch (err) {
       toast.error("Error con Google", {

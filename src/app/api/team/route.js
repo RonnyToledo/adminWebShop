@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { getResendErrorMessage, sendInviteEmail } from "../../../utils/resend";
 import { requireRouteUser } from "@/lib/route-handler-auth";
+import { getAdminClient } from "@/lib/server/supabase-admin";
 import { sendPushToUser } from "@/lib/server/push-notifications";
 
 function err(msg, status = 400) {
@@ -51,7 +52,9 @@ export async function GET(request) {
       .maybeSingle();
 
     if (selfError) return err(selfError.message, 500);
-    if (!self) return err("Sin acceso a esta tienda", 403);
+    if (!self || !["owner", "admin"].includes(self.store_role)) {
+      return err("Solo owner o admin pueden consultar el equipo", 403);
+    }
 
     const { data: members, error } = await supabase
       .from("store_members")
@@ -104,8 +107,9 @@ export async function POST(request) {
     const allowed = ASSIGNABLE_BY_ROLE[self.store_role] ?? [];
     if (!allowed.includes(role)) return err("No podés asignar ese rol", 403);
 
-    // Verificar si el usuario ya existe en el sistema
-    const { data: existingUser, error: userError } = await supabase
+    // Lookup exacto por email desde el servidor: no se expone el directorio global de usuarios.
+    const adminClient = getAdminClient();
+    const { data: existingUser, error: userError } = await adminClient
       .from("user")
       .select("id, role")
       .eq("email", email)
@@ -115,7 +119,7 @@ export async function POST(request) {
 
     if (existingUser) {
       // No permitir invitar a alguien que ya es owner activo en otra tienda
-      const { data: ownerRoles, error: ownerCheckError } = await supabase
+      const { data: ownerRoles, error: ownerCheckError } = await adminClient
         .from("store_members")
         .select("id, store_id")
         .eq("user_id", existingUser.id)
@@ -182,7 +186,7 @@ export async function POST(request) {
       if (inviteInsertError) return err(inviteInsertError.message, 500);
 
       // Cancelar cualquier owner_request pendiente del usuario
-      await supabase
+      await adminClient
         .from("owner_requests")
         .delete()
         .eq("user_id", existingUser.id)
@@ -399,19 +403,8 @@ export async function DELETE(request) {
 
     if (deactivateError) return err(deactivateError.message, 500);
 
-    // Si el usuario no tiene más membresías activas, volver a rol "user"
-    const { data: remaining } = await supabase
-      .from("store_members")
-      .select("id")
-      .eq("user_id", target.user_id)
-      .eq("active", true);
-
-    if (!remaining?.length) {
-      await supabase
-        .from("user")
-        .update({ role: "user" })
-        .eq("id", target.user_id);
-    }
+    // El rol global de public.user es reservado al administrador de plataforma.
+    // La autorización del equipo se controla exclusivamente mediante store_members.
 
     const isSelf = target.user_id === user.id;
 

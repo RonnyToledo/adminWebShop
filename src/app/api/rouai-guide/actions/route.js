@@ -1102,7 +1102,7 @@ export async function POST(request) {
   if (access.guideMode !== "advanced") {
     return jsonResponse(
       {
-        error: "Las acciones administrativas de RouAI requieren el plan Anual.",
+        error: "Las acciones administrativas de RouAI requieren Pro o Business.",
       },
       403,
     );

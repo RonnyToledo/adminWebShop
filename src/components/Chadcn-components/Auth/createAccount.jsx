@@ -56,13 +56,14 @@ export default function CreateAccount() {
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [requestedPlan, setRequestedPlan] = useState("");
+  const [requestedBillingPeriod, setRequestedBillingPeriod] = useState("monthly");
 
   // Reglas de contraseña en tiempo real
   const pwRules = PW_RULES.map((r) => ({ ...r, ok: r.test(password) }));
   const pwStarted = password.length > 0;
 
   const nextPath = requestedPlan
-    ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
+    ? `/welcome?plan=${encodeURIComponent(requestedPlan)}&billing_period=${requestedBillingPeriod}`
     : "/welcome";
 
   useEffect(() => {
@@ -72,8 +73,11 @@ export default function CreateAccount() {
   }, [router]);
 
   useEffect(() => {
-    const plan = new URLSearchParams(window.location.search).get("plan") || "";
+    const params = new URLSearchParams(window.location.search);
+    const plan = params.get("plan") || "";
+    const period = params.get("billing_period") || "monthly";
     if (/^[a-z0-9_-]{1,40}$/i.test(plan)) setRequestedPlan(plan);
+    if (["monthly", "yearly"].includes(period)) setRequestedBillingPeriod(period);
   }, []);
 
   const performSignup = async () => {
@@ -90,6 +94,7 @@ export default function CreateAccount() {
       metadata: {
         full_name: name.trim(),
         ...(requestedPlan ? { requested_plan: requestedPlan } : {}),
+        ...(requestedPlan ? { requested_billing_period: requestedBillingPeriod } : {}),
       },
     });
 

@@ -123,6 +123,7 @@ export function CrearClienteComponent({
   user,
   countries = [{ name: "Cuba", isoCode: "CU" }],
   requestedPlan = null,
+  requestedBillingPeriod = "monthly",
   planSaveError = false,
 }) {
   const router = useRouter();
@@ -771,7 +772,7 @@ export function CrearClienteComponent({
             <p className="mb-3 text-sm text-muted-foreground">
               Plan seleccionado:{" "}
               <span className="font-medium text-foreground">{requestedPlan}</span>
-              . La selección queda guardada como preferencia; la activación del plan se gestiona por separado.
+              . Facturación preferida: {requestedBillingPeriod === "yearly" ? "anual, pago único (12 meses)" : "mensual"}. La activación del plan se gestiona por separado.
             </p>
           )}
           {planSaveError && (

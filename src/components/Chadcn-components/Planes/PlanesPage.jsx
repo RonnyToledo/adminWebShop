@@ -18,8 +18,10 @@ import axios from "axios";
 // ─── Icono por plan ───────────────────────────────────────────────────────────
 const PLAN_ICON = {
   trial: <Clock size={16} />,
-  basico: <Zap size={16} />,
+  starter: <Zap size={16} />,
+  growth: <Zap size={16} />,
   pro: <Crown size={16} />,
+  business: <Crown size={16} />,
 };
 
 // ─── Card de un plan ─────────────────────────────────────────────────────────
@@ -31,6 +33,7 @@ function PlanCard({
   loading,
   adminMode,
   sitioUUID,
+  billingPeriod,
 }) {
   const isUnlimited = config.max_productos === -1;
 
@@ -43,6 +46,12 @@ function PlanCard({
     { label: "Control de stock", active: config.stocks },
     { label: "Envíos a domicilio", active: config.domicilio },
     { label: "Carrito de compras", active: config.carrito ?? true },
+    { label: "Estadísticas básicas", active: config.analitycs },
+    { label: "Estadísticas avanzadas", active: config.analytics_advanced ?? (planId === "pro" || planId === "business") },
+    { label: "Personalización básica", active: planId !== "trial" },
+    { label: "Personalización avanzada", active: config.theme },
+    { label: "RouAI Sales", active: config.sales_agent },
+    { label: "RouAI Guide", active: planId !== "trial" },
     { label: "Soporte prioritario", active: config.soporte_prioritario },
   ];
 
@@ -75,10 +84,12 @@ function PlanCard({
             <p className="text-sm font-medium text-foreground">
               {config.nombre}
             </p>
+            {billingPeriod === "yearly" && <p className="text-xs text-muted-foreground">Facturación anual · pago único</p>}
+            {billingPeriod === "yearly" && <p className="text-[10px] text-muted-foreground">Pago único · 12 meses</p>}
             <p className={`text-[11px] font-medium ${config.color}`}>
               {planId === "trial"
                 ? "Gratis"
-                : `$${config.precio_mensual ?? "—"}/mes`}
+                : `${(billingPeriod === "yearly" ? config.precio_anual : config.precio_mensual) ?? "—"}/${billingPeriod === "yearly" ? "año" : "mes"}`}
             </p>
           </div>
         </div>
@@ -109,7 +120,7 @@ function PlanCard({
       {/* Botón — solo en modo admin */}
       {adminMode && !isCurrent && (
         <button
-          onClick={() => onActivar(sitioUUID, planId)}
+          onClick={() => onActivar(sitioUUID, planId, billingPeriod)}
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 text-xs py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 font-medium"
         >
@@ -125,6 +136,7 @@ function PlanCard({
 function VistaUsuario({ productCount }) {
   const {
     plan,
+    billingPeriod,
     config,
     diasRestantes,
     vencido,
@@ -229,7 +241,9 @@ function VistaUsuario({ productCount }) {
             { label: "Envíos a domicilio", active: config.domicilio },
             { label: "Carrito de compras", active: true },
             { label: "Analíticas y ventas", active: config.analitycs },
-            { label: "Temas y Social", active: config.theme },
+            { label: "Personalización avanzada", active: config.theme },
+            { label: "RouAI Sales", active: config.sales_agent },
+            { label: "RouAI Guide", active: plan !== "trial" },
             {
               label: "Soporte prioritario",
               active: config.soporte_prioritario,
@@ -263,15 +277,70 @@ function VistaUsuario({ productCount }) {
 }
 
 // ─── Vista admin: gestión de planes de UNA tienda ────────────────────────────
-function VistaAdmin({ sitioUUID, planActual }) {
+function VistaAdmin({ sitioUUID, planActual, currentBillingPeriod, isExpired }) {
   const [loading, setLoading] = useState(false);
   const [notas, setNotas] = useState("");
+  const [billingPeriod, setBillingPeriod] = useState(currentBillingPeriod ?? "monthly");
+  const [exchangeRate, setExchangeRate] = useState("");
+  const [rateLoading, setRateLoading] = useState(true);
+  const [rateSaving, setRateSaving] = useState(false);
+  const [rateMessage, setRateMessage] = useState("");
 
-  const activarPlan = async (uuid, planId) => {
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/pricing/exchange-rate")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "No se pudo cargar la tasa");
+        if (active) setExchangeRate(data.usd_to_cup_rate == null ? "" : String(data.usd_to_cup_rate));
+      })
+      .catch((error) => active && setRateMessage(error.message))
+      .finally(() => active && setRateLoading(false));
+    return () => { active = false; };
+  }, []);
+
+  const saveExchangeRate = async () => {
+    setRateSaving(true);
+    setRateMessage("");
+    try {
+      const response = await fetch("/api/admin/pricing/exchange-rate", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usd_to_cup_rate: Number(exchangeRate) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo guardar la tasa");
+      setExchangeRate(String(data.usd_to_cup_rate));
+      setRateMessage("Tasa guardada. Los precios públicos se actualizarán automáticamente.");
+    } catch (error) {
+      setRateMessage(error.message || "Error al guardar la tasa");
+    } finally {
+      setRateSaving(false);
+    }
+  };
+
+  const disableExchangeRate = async () => {
+    setRateSaving(true);
+    setRateMessage("");
+    try {
+      const response = await fetch("/api/admin/pricing/exchange-rate", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo desactivar la tasa");
+      setExchangeRate("");
+      setRateMessage("Conversión CUP desactivada. Se mostrarán únicamente los precios en USD.");
+    } catch (error) {
+      setRateMessage(error.message || "Error al desactivar la tasa");
+    } finally {
+      setRateSaving(false);
+    }
+  };
+
+  const activarPlan = async (uuid, planId, period) => {
     setLoading(true);
     const promise = axios.post("/api/admin/planes", {
       sitio_uuid: uuid,
       plan: planId,
+      billing_period: period,
       notas: notas || undefined,
     });
     toast.promise(promise, {
@@ -294,6 +363,37 @@ function VistaAdmin({ sitioUUID, planActual }) {
 
   return (
     <div className="space-y-5">
+      <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div>
+          <p className="text-sm font-medium text-foreground">Conversión pública USD → CUP</p>
+          <p className="text-xs text-muted-foreground mt-1">Tasa configurable de plataforma. No se aplica ninguna tasa fija ni se infiere automáticamente.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">1 USD =</span>
+          <input
+            type="number"
+            min="0.0001"
+            max="1000000"
+            step="0.0001"
+            value={exchangeRate}
+            onChange={(event) => setExchangeRate(event.target.value)}
+            placeholder={rateLoading ? "Cargando..." : "Configurar tasa"}
+            disabled={rateLoading || rateSaving}
+            className="w-36 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+          />
+          <span className="text-xs text-muted-foreground">CUP</span>
+          <button type="button" onClick={saveExchangeRate} disabled={rateLoading || rateSaving || !exchangeRate} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">
+            {rateSaving ? "Guardando..." : "Guardar tasa"}
+          </button>
+          {exchangeRate && (
+            <button type="button" onClick={disableExchangeRate} disabled={rateSaving} className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-50">
+              Desactivar
+            </button>
+          )}
+        </div>
+        {rateMessage && <p className="text-xs text-muted-foreground">{rateMessage}</p>}
+      </section>
+
       {/* Notas opcionales */}
       <div className="space-y-1.5">
         <label className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
@@ -308,18 +408,23 @@ function VistaAdmin({ sitioUUID, planActual }) {
         />
       </div>
 
-      {/* Cards de planes */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {Object.entries(PLAN_CONFIG).map(([planId, config]) => (
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-secondary/40 p-1 w-fit">
+        <button type="button" onClick={() => setBillingPeriod("monthly")} className={`rounded-lg px-3 py-2 text-xs font-medium ${billingPeriod === "monthly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>Mensual</button>
+        <button type="button" onClick={() => setBillingPeriod("yearly")} className={`rounded-lg px-3 py-2 text-xs font-medium ${billingPeriod === "yearly" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground"}`}>Anual · ahorra 20%</button>
+      </div>
+      {/* Cards de planes comerciales */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {Object.entries(PLAN_CONFIG).filter(([planId]) => planId !== "trial").map(([planId, config]) => (
           <PlanCard
             key={planId}
             planId={planId}
             config={config}
-            isCurrent={planActual === planId}
+            isCurrent={planActual === planId && currentBillingPeriod === billingPeriod && !isExpired}
             onActivar={activarPlan}
             loading={loading}
             adminMode
             sitioUUID={sitioUUID}
+            billingPeriod={billingPeriod}
           />
         ))}
       </div>
@@ -334,7 +439,7 @@ export default function PlanesPage({
   initialData,
 }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const { plan } = usePlan();
+  const { plan, billingPeriod, vencido } = usePlan();
 
   useEffect(() => {
     if (!initialData) return;
@@ -369,6 +474,8 @@ export default function PlanesPage({
         <VistaAdmin
           sitioUUID={sitioUUID ?? webshop?.store?.UUID}
           planActual={plan}
+          currentBillingPeriod={billingPeriod}
+          isExpired={vencido}
         />
       ) : (
         <VistaUsuario productCount={initialData?.productCount} />

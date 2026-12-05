@@ -7,7 +7,7 @@ import {
 } from "@/lib/marketing-policy";
 import { getAdminClient } from "./supabase-admin";
 
-const MARKETING_PLANS = new Set(["basico", "pro", "anual"]);
+const MARKETING_PLANS = new Set(["growth", "pro", "business"]);
 const PAGE_SIZE = 1000;
 const USER_BATCH_SIZE = 500;
 

@@ -1,0 +1,37 @@
+name: Quality checks
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+jobs:
+  changed-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint changed plan, auth, team and RouAI code
+        run: >-
+          npx eslint
+          src/hooks/usePlan.js
+          src/components/Chadcn-components/Planes/PlanesPage.jsx
+          src/components/Chadcn-components/Planes/PlanGuard.jsx
+          src/app/api/admin/planes/route.js
+          src/app/api/admin/pricing/exchange-rate/route.js
+          src/components/Chadcn-components/Auth/responsive-login.jsx
+          src/components/Chadcn-components/Auth/createAccount.jsx
+          src/app/auth/callback/route.js
+          src/app/welcome/page.js
+          src/components/Chadcn-components/Welcome/crear-cliente.jsx
+          src/lib/rouai-guide/server.js
+          src/lib/rouai-guide/knowledge.js
+          src/app/api/rouai-guide/chat/route.js
+          src/app/api/rouai-guide/actions/route.js
+          src/components/Chadcn-components/Guide/RouAIGuide.jsx
+          src/lib/server/marketing.js
+          src/app/api/team/route.js
+          src/app/api/team/transfer-owner/route.js

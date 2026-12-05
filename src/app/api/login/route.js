@@ -161,6 +161,15 @@ function checkPlanStatus(sitio) {
 // ─── GET: usuario autenticado actual ─────────────────────────────────────────
 export async function GET() {
   try {
+    if (
+      metadata?.requested_billing_period &&
+      !["monthly", "yearly"].includes(metadata.requested_billing_period)
+    ) {
+      return NextResponse.json(
+        { error: true, code: "INVALID_BILLING_PERIOD", message: "Periodicidad inválida" },
+        { status: 400 },
+      );
+    }
     const supabase = await makeClient();
     const {
       data: { user },

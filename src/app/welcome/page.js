@@ -26,6 +26,13 @@ export default async function page({ searchParams }) {
     : isValidPlanId(queryPlan)
       ? queryPlan
       : null;
+  const savedPeriod = userData.user?.user_metadata?.requested_billing_period;
+  const queryPeriod = params?.billing_period;
+  const requestedBillingPeriod = ["monthly", "yearly"].includes(savedPeriod)
+    ? savedPeriod
+    : ["monthly", "yearly"].includes(queryPeriod)
+      ? queryPeriod
+      : "monthly";
 
   // Los usuarios con el onboarding completado vuelven al dashboard.
   // Onboarding completo = rol global elevado (manager/admin) O rol de tienda
@@ -60,6 +67,7 @@ export default async function page({ searchParams }) {
         user={data?.user ?? null}
         countries={countries}
         requestedPlan={requestedPlan}
+        requestedBillingPeriod={requestedBillingPeriod}
         planSaveError={params?.plan_save_error === "1"}
       />
     );
@@ -92,6 +100,7 @@ export default async function page({ searchParams }) {
     <WelcomeComponent
       user={data?.user ?? null}
       requestedPlan={requestedPlan}
+      requestedBillingPeriod={requestedBillingPeriod}
       planSaveError={params?.plan_save_error === "1"}
     />
   );
