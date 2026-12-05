@@ -277,10 +277,10 @@ function VistaUsuario({ productCount }) {
 }
 
 // ─── Vista admin: gestión de planes de UNA tienda ────────────────────────────
-function VistaAdmin({ sitioUUID, planActual }) {
+function VistaAdmin({ sitioUUID, planActual, currentBillingPeriod, isExpired }) {
   const [loading, setLoading] = useState(false);
   const [notas, setNotas] = useState("");
-  const [billingPeriod, setBillingPeriod] = useState("monthly");
+  const [billingPeriod, setBillingPeriod] = useState(currentBillingPeriod ?? "monthly");
   const [exchangeRate, setExchangeRate] = useState("");
   const [rateLoading, setRateLoading] = useState(true);
   const [rateSaving, setRateSaving] = useState(false);
@@ -419,7 +419,7 @@ function VistaAdmin({ sitioUUID, planActual }) {
             key={planId}
             planId={planId}
             config={config}
-            isCurrent={planActual === planId}
+            isCurrent={planActual === planId && currentBillingPeriod === billingPeriod && !isExpired}
             onActivar={activarPlan}
             loading={loading}
             adminMode
@@ -439,7 +439,7 @@ export default function PlanesPage({
   initialData,
 }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const { plan } = usePlan();
+  const { plan, billingPeriod, vencido } = usePlan();
 
   useEffect(() => {
     if (!initialData) return;
@@ -474,6 +474,8 @@ export default function PlanesPage({
         <VistaAdmin
           sitioUUID={sitioUUID ?? webshop?.store?.UUID}
           planActual={plan}
+          currentBillingPeriod={billingPeriod}
+          isExpired={vencido}
         />
       ) : (
         <VistaUsuario productCount={initialData?.productCount} />
