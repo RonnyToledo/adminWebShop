@@ -20,13 +20,13 @@ const FEATURE_LABELS = {
   domicilio: "Envíos a domicilio",
   soporte_prioritario: "Soporte prioritario",
   productos: "Límite de productos alcanzado",
-  analitycs: "Analitycs y Ventas",
+  analitycs: "Analíticas avanzadas y ventas",
   theme: "Personalización de tienda y Social",
 };
 
 const FEATURE_PLAN_MINIMO = {
-  marketing: "basico",
-  domicilio: "basico",
+  marketing: "growth",
+  domicilio: "growth",
   stocks: "pro",
   soporte_prioritario: "pro",
   analitycs: "pro",
@@ -35,6 +35,7 @@ const FEATURE_PLAN_MINIMO = {
 
 export default function PlanGuard({ feature, requirePro = false, children }) {
   const { plan, config, puedeAgregarProducto, vencido } = usePlan();
+  const nextPlan = ({ trial: "starter", starter: "growth", growth: "pro", pro: "business" })[plan] ?? null;
   // Plan vencido — bloquear todo
   if (vencido) {
     return (
@@ -51,15 +52,17 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
     return (
       <FeatureLocked
         titulo="Límite de productos alcanzado"
-        descripcion={`Tu plan ${config.nombre} permite hasta ${config.max_productos} productos.`}
-        planMinimo="pro"
+        descripcion={nextPlan ? `Tu plan ${config.nombre} permite hasta ${config.max_productos} productos. El siguiente nivel es ${nextPlan}.` : `Tu plan ${config.nombre} permite hasta ${config.max_productos} productos. Contacta con soporte para ampliar la capacidad.`}
+        planMinimo={nextPlan}
       />
     );
   }
 
   // Feature booleana
   if (feature && feature !== "productos") {
-    const tieneFeature = config[feature] ?? false;
+    const tieneFeature = feature === "analitycs"
+      ? (config.analitycs ?? false) && (config.analytics_advanced ?? (plan === "pro" || plan === "business"))
+      : config[feature] ?? false;
     if (!tieneFeature) {
       return (
         <FeatureLocked
@@ -72,11 +75,11 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
   }
 
   // requirePro explícito
-  if (requirePro && plan !== "pro") {
+  if (requirePro && !["pro", "business"].includes(plan)) {
     return (
       <FeatureLocked
-        titulo="Función exclusiva Pro"
-        descripcion="Esta función está disponible únicamente en el plan Pro."
+        titulo="Función Pro o Business"
+        descripcion="Esta función está disponible en los planes Pro y Business."
         planMinimo="pro"
       />
     );
