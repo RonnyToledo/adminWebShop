@@ -22,6 +22,7 @@ const FEATURE_LABELS = {
   productos: "Límite de productos alcanzado",
   analitycs: "Analíticas avanzadas y ventas",
   theme: "Personalización de tienda y Social",
+  theme_advanced: "Personalización avanzada",
 };
 
 const FEATURE_PLAN_MINIMO = {
@@ -30,7 +31,8 @@ const FEATURE_PLAN_MINIMO = {
   stocks: "pro",
   soporte_prioritario: "pro",
   analitycs: "pro",
-  theme: "pro",
+  theme: "starter",
+  theme_advanced: "pro",
 };
 
 export default function PlanGuard({ feature, requirePro = false, children }) {
@@ -62,7 +64,11 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
   if (feature && feature !== "productos") {
     const tieneFeature = feature === "analitycs"
       ? (config.analitycs ?? false) && (config.analytics_advanced ?? (plan === "pro" || plan === "business"))
-      : config[feature] ?? false;
+      : feature === "theme"
+        ? Boolean(config.theme_basic || config.theme_advanced || config.theme)
+        : feature === "theme_advanced"
+          ? Boolean(config.theme_advanced ?? config.theme)
+          : config[feature] ?? false;
     if (!tieneFeature) {
       return (
         <FeatureLocked
