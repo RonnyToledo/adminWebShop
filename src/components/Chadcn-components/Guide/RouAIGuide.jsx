@@ -1581,7 +1581,7 @@ export default function RouAIGuide({
                   información, pídemelo en el chat:{" "}
                   {advancedEnabled
                     ? "prepararé un borrador y podrás confirmarlo antes de aplicarlo."
-                    : "puedo explicarte cómo hacerlo; los cambios y la búsqueda web requieren el plan Anual."}
+                    : "puedo explicarte cómo hacerlo; los cambios y la búsqueda web requieren Pro o Business."}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -1890,7 +1890,7 @@ export default function RouAIGuide({
                   }
                   title={
                     !advancedEnabled
-                      ? "Cargar instrucciones .md requiere el plan Anual"
+                      ? "Cargar instrucciones .md requiere Pro o Business"
                       : instructionsMd
                       ? `Instrucciones .md activas${instructionsName ? `: ${instructionsName}` : ""}`
                       : "Cargar instrucciones .md"
