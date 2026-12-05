@@ -281,6 +281,59 @@ function VistaAdmin({ sitioUUID, planActual }) {
   const [loading, setLoading] = useState(false);
   const [notas, setNotas] = useState("");
   const [billingPeriod, setBillingPeriod] = useState("monthly");
+  const [exchangeRate, setExchangeRate] = useState("");
+  const [rateLoading, setRateLoading] = useState(true);
+  const [rateSaving, setRateSaving] = useState(false);
+  const [rateMessage, setRateMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/pricing/exchange-rate")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "No se pudo cargar la tasa");
+        if (active) setExchangeRate(data.usd_to_cup_rate == null ? "" : String(data.usd_to_cup_rate));
+      })
+      .catch((error) => active && setRateMessage(error.message))
+      .finally(() => active && setRateLoading(false));
+    return () => { active = false; };
+  }, []);
+
+  const saveExchangeRate = async () => {
+    setRateSaving(true);
+    setRateMessage("");
+    try {
+      const response = await fetch("/api/admin/pricing/exchange-rate", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ usd_to_cup_rate: Number(exchangeRate) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo guardar la tasa");
+      setExchangeRate(String(data.usd_to_cup_rate));
+      setRateMessage("Tasa guardada. Los precios públicos se actualizarán automáticamente.");
+    } catch (error) {
+      setRateMessage(error.message || "Error al guardar la tasa");
+    } finally {
+      setRateSaving(false);
+    }
+  };
+
+  const disableExchangeRate = async () => {
+    setRateSaving(true);
+    setRateMessage("");
+    try {
+      const response = await fetch("/api/admin/pricing/exchange-rate", { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo desactivar la tasa");
+      setExchangeRate("");
+      setRateMessage("Conversión CUP desactivada. Se mostrarán únicamente los precios en USD.");
+    } catch (error) {
+      setRateMessage(error.message || "Error al desactivar la tasa");
+    } finally {
+      setRateSaving(false);
+    }
+  };
 
   const activarPlan = async (uuid, planId, period) => {
     setLoading(true);
@@ -310,6 +363,37 @@ function VistaAdmin({ sitioUUID, planActual }) {
 
   return (
     <div className="space-y-5">
+      <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div>
+          <p className="text-sm font-medium text-foreground">Conversión pública USD → CUP</p>
+          <p className="text-xs text-muted-foreground mt-1">Tasa configurable de plataforma. No se aplica ninguna tasa fija ni se infiere automáticamente.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">1 USD =</span>
+          <input
+            type="number"
+            min="0.0001"
+            max="1000000"
+            step="0.0001"
+            value={exchangeRate}
+            onChange={(event) => setExchangeRate(event.target.value)}
+            placeholder={rateLoading ? "Cargando..." : "Configurar tasa"}
+            disabled={rateLoading || rateSaving}
+            className="w-36 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
+          />
+          <span className="text-xs text-muted-foreground">CUP</span>
+          <button type="button" onClick={saveExchangeRate} disabled={rateLoading || rateSaving || !exchangeRate} className="rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground disabled:opacity-50">
+            {rateSaving ? "Guardando..." : "Guardar tasa"}
+          </button>
+          {exchangeRate && (
+            <button type="button" onClick={disableExchangeRate} disabled={rateSaving} className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground disabled:opacity-50">
+              Desactivar
+            </button>
+          )}
+        </div>
+        {rateMessage && <p className="text-xs text-muted-foreground">{rateMessage}</p>}
+      </section>
+
       {/* Notas opcionales */}
       <div className="space-y-1.5">
         <label className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
