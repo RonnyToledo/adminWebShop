@@ -10,7 +10,44 @@ import { ThemeContext } from "@/context/useContext";
 import { authService } from "@/lib/supabase";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useAccountSwitcher } from "@/lib/useAccountSwitcher";
+import {
+  buildAuthCallbackUrl,
+  safeAuthRedirect,
+} from "@/lib/auth/auth-utils";
 import { AuthShell, UnderlineField } from "../Auth/AuthKit";
+
+function getPlanContinuation(rawPlan, rawBillingPeriod) {
+  const plan =
+    rawPlan === "basico" ? "starter" : rawPlan === "anual" ? "pro" : rawPlan;
+  if (!["trial", "starter", "growth", "pro", "business"].includes(plan)) {
+    return "/";
+  }
+  const billingPeriod =
+    plan === "trial"
+      ? "trial"
+      : rawBillingPeriod === "yearly" || rawPlan === "anual"
+        ? "yearly"
+        : "monthly";
+  return `/welcome?plan=${encodeURIComponent(plan)}&billing_period=${billingPeriod}`;
+}
+
+function getLoginContinuation(searchParams, user, fallback = "/") {
+  const requestedNext = searchParams.get("next");
+  if (requestedNext) {
+    const safeNext = safeAuthRedirect(requestedNext, "");
+    if (safeNext) return safeNext;
+  }
+
+  const requestedPlan =
+    searchParams.get("plan") || user?.user_metadata?.requested_plan;
+  if (!requestedPlan) return fallback;
+
+  return getPlanContinuation(
+    requestedPlan,
+    searchParams.get("billing_period") ||
+      user?.user_metadata?.requested_billing_period,
+  );
+}
 
 export default function ResponsiveLogin({ user }) {
   const { webshop } = useContext(ThemeContext);
@@ -25,6 +62,9 @@ export default function ResponsiveLogin({ user }) {
   const [loading, setLoading] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [loadingCharge] = useState(false);
+  const [authFeedback, setAuthFeedback] = useState(null);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   // MyProvider ya recibe isAddMode desde el layout (server) y no redirige.
   // Aquí lo leemos con useSearchParams (SSR-safe) para adaptar la UI del form.
@@ -40,20 +80,51 @@ export default function ResponsiveLogin({ user }) {
     }
   }, [user, router, isAddMode]);
 
+  useEffect(() => {
+    if (searchParams.get("error") === "oauth") {
+      setAuthFeedback({
+        code: "OAUTH_ERROR",
+        message:
+          "No se pudo completar el acceso con Google. Inténtalo de nuevo.",
+      });
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const timer = window.setTimeout(
+      () => setResendCooldown((value) => value - 1),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setAuthFeedback(null);
     try {
-      const data = await authService.signIn(email, password);
+      const data = await authService.signIn(email.trim().toLowerCase(), password);
+      if (!data.session || !data.user) {
+        throw Object.assign(new Error("No se pudo iniciar una sesión."), {
+          code: "AUTH_TEMPORARY_ERROR",
+        });
+      }
 
       // Obtener la sesión real de Supabase para tener los tokens
       const supabase = getSupabaseClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session && data.user) {
+      const { data: sessionData, error: sessionError } = supabase
+        ? await supabase.auth.getSession()
+        : { data: { session: null }, error: null };
+      if (sessionError) {
+        throw Object.assign(
+          new Error("No se pudo validar la sesión. Inténtalo de nuevo."),
+          { code: "AUTH_TEMPORARY_ERROR" },
+        );
+      }
+      if (sessionData.session && data.user) {
         registerAccount(
-          session,
+          sessionData.session,
           data.user,
           {
             name: data.user.user_metadata?.name ?? null,
@@ -64,29 +135,91 @@ export default function ResponsiveLogin({ user }) {
         );
       }
 
-      const requestedPlan =
-        searchParams.get("plan") || data.user?.user_metadata?.requested_plan;
-      const nextPath = /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
-        ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
-        : "/";
+      const nextPath = getLoginContinuation(searchParams, data.user);
       window.location.assign(nextPath);
     } catch (err) {
-      console.error(err);
-      toast.error("Error al iniciar sesión", {
-        description: err.message || "Error inesperado.",
+      console.error("Error al iniciar sesión:", err?.message || "Unknown error");
+      const messages = {
+        EMAIL_NOT_CONFIRMED:
+          "Confirma tu correo para acceder al panel. Puedes solicitar otro enlace aquí.",
+        ACCOUNT_DISABLED:
+          "Esta cuenta está deshabilitada. Contacta con soporte para recibir ayuda.",
+        AUTH_TEMPORARY_ERROR:
+          "El servicio de autenticación no responde ahora. Comprueba tu conexión e inténtalo de nuevo.",
+        OAUTH_ERROR:
+          "No se pudo completar el acceso con Google. Inténtalo de nuevo.",
+      };
+      setAuthFeedback({
+        code: err?.code || "BAD_CREDENTIALS",
+        message:
+          messages[err?.code] ||
+          "El correo o la contraseña no son correctos.",
       });
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResendConfirmation = async () => {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
+      setAuthFeedback({
+        code: "EMAIL_NOT_CONFIRMED",
+        message: "Escribe un correo válido para solicitar la confirmación.",
+      });
+      return;
+    }
+
+    const nextPath = getLoginContinuation(searchParams, null, "/welcome");
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAuthFeedback({
+        code: "AUTH_TEMPORARY_ERROR",
+        message: "No se pudo conectar con el servicio de autenticación.",
+      });
+      return;
+    }
+
+    setResending(true);
+    setAuthFeedback(null);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: normalizedEmail,
+        options: {
+          emailRedirectTo: buildAuthCallbackUrl(
+            window.location.origin,
+            nextPath,
+            "signup",
+          ),
+        },
+      });
+      if (error) throw error;
+      setAuthFeedback({
+        code: "RESEND_SENT",
+        message:
+          "Si hay una cuenta pendiente para este correo, enviaremos un nuevo enlace. Revisa también spam.",
+      });
+      setResendCooldown(45);
+    } catch (error) {
+      console.error(
+        "No se pudo reenviar la confirmación:",
+        error?.message || "Unknown error",
+      );
+      setAuthFeedback({
+        code: "RESEND_ERROR",
+        message:
+          "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
+      });
+    } finally {
+      setResending(false);
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setLoadingGoogle(true);
     try {
-      const requestedPlan = searchParams.get("plan");
-      const nextPath = /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
-        ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
-        : "/";
+      const nextPath = getLoginContinuation(searchParams);
       await authService.signInWithGoogle(nextPath);
     } catch (err) {
       toast.error("Error con Google", {
@@ -101,16 +234,16 @@ export default function ResponsiveLogin({ user }) {
   return (
     <AuthShell
       greeting={isAddMode ? "Añadir otra cuenta" : "Bienvenido de vuelta,"}
-      title="Log In!"
+      title="Iniciar sesión"
       caption={storeName}
     >
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form method="post" onSubmit={handleSubmit} className="space-y-5">
         <UnderlineField
           id="username"
           name="username"
           label="Email"
           icon={Mail}
-          type="text"
+          type="email"
           autoComplete="username"
           required
           value={email}
@@ -189,6 +322,33 @@ export default function ResponsiveLogin({ user }) {
           </Link>
         </div>
 
+        {authFeedback && (
+          <div
+            role={authFeedback.code === "RESEND_SENT" ? "status" : "alert"}
+            className={`space-y-3 rounded-xl p-3 text-sm leading-5 ${
+              authFeedback.code === "RESEND_SENT"
+                ? "bg-emerald-500/10 text-emerald-800"
+                : "bg-destructive/10 text-destructive"
+            }`}
+          >
+            <p>{authFeedback.message}</p>
+            {authFeedback.code === "EMAIL_NOT_CONFIRMED" && (
+              <button
+                type="button"
+                onClick={handleResendConfirmation}
+                disabled={resending || resendCooldown > 0}
+                className="font-semibold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {resending
+                  ? "Solicitando enlace…"
+                  : resendCooldown > 0
+                    ? `Reenviar en ${resendCooldown}s`
+                    : "Reenviar correo de verificación"}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Submit */}
         <motion.button
           type="submit"
@@ -224,7 +384,7 @@ export default function ResponsiveLogin({ user }) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
               >
-                {isAddMode ? "Añadir cuenta" : "Log in"}
+                {isAddMode ? "Añadir cuenta" : "Iniciar sesión"}
               </motion.span>
             )}
           </AnimatePresence>
@@ -237,27 +397,22 @@ export default function ResponsiveLogin({ user }) {
         <div className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      <div className="mt-6 flex justify-center">
+      <div className="mt-6">
         <button
           type="button"
           onClick={handleGoogleLogin}
           disabled={loading || loadingGoogle}
-          aria-label="Iniciar sesión con Google"
-          className="w-10 h-10 rounded-full bg-slate-800 text-white flex items-center justify-center shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+          aria-label="Continuar con Google"
+          className="w-full min-h-11 rounded-full border border-border bg-background text-foreground flex items-center justify-center gap-2 text-sm font-medium shadow-sm hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
           {loadingGoogle ? (
-            <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+            <span className="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin" />
           ) : (
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M21.35 11.1H12v3.2h5.35c-.5 2.4-2.55 3.7-5.35 3.7-3.25 0-5.9-2.65-5.9-5.9s2.65-5.9 5.9-5.9c1.45 0 2.75.5 3.8 1.5L18.1 5.3C16.45 3.85 14.35 3 12 3 6.95 3 3 6.95 3 12s3.95 9 9 9c4.45 0 8.5-3.25 8.5-9 0-.45-.05-.9-.15-1.4z" />
-            </svg>
+            <span aria-hidden="true" className="font-bold text-base text-[#4285F4]">
+              G
+            </span>
           )}
+          Continuar con Google
         </button>
       </div>
 

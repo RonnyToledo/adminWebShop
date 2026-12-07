@@ -307,7 +307,7 @@ function shouldLoadAnalytics(pathname) {
   return pathname === "/" || matchesRoute(pathname, "/analytics");
 }
 
-export async function initializeData(userId) {
+async function initializeData(userId) {
   if (!userId) return null;
 
   try {

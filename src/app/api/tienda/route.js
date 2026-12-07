@@ -129,6 +129,18 @@ export async function POST(request) {
     const cell = toIntegerOrNull(rawCell);
 
     const enviosInput = data.get("envios") || datos.envios;
+    const rawTrialRequested = data.get("trial_requested");
+    if (
+      rawTrialRequested !== null &&
+      rawTrialRequested !== "true" &&
+      rawTrialRequested !== "false"
+    ) {
+      return NextResponse.json(
+        { message: "La solicitud de prueba gratuita no es válida." },
+        { status: 400 },
+      );
+    }
+    const trialRequested = rawTrialRequested === "true";
 
     const payload = {
       _name: name,
@@ -146,6 +158,8 @@ export async function POST(request) {
       _tipo: data.get("tipo") || datos.tipo,
       _login: datos.login,
       _active: datos.active,
+      _trial_requested: trialRequested,
+      _owner_request_id: null,
     };
 
     const { data: tienda, error } = await supabase
@@ -156,7 +170,9 @@ export async function POST(request) {
       console.error("RPC create_sitio error:", error);
       return NextResponse.json(
         { message: error.message, detail: error },
-        { status: 400 },
+        {
+          status: error.message?.includes("ya fue solicitada") ? 409 : 400,
+        },
       );
     }
     const { error: errorMoneda } = await supabase.from("monedas").insert({

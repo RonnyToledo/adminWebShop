@@ -176,19 +176,44 @@ export function reportError(error, context = {}) {
 export function monitoringFetch() {
   const baseFetch = globalThis.fetch.bind(globalThis);
   return async (input, init) => {
+    const request = input instanceof Request ? input : null;
+    const rawUrl =
+      typeof input === "string" ? input : request?.url ?? String(input);
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    let endpoint = "/";
     try {
-      return await baseFetch(input, init);
+      endpoint = new URL(rawUrl, "https://supabase.local").pathname;
+    } catch {
+      endpoint = "/";
+    }
+
+    const isSignupRequest =
+      method === "POST" && endpoint.endsWith("/auth/v1/signup");
+    const startedAt = Date.now();
+
+    try {
+      const response = await baseFetch(input, init);
+      if (isSignupRequest && process.env.NODE_ENV !== "production") {
+        console.info("[auth/signup] HTTP response", {
+          status: response.status,
+          durationMs: Date.now() - startedAt,
+          requestId:
+            response.headers.get("sb-request-id") ??
+            response.headers.get("x-request-id") ??
+            response.headers.get("cf-ray"),
+          errorCode: response.headers.get("x-sb-error-code"),
+        });
+      }
+      return response;
     } catch (error) {
+      if (isSignupRequest && process.env.NODE_ENV !== "production") {
+        console.warn("[auth/signup] Network failure", {
+          durationMs: Date.now() - startedAt,
+          name: typeof error?.name === "string" ? error.name : "UnknownError",
+        });
+      }
+
       if (!(error instanceof Error && error.name === "AbortError")) {
-        const request = input instanceof Request ? input : null;
-        const rawUrl =
-          typeof input === "string" ? input : request?.url ?? String(input);
-        let endpoint = "/";
-        try {
-          endpoint = new URL(rawUrl, "https://supabase.local").pathname;
-        } catch {
-          endpoint = "/";
-        }
         reportError(error, {
           error_type: "SUPABASE_NETWORK_ERROR",
           metadata: {

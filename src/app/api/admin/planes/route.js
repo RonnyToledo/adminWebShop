@@ -7,23 +7,21 @@ import { getServerUser } from "@/lib/server-auth"; // ← ya no importamos supa.
 import { NextResponse } from "next/server";
 import { createRouteSupabase } from "@/lib/route-handler-auth";
 
-const ADMIN_EMAILS = [process.env.ADMIN_EMAIL].filter(Boolean);
-// "anual" = plan anual (plan_id='anual'); habilita el modo avanzado de RouAI
-// (getRouAIGuidePlanMode → "advanced"). Ver `usePlan` PLAN_CONFIG.anual.
-const PLANES_VALIDOS = ["trial", "basico", "pro", "anual"];
+const PLANES_VALIDOS = ["trial", "starter", "growth", "pro", "business"];
 
 async function checkIsAdmin(userData, supabase) {
   if (!userData) return false;
-  // 1) allowlist por email (opcional, no es obligatorio)
-  if (userData.email && ADMIN_EMAILS.includes(userData.email)) return true;
-  // 2) rol global en tabla `user`, igual que /api/admin/owner-requests
   const userId = userData.userId ?? userData.user?.id ?? null;
   if (!userId || !supabase) return false;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("user")
     .select("role")
     .eq("id", userId)
     .maybeSingle();
+  if (error) {
+    console.error("[GET /api/admin/planes] No se pudo comprobar el rol:", error);
+    return false;
+  }
   return data?.role === "admin";
 }
 
@@ -35,15 +33,27 @@ export async function GET() {
     return NextResponse.json({ error: "No autorizado" }, { status: 403 });
   }
 
-  const { data, error } = await supabase
-    .from("plan_status")
-    .select("*")
-    .order("dias_restantes", { ascending: true, nullsFirst: false });
+  const [storesResult, pricesResult] = await Promise.all([
+    supabase
+      .from("plan_status")
+      .select("*")
+      .order("dias_restantes", { ascending: true, nullsFirst: false }),
+    supabase
+      .from("plan_prices")
+      .select(
+        "plan_id, billing_period, currency_code, amount, duration_days, discount_percent",
+      )
+      .eq("currency_code", "USD")
+      .eq("is_active", true),
+  ]);
 
-  if (error)
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  const error = storesResult.error ?? pricesResult.error;
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  return NextResponse.json({ data });
+  return NextResponse.json({
+    data: storesResult.data,
+    prices: pricesResult.data ?? [],
+  });
 }
 
 // ── POST: activar plan para una tienda ────────────────────────────────────────
@@ -69,12 +79,38 @@ export async function POST(request) {
     );
   }
 
-  const { data, error } = await supabase.rpc("activar_plan", {
-    p_sitio_uuid: body.sitio_uuid,
-    p_plan: body.plan,
-    p_admin_id: userData.userId,
-    p_notas: body.notas || null,
-  });
+  if (body.plan === "trial") {
+    return NextResponse.json(
+      {
+        error:
+          "La prueba gratuita se solicita una sola vez desde Welcome al crear la tienda.",
+      },
+      { status: 400 },
+    );
+  }
+
+  const billingPeriod =
+    body.plan === "trial" ? "trial" : body.billing_period;
+  if (
+    (body.plan === "trial" && body.billing_period !== "trial") ||
+    (body.plan !== "trial" &&
+      !["monthly", "yearly"].includes(billingPeriod))
+  ) {
+    return NextResponse.json(
+      { error: "Selecciona un período válido para el plan." },
+      { status: 400 },
+    );
+  }
+
+  const { data, error } = await supabase.rpc(
+    "admin_activate_store_subscription",
+    {
+      p_store_id: body.sitio_uuid,
+      p_plan_id: body.plan,
+      p_billing_period: billingPeriod,
+      p_notes: body.notas || null,
+    },
+  );
 
   if (error)
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -86,6 +86,13 @@ const STEPS = [
 ];
 
 const WELCOME_DRAFT_VERSION = "v1";
+const PLAN_LABELS = {
+  trial: "Prueba gratuita",
+  starter: "Starter",
+  growth: "Growth",
+  pro: "Pro",
+  business: "Business",
+};
 
 // ─── Partículas ───────────────────────────────────────────────────────────────
 
@@ -123,6 +130,7 @@ export function CrearClienteComponent({
   user,
   countries = [{ name: "Cuba", isoCode: "CU" }],
   requestedPlan = null,
+  requestedBillingPeriod = null,
   planSaveError = false,
 }) {
   const router = useRouter();
@@ -142,6 +150,11 @@ export function CrearClienteComponent({
   const [currentStep, setCurrentStep] = useState(0);
   const [slideDir, setSlideDir] = useState(1); // 1 = forward, -1 = backward
   const [focused, setFocused] = useState(null);
+  const [trialAvailable, setTrialAvailable] = useState(null);
+  const [trialStatusError, setTrialStatusError] = useState(null);
+  const [trialRequested, setTrialRequested] = useState(
+    requestedPlan === "trial",
+  );
   const hasRestoredDraft = useRef(false);
 
   // País por defecto: env var o, en ausencia, "CU" (producto principal).
@@ -174,6 +187,34 @@ export function CrearClienteComponent({
 
   const formValues = form.watch();
   const draftKey = user?.id || user?.user?.id;
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/user/request-owner")
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            data?.message || "No se pudo comprobar la prueba gratuita.",
+          );
+        }
+        if (!active) return;
+        setTrialAvailable(data.trial_available);
+        setTrialStatusError(data.trial_status_error ?? null);
+      })
+      .catch((error) => {
+        if (!active) return;
+        console.error("[welcome] No se pudo comprobar la elegibilidad del trial:", error);
+        setTrialStatusError(
+          "No se pudo comprobar si tu cuenta puede solicitar la prueba gratuita.",
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!draftKey || hasRestoredDraft.current) return;
@@ -348,6 +389,7 @@ export function CrearClienteComponent({
     fd.append("email", values.email);
     fd.append("cell", values.cell);
     fd.append("stock", values.stock);
+    fd.append("trial_requested", trialRequested ? "true" : "false");
 
     try {
       if (!isValidPhoneNumber(`+${values.cell}`))
@@ -770,8 +812,15 @@ export function CrearClienteComponent({
           {requestedPlan && (
             <p className="mb-3 text-sm text-muted-foreground">
               Plan seleccionado:{" "}
-              <span className="font-medium text-foreground">{requestedPlan}</span>
-              . La selección queda guardada como preferencia; la activación del plan se gestiona por separado.
+              <span className="font-medium text-foreground">
+                {PLAN_LABELS[requestedPlan] ?? requestedPlan}
+              </span>
+              {requestedBillingPeriod === "yearly"
+                ? " · anual, pago único USD"
+                : requestedBillingPeriod === "trial"
+                  ? " · prueba de 7 días"
+                  : " · mensual USD"}
+              . La selección es una preferencia y no inicia un cobro online.
             </p>
           )}
           {planSaveError && (
@@ -916,6 +965,49 @@ export function CrearClienteComponent({
                   {renderStep()}
                 </motion.div>
               </AnimatePresence>
+
+              {currentStep === STEPS.length - 1 && (
+                <div className="mt-6 rounded-xl border border-border bg-secondary/30 p-4">
+                  {trialAvailable === true ? (
+                    <label className="flex items-start gap-3 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={trialRequested}
+                        onChange={(event) =>
+                          setTrialRequested(event.target.checked)
+                        }
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                      />
+                      <span>
+                        <span className="block font-medium">
+                          Solicitar prueba gratuita de 7 días
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          Se activa al crear la tienda. Solo puedes solicitarla
+                          una vez por cuenta; al vencer, tendrás que contratar
+                          un plan para volver a vender.
+                        </span>
+                      </span>
+                    </label>
+                  ) : trialAvailable === false ? (
+                    <p className="text-sm text-muted-foreground">
+                      Esta cuenta ya solicitó su prueba gratuita. La tienda se
+                      creará sin un plan activo hasta que un administrador
+                      active un plan pagado.
+                    </p>
+                  ) : trialStatusError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {trialStatusError} Puedes crear la tienda sin la prueba
+                      y contactar al administrador para continuar.
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground" role="status">
+                      Comprobando si tu cuenta puede solicitar la prueba
+                      gratuita…
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Navegación */}
               <div className="flex items-center justify-between mt-10 pt-6 border-t border-border">

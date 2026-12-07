@@ -1,15 +1,40 @@
+import { hasValidBearerSecret } from "@/lib/cron-auth.mjs";
 import { NextResponse } from "next/server";
+import { getAdminClient } from "@/lib/server/supabase-admin";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { requireStoreAccess } from "@/lib/store-membership";
 import { fetchGAData } from "@/lib/ga-utils";
 
 export async function GET(request, { params }) {
   const tienda = (await params).tienda;
-  let supabase, user;
-  try {
-    ({ supabase, user } = await requireRouteUser());
-  } catch {
+  const authorization = request.headers.get("authorization");
+  const cronAuthorized = hasValidBearerSecret(
+    request,
+    process.env.ROUADMIN_GA_CRON_SECRET,
+  );
+
+  if (authorization && !cronAuthorized) {
     return NextResponse.json({ message: "No autenticado" }, { status: 401 });
+  }
+
+  let supabase;
+  let user;
+  if (cronAuthorized) {
+    try {
+      supabase = getAdminClient();
+    } catch (error) {
+      console.error("No se pudo inicializar el acceso de cron a Supabase:", error);
+      return NextResponse.json(
+        { message: "Acceso de servicio no configurado" },
+        { status: 500 },
+      );
+    }
+  } else {
+    try {
+      ({ supabase, user } = await requireRouteUser());
+    } catch {
+      return NextResponse.json({ message: "No autenticado" }, { status: 401 });
+    }
   }
 
   try {
@@ -23,14 +48,16 @@ export async function GET(request, { params }) {
       return NextResponse.json({ message: "Tienda no encontrada" }, { status: 404 });
     }
 
-    const access = await requireStoreAccess(
-      supabase,
-      user.id,
-      store.UUID,
-      "analytics",
-    );
-    if (!access.granted) {
-      return NextResponse.json({ message: access.message }, { status: access.status });
+    if (!cronAuthorized) {
+      const access = await requireStoreAccess(
+        supabase,
+        user.id,
+        store.UUID,
+        "analytics",
+      );
+      if (!access.granted) {
+        return NextResponse.json({ message: access.message }, { status: access.status });
+      }
     }
 
     const finishData = await fetchGAData(tienda);

@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import { ArrowRight, Coffee, Lock, Mail } from "lucide-react";
 import Link from "next/link";
-import { supabase } from "@/lib/supa";
+import { getSupabaseClient } from "@/lib/supabase";
+import { buildAuthCallbackUrl } from "@/lib/auth/auth-utils";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -16,20 +17,34 @@ export default function ForgotPassword() {
     setLoading(true);
     setMessage("");
     setError("");
-
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-      email,
-      { redirectTo: `${window.location.origin}/updatePassword` },
-    );
-
-    if (resetError) {
-      setError(resetError.message);
-    } else {
+    try {
+      const supabase = getSupabaseClient();
+      if (!supabase) throw new Error("Supabase no está disponible.");
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        {
+          redirectTo: buildAuthCallbackUrl(
+            window.location.origin,
+            "/updatePassword",
+            "recovery",
+          ),
+        },
+      );
+      if (resetError) throw resetError;
       setMessage(
         "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.",
       );
+    } catch (resetError) {
+      console.error(
+        "No se pudo solicitar la recuperación:",
+        resetError?.message || "Unknown error",
+      );
+      setError(
+        "No se pudo solicitar el enlace ahora. Comprueba tu conexión e inténtalo de nuevo.",
+      );
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
@@ -54,7 +69,7 @@ export default function ForgotPassword() {
           nueva contraseña.
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit} className="space-y-4">
           <label
             className="block text-sm font-medium text-foreground"
             htmlFor="email"
@@ -75,8 +90,16 @@ export default function ForgotPassword() {
             />
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
-          {message && <p className="text-sm text-emerald-600">{message}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {message && (
+            <p role="status" className="text-sm text-emerald-700">
+              {message}
+            </p>
+          )}
 
           <button
             type="submit"

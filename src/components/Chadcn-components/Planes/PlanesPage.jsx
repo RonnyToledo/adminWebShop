@@ -18,14 +18,27 @@ import axios from "axios";
 // ─── Icono por plan ───────────────────────────────────────────────────────────
 const PLAN_ICON = {
   trial: <Clock size={16} />,
-  basico: <Zap size={16} />,
+  starter: <Zap size={16} />,
+  growth: <Zap size={16} />,
   pro: <Crown size={16} />,
+  business: <Crown size={16} />,
 };
+
+function formatUsd(amount) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+}
 
 // ─── Card de un plan ─────────────────────────────────────────────────────────
 function PlanCard({
   planId,
   config,
+  prices,
+  billingPeriod,
   isCurrent,
   onActivar,
   loading,
@@ -33,6 +46,11 @@ function PlanCard({
   sitioUUID,
 }) {
   const isUnlimited = config.max_productos === -1;
+  const planPeriod = planId === "trial" ? "trial" : billingPeriod;
+  const price = prices.find(
+    (item) =>
+      item.plan_id === planId && item.billing_period === planPeriod,
+  );
 
   const features = [
     {
@@ -42,8 +60,14 @@ function PlanCard({
     { label: "Marketing y descuentos", active: config.marketing },
     { label: "Control de stock", active: config.stocks },
     { label: "Envíos a domicilio", active: config.domicilio },
-    { label: "Carrito de compras", active: config.carrito ?? true },
+    { label: "Carrito y pedidos", active: config.carrito ?? true },
+    { label: "Estadísticas básicas", active: config.analytics_basic },
+    { label: "Estadísticas avanzadas", active: config.analitycs },
+    { label: "Personalización básica", active: config.theme_basic },
+    { label: "Personalización avanzada", active: config.theme },
     { label: "Soporte prioritario", active: config.soporte_prioritario },
+    { label: "RouAI Sales", active: planId !== "trial" },
+    { label: "RouAI Guide", active: planId !== "trial" },
   ];
 
   return (
@@ -76,9 +100,17 @@ function PlanCard({
               {config.nombre}
             </p>
             <p className={`text-[11px] font-medium ${config.color}`}>
-              {planId === "trial"
-                ? "Gratis"
-                : `$${config.precio_mensual ?? "—"}/mes`}
+              {price
+                ? planId === "trial"
+                  ? "Prueba de 7 días · Gratis"
+                  : `${formatUsd(price.amount)} · ${
+                      billingPeriod === "yearly"
+                        ? "anual, pago único"
+                        : "mensual"
+                    }`
+                : planId === "trial"
+                  ? "Prueba de 7 días · Gratis"
+                  : "Precio USD no disponible"}
             </p>
           </div>
         </div>
@@ -109,7 +141,7 @@ function PlanCard({
       {/* Botón — solo en modo admin */}
       {adminMode && !isCurrent && (
         <button
-          onClick={() => onActivar(sitioUUID, planId)}
+          onClick={() => onActivar(sitioUUID, planId, planPeriod)}
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 text-xs py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 font-medium"
         >
@@ -122,10 +154,15 @@ function PlanCard({
 }
 
 // ─── Vista del usuario: su plan actual + barra de uso ────────────────────────
-function VistaUsuario({ productCount }) {
+function VistaUsuario({
+  productCount,
+  subscription,
+  subscriptionError,
+}) {
   const {
     plan,
     config,
+    billingPeriod,
     diasRestantes,
     vencido,
     productosActuales,
@@ -175,8 +212,24 @@ function VistaUsuario({ productCount }) {
             <p className={`text-lg font-medium ${config.color}`}>
               {config.nombre}
             </p>
+            <p className="text-xs text-muted-foreground">
+              {billingPeriod === "yearly"
+                ? "Anual · pago único"
+                : billingPeriod === "trial"
+                  ? "Prueba de 7 días"
+                  : "Mensual"}
+              {subscription?.price_amount != null &&
+                ` · ${formatUsd(subscription.price_amount)}`}
+            </p>
           </div>
         </div>
+
+        {subscriptionError && (
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-400">
+            No se pudo consultar la periodicidad de la suscripción. Contacta al
+            administrador si la información no coincide.
+          </p>
+        )}
         {diasRestantes !== null && (
           <div className="text-right">
             <p className="text-2xl font-medium text-foreground tabular-nums">
@@ -263,19 +316,54 @@ function VistaUsuario({ productCount }) {
 }
 
 // ─── Vista admin: gestión de planes de UNA tienda ────────────────────────────
-function VistaAdmin({ sitioUUID, planActual }) {
+function VistaAdmin({
+  sitioUUID,
+  planActual,
+  currentBillingPeriod,
+}) {
   const [loading, setLoading] = useState(false);
   const [notas, setNotas] = useState("");
+  const [billingPeriod, setBillingPeriod] = useState(
+    currentBillingPeriod === "yearly" ? "yearly" : "monthly",
+  );
+  const [prices, setPrices] = useState([]);
+  const [pricesError, setPricesError] = useState("");
 
-  const activarPlan = async (uuid, planId) => {
+  useEffect(() => {
+    setBillingPeriod(currentBillingPeriod === "yearly" ? "yearly" : "monthly");
+  }, [currentBillingPeriod]);
+
+  useEffect(() => {
+    let active = true;
+    axios
+      .get("/api/admin/planes")
+      .then(({ data }) => {
+        if (active) setPrices(data?.prices ?? []);
+      })
+      .catch((error) => {
+        if (active) {
+          setPricesError(
+            error?.response?.data?.error ??
+              error?.message ??
+              "No se pudieron cargar los precios USD.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activarPlan = async (uuid, planId, planPeriod) => {
     setLoading(true);
     const promise = axios.post("/api/admin/planes", {
       sitio_uuid: uuid,
       plan: planId,
+      billing_period: planPeriod,
       notas: notas || undefined,
     });
     toast.promise(promise, {
-      loading: `Activando plan ${PLAN_CONFIG[planId]?.nombre}...`,
+      loading: `Activando ${PLAN_CONFIG[planId]?.nombre} (${planPeriod})...`,
       success: () => {
         setLoading(false);
         return "Plan activado correctamente";
@@ -283,10 +371,9 @@ function VistaAdmin({ sitioUUID, planActual }) {
       error: (err) => {
         setLoading(false);
         return (
-          "Error",
-          {
-            description: err?.response?.data?.error ?? err?.message,
-          }
+          err?.response?.data?.error ??
+          err?.message ??
+          "No se pudo activar el plan."
         );
       },
     });
@@ -294,6 +381,23 @@ function VistaAdmin({ sitioUUID, planActual }) {
 
   return (
     <div className="space-y-5">
+      {pricesError && (
+        <p role="alert" className="text-sm text-destructive">
+          {pricesError}
+        </p>
+      )}
+      <label className="block space-y-1.5 text-xs text-muted-foreground">
+        <span>Periodicidad para planes comerciales</span>
+        <select
+          value={billingPeriod}
+          onChange={(event) => setBillingPeriod(event.target.value)}
+          className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground sm:max-w-xs"
+        >
+          <option value="monthly">Mensual</option>
+          <option value="yearly">Anual · pago único</option>
+        </select>
+      </label>
+
       {/* Notas opcionales */}
       <div className="space-y-1.5">
         <label className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
@@ -315,7 +419,13 @@ function VistaAdmin({ sitioUUID, planActual }) {
             key={planId}
             planId={planId}
             config={config}
-            isCurrent={planActual === planId}
+            prices={prices}
+            billingPeriod={billingPeriod}
+            isCurrent={
+              planActual === planId &&
+              currentBillingPeriod ===
+                (planId === "trial" ? "trial" : billingPeriod)
+            }
             onActivar={activarPlan}
             loading={loading}
             adminMode
@@ -334,7 +444,7 @@ export default function PlanesPage({
   initialData,
 }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const { plan } = usePlan();
+  const { plan, billingPeriod } = usePlan();
 
   useEffect(() => {
     if (!initialData) return;
@@ -369,9 +479,14 @@ export default function PlanesPage({
         <VistaAdmin
           sitioUUID={sitioUUID ?? webshop?.store?.UUID}
           planActual={plan}
+          currentBillingPeriod={billingPeriod}
         />
       ) : (
-        <VistaUsuario productCount={initialData?.productCount} />
+        <VistaUsuario
+          productCount={initialData?.productCount}
+          subscription={initialData?.subscription}
+          subscriptionError={initialData?.subscriptionError}
+        />
       )}
     </div>
   );

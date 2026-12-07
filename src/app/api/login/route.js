@@ -9,6 +9,11 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { mapStore } from "@/lib/schema-compat";
+import {
+  buildAuthCallbackUrl,
+  classifySignInError,
+  isTransientAuthError,
+} from "@/lib/auth/auth-utils";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -48,6 +53,21 @@ const ERRORS = {
     code: "BAD_CREDENTIALS",
     message: "Email o contraseña incorrectos",
     status: 401,
+  },
+  EMAIL_NOT_CONFIRMED: {
+    code: "EMAIL_NOT_CONFIRMED",
+    message: "Confirma tu correo para iniciar sesión.",
+    status: 403,
+  },
+  ACCOUNT_DISABLED: {
+    code: "ACCOUNT_DISABLED",
+    message: "Esta cuenta está deshabilitada. Contacta con soporte.",
+    status: 403,
+  },
+  AUTH_TEMPORARY_ERROR: {
+    code: "AUTH_TEMPORARY_ERROR",
+    message: "No se pudo conectar con el servicio de autenticación. Inténtalo de nuevo.",
+    status: 503,
   },
   MISSING_FIELDS: {
     code: "MISSING_FIELDS",
@@ -107,17 +127,6 @@ function isInvalidSessionError(error) {
     message.includes("invalid jwt") ||
     message.includes("jwt expired") ||
     message.includes("session not found")
-  );
-}
-
-function isTransientAuthError(error) {
-  const message = error?.message?.toLowerCase?.() ?? "";
-
-  return (
-    message.includes("timeout") ||
-    message.includes("network") ||
-    message.includes("failed to fetch") ||
-    message.includes("fetch failed")
   );
 }
 
@@ -217,10 +226,11 @@ export async function POST(request) {
     const body = await request.json().catch(() => null);
     if (!body?.email || !body?.password) return errorResponse("MISSING_FIELDS");
 
-    const { email, password } = body;
+    const email = String(body.email).trim().toLowerCase();
+    const { password } = body;
 
     // Rate limit por IP+email para mitigar fuerza bruta
-    const rateKey = `${clientIp(request)}:${String(email).toLowerCase()}`;
+    const rateKey = `${clientIp(request)}:${email}`;
     if (!rateLimitFor(rateKey)) {
       return NextResponse.json(
         {
@@ -236,7 +246,10 @@ export async function POST(request) {
     // 1. Autenticar
     const { data: authData, error: authError } =
       await supabase.auth.signInWithPassword({ email, password });
-    if (authError || !authData.user) return errorResponse("BAD_CREDENTIALS");
+    if (authError) {
+      return errorResponse(classifySignInError(authError));
+    }
+    if (!authData.user) return errorResponse("BAD_CREDENTIALS");
 
     // 2. Consultar tienda asociada
     const { data: sitioRow, error: sitioError } = await supabase
@@ -280,33 +293,90 @@ export async function PUT(request) {
     const body = await request.json().catch(() => null);
     if (!body?.email || !body?.password) return errorResponse("MISSING_FIELDS");
 
-    const { email, password, metadata } = body;
-    if (
-      metadata?.requested_plan &&
-      !/^[a-z0-9_-]{1,40}$/i.test(metadata.requested_plan)
-    ) {
+    const email = String(body.email).trim().toLowerCase();
+    const { password } = body;
+    const metadata = body.metadata && typeof body.metadata === "object"
+      ? body.metadata
+      : {};
+    const plans = new Set(["trial", "starter", "growth", "pro", "business"]);
+    const rawRequestedPlan = String(metadata.requested_plan ?? "");
+    const requestedPlan =
+      rawRequestedPlan === "basico"
+        ? "starter"
+        : rawRequestedPlan === "anual"
+          ? "pro"
+          : rawRequestedPlan;
+    const requestedBillingPeriod = String(
+      metadata.requested_billing_period ?? "",
+    );
+
+    if (requestedPlan && !plans.has(requestedPlan)) {
       return NextResponse.json(
         { error: true, code: "INVALID_PLAN", message: "Plan inválido" },
         { status: 400 },
       );
     }
+    if (
+      requestedBillingPeriod &&
+      !["trial", "monthly", "yearly"].includes(requestedBillingPeriod)
+    ) {
+      return NextResponse.json(
+        {
+          error: true,
+          code: "INVALID_BILLING_PERIOD",
+          message: "Período de facturación inválido",
+        },
+        { status: 400 },
+      );
+    }
+
+    const safeMetadata = {
+      ...(typeof metadata.full_name === "string"
+        ? { full_name: metadata.full_name.trim().slice(0, 120) }
+        : {}),
+      ...(requestedPlan ? { requested_plan: requestedPlan } : {}),
+      ...(requestedBillingPeriod
+        ? { requested_billing_period: requestedBillingPeriod }
+        : {}),
+    };
+    const next = new URLSearchParams({
+      ...(requestedPlan ? { plan: requestedPlan } : {}),
+      ...(requestedBillingPeriod
+        ? { billing_period: requestedBillingPeriod }
+        : {}),
+    }).toString();
+    const nextPath = next ? `/welcome?${next}` : "/welcome";
     const supabase = await makeClient();
 
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: metadata || {} },
+      options: {
+        emailRedirectTo: buildAuthCallbackUrl(
+          new URL(request.url).origin,
+          nextPath,
+          "signup",
+        ),
+        data: safeMetadata,
+      },
     });
 
     if (error) {
       return NextResponse.json(
-        { error: true, code: "SIGNUP_ERROR", message: error.message },
+        {
+          error: true,
+          code: "SIGNUP_ERROR",
+          message:
+            "No se pudo iniciar el registro. Revisa los datos e inténtalo de nuevo.",
+        },
         { status: 400 },
       );
     }
 
     return NextResponse.json({
-      message: "Registro exitoso",
+      message: data.session
+        ? "Registro completado"
+        : "Te hemos enviado un correo de verificación. Abre el enlace que recibiste para activar tu cuenta.",
       userId: data.user?.id,
       user: data.user,
       session: data.session,

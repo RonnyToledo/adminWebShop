@@ -315,7 +315,7 @@ export default function UpdatePassword() {
           </AnimatePresence>
 
           {/* Formulario */}
-          <form onSubmit={handleUpdate} className="space-y-5">
+          <form method="post" onSubmit={handleUpdate} className="space-y-5">
             {/* Nueva contraseña */}
             <div className="space-y-2">
               <label

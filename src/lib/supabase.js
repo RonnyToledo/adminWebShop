@@ -3,6 +3,7 @@
 
 import { createBrowserClient } from "@supabase/ssr";
 import { monitoringFetch } from "@/lib/monitoring/capture";
+import { buildAuthCallbackUrl } from "@/lib/auth/auth-utils";
 
 // Singleton: evita instanciar múltiples GoTrueClient en el browser (HMR safe)
 let _browserClient = null;
@@ -46,11 +47,16 @@ export const authService = {
     const res = await fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
       credentials: "include",
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Error al iniciar sesión");
+    if (!res.ok) {
+      throw Object.assign(
+        new Error(data.message || "Error al iniciar sesión"),
+        { code: data.code, status: res.status },
+      );
+    }
     return data;
   },
 
@@ -59,27 +65,35 @@ export const authService = {
     const supabase = getSupabaseClient();
     if (!supabase) throw new Error("Supabase no está disponible");
 
-    const redirectUrl = new URL("/auth/callback", window.location.origin);
-    redirectUrl.searchParams.set("next", next);
+    const redirectUrl = buildAuthCallbackUrl(
+      window.location.origin,
+      next,
+      "oauth",
+    );
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: redirectUrl.toString() },
+      options: { redirectTo: redirectUrl },
     });
 
     if (error) throw error;
   },
 
   /** Registrarse */
-  async signUp(email, password, metadata = {}) {
-    const res = await fetch("/api/login", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, metadata }),
-      credentials: "include",
+  async signUp(email, password, metadata = {}, next = "/welcome") {
+    const supabase = getSupabaseClient();
+    if (!supabase) throw new Error("Supabase no está disponible");
+    return supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: {
+        emailRedirectTo: buildAuthCallbackUrl(
+          window.location.origin,
+          next,
+          "signup",
+        ),
+        data: metadata,
+      },
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.message || "Error al registrarse");
-    return data;
   },
 
   /** Cerrar sesión */

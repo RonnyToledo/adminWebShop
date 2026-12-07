@@ -54,6 +54,7 @@ export async function proxy(req) {
     "/createAccount",
     "/forgotPassword",
     "/auth/callback",
+    "/auth/verification",
     "/api/login",
     "/api/logout",
   ];

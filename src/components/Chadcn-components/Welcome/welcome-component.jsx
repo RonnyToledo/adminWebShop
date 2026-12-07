@@ -50,6 +50,14 @@ const ROLE_LABELS = {
   support: "Soporte",
 };
 
+const PLAN_LABELS = {
+  trial: "Prueba gratuita",
+  starter: "Starter",
+  growth: "Growth",
+  pro: "Pro",
+  business: "Business",
+};
+
 function OwnerOnboardingProgress({ step, status }) {
   const stages = [
     "Cuenta creada",
@@ -115,6 +123,7 @@ function OwnerOnboardingProgress({ step, status }) {
 export default function WelcomeComponent({
   user,
   requestedPlan,
+  requestedBillingPeriod,
   planSaveError = false,
 }) {
   const [ownerRequest, setOwnerRequest] = useState(null); // última solicitud de tienda propia
@@ -125,6 +134,11 @@ export default function WelcomeComponent({
   const [actioningInvite, setActioningInvite] = useState(null); // id del invite en acción
   const [error, setError] = useState(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [trialAvailable, setTrialAvailable] = useState(null);
+  const [trialStatusError, setTrialStatusError] = useState(null);
+  const [trialRequested, setTrialRequested] = useState(
+    requestedPlan === "trial",
+  );
 
   // ─── carga inicial ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -157,6 +171,8 @@ export default function WelcomeComponent({
           );
           setOwnerRequest(sorted[0]);
         }
+        setTrialAvailable(reqData.trial_available);
+        setTrialStatusError(reqData.trial_status_error ?? null);
 
         if (invData.invites) {
           setPendingInvites(invData.invites);
@@ -188,6 +204,9 @@ export default function WelcomeComponent({
           country: formData.get("country"),
           provincia: formData.get("provincia"),
           phone: formData.get("phone"),
+          requested_plan: requestedPlan,
+          requested_billing_period: requestedBillingPeriod,
+          trial_requested: trialRequested,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -199,6 +218,9 @@ export default function WelcomeComponent({
         id: data.request_id,
         status: "pending",
         created_at: new Date().toISOString(),
+        requested_plan: requestedPlan,
+        requested_billing_period: requestedBillingPeriod,
+        trial_requested: trialRequested,
       });
       setShowOwnerRequestForm(false);
       toast.success("Solicitud enviada", {
@@ -331,8 +353,16 @@ export default function WelcomeComponent({
         {requestedPlan && (
           <div className="rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-300">
             Plan seleccionado:{" "}
-            <span className="font-semibold text-white">{requestedPlan}</span>
-            . Se conserva mientras el administrador revisa la aprobación manual del propietario.
+            <span className="font-semibold text-white">
+              {PLAN_LABELS[requestedPlan] ?? requestedPlan}
+            </span>
+            {requestedBillingPeriod === "yearly"
+              ? " · anual, pago único"
+              : requestedBillingPeriod === "trial"
+                ? " · prueba de 7 días"
+                : " · mensual"}
+            . La selección se envía al administrador como preferencia; no se
+            procesa un cobro online.
           </div>
         )}
         {planSaveError && (
@@ -443,6 +473,11 @@ export default function WelcomeComponent({
                 step={ownerProgressStep}
                 status={ownerRequest.status}
               />
+              {ownerRequest.trial_requested && (
+                <p className="mt-2 text-xs text-slate-600">
+                  También solicitaste la prueba gratuita de 7 días.
+                </p>
+              )}
               {statusInfo.action && (
                 <Link href={statusInfo.action.href}>
                   <button className="mt-2 px-4 py-1.5 bg-green-600 text-white text-xs font-medium rounded-lg hover:bg-green-700 transition-colors">
@@ -562,6 +597,38 @@ export default function WelcomeComponent({
                       className="w-full rounded-lg border border-white/15 bg-slate-950/30 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     />
                   </label>
+                  {trialAvailable === true && (
+                    <label className="flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-xs text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={trialRequested}
+                        onChange={(event) =>
+                          setTrialRequested(event.target.checked)
+                        }
+                        className="mt-0.5 h-4 w-4 accent-primary"
+                      />
+                      <span>
+                        <span className="block font-medium text-white">
+                          Solicitar prueba gratuita de 7 días
+                        </span>
+                        <span className="mt-1 block text-slate-300">
+                          Se activa cuando se apruebe y cree tu tienda. Solo
+                          puedes solicitarla una vez por cuenta.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                  {trialAvailable === false && (
+                    <p className="text-xs text-slate-400">
+                      Esta cuenta ya solicitó su prueba gratuita.
+                    </p>
+                  )}
+                  {trialStatusError && (
+                    <p role="alert" className="text-xs text-amber-300">
+                      {trialStatusError} Puedes enviar la solicitud sin prueba
+                      y contactar al administrador para continuar.
+                    </p>
+                  )}
                   <div className="flex gap-2 pt-1">
                     <button
                       type="button"
@@ -588,7 +655,10 @@ export default function WelcomeComponent({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setShowOwnerRequestForm(true)}
+                  onClick={() => {
+                    setTrialRequested(requestedPlan === "trial");
+                    setShowOwnerRequestForm(true);
+                  }}
                   aria-expanded={showOwnerRequestForm}
                   aria-controls="owner-request-form"
                   disabled={submitting}

@@ -8,7 +8,13 @@ import WelcomeComponent from "@/components/Chadcn-components/Welcome/welcome-com
 import MembershipsComponent from "@/components/Chadcn-components/Welcome/memberships-component";
 import { CrearClienteComponent } from "@/components/Chadcn-components/Welcome/crear-cliente";
 
-const isValidPlanId = (value) => /^[a-z0-9_-]{1,40}$/i.test(value || "");
+const normalizePlanId = (value) => {
+  const canonical =
+    value === "basico" ? "starter" : value === "anual" ? "pro" : value;
+  return ["trial", "starter", "growth", "pro", "business"].includes(canonical)
+    ? canonical
+    : null;
+};
 
 export default async function page({ searchParams }) {
   const base = process.env.NEXT_PUBLIC_BASE_URL ?? "";
@@ -21,11 +27,17 @@ export default async function page({ searchParams }) {
   const { data } = await fetchStoreAccessData(userData.userId);
   const queryPlan = params?.plan;
   const savedPlan = userData.user?.user_metadata?.requested_plan;
-  const requestedPlan = isValidPlanId(savedPlan)
-    ? savedPlan
-    : isValidPlanId(queryPlan)
-      ? queryPlan
-      : null;
+  const requestedPlan = normalizePlanId(savedPlan) ?? normalizePlanId(queryPlan);
+  const requestedPeriod =
+    userData.user?.user_metadata?.requested_billing_period ??
+    params?.billing_period;
+  const requestedBillingPeriod = requestedPlan
+    ? requestedPlan === "trial"
+      ? "trial"
+      : requestedPeriod === "yearly" || queryPlan === "anual"
+        ? "yearly"
+        : "monthly"
+    : null;
 
   // Los usuarios con el onboarding completado vuelven al dashboard.
   // Onboarding completo = rol global elevado (manager/admin) O rol de tienda
@@ -60,6 +72,7 @@ export default async function page({ searchParams }) {
         user={data?.user ?? null}
         countries={countries}
         requestedPlan={requestedPlan}
+        requestedBillingPeriod={requestedBillingPeriod}
         planSaveError={params?.plan_save_error === "1"}
       />
     );
@@ -92,6 +105,7 @@ export default async function page({ searchParams }) {
     <WelcomeComponent
       user={data?.user ?? null}
       requestedPlan={requestedPlan}
+      requestedBillingPeriod={requestedBillingPeriod}
       planSaveError={params?.plan_save_error === "1"}
     />
   );

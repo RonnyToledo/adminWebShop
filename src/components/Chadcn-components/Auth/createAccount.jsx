@@ -2,10 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authService } from "@/lib/supabase";
+import { authService, getSupabaseClient } from "@/lib/supabase";
+import {
+  buildAuthCallbackUrl,
+  isTransientAuthError,
+} from "@/lib/auth/auth-utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
-import axios from "axios";
 import { Eye, EyeOff, Check, X, User, Mail, Lock } from "lucide-react";
 import Link from "next/link";
 import { AuthShell, UnderlineField } from "../Auth/AuthKit";
@@ -44,6 +47,30 @@ const validatePassword = (pw) => {
   return null;
 };
 
+function getSafeAuthErrorDetails(error) {
+  const message =
+    typeof error?.message === "string"
+      ? error.message
+          .replace(
+            /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi,
+            "[redacted email]",
+          )
+          .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+          .replace(
+            /\b(password|token|secret|api[_-]?key)\b\s*[:=]\s*\S+/gi,
+            "$1=[redacted]",
+          )
+          .slice(0, 240)
+      : "Unknown error";
+
+  return {
+    name: typeof error?.name === "string" ? error.name : "UnknownError",
+    status: Number.isInteger(error?.status) ? error.status : null,
+    code: typeof error?.code === "string" ? error.code : null,
+    message,
+  };
+}
+
 export default function CreateAccount() {
   const router = useRouter();
 
@@ -51,18 +78,24 @@ export default function CreateAccount() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [signupError, setSignupError] = useState("");
   const [requestedPlan, setRequestedPlan] = useState("");
+  const [requestedBillingPeriod, setRequestedBillingPeriod] = useState("");
 
   // Reglas de contraseña en tiempo real
   const pwRules = PW_RULES.map((r) => ({ ...r, ok: r.test(password) }));
   const pwStarted = password.length > 0;
 
   const nextPath = requestedPlan
-    ? `/welcome?plan=${encodeURIComponent(requestedPlan)}`
+    ? `/welcome?${new URLSearchParams({
+        plan: requestedPlan,
+        billing_period: requestedBillingPeriod,
+      }).toString()}`
     : "/welcome";
 
   useEffect(() => {
@@ -72,63 +105,103 @@ export default function CreateAccount() {
   }, [router]);
 
   useEffect(() => {
-    const plan = new URLSearchParams(window.location.search).get("plan") || "";
-    if (/^[a-z0-9_-]{1,40}$/i.test(plan)) setRequestedPlan(plan);
+    const params = new URLSearchParams(window.location.search);
+    const plan = params.get("plan") || "";
+    const billingPeriod = params.get("billing_period") || "";
+    if (!/^[a-z0-9_-]{1,40}$/i.test(plan)) return;
+
+    const canonicalPlan =
+      plan === "basico" ? "starter" : plan === "anual" ? "pro" : plan;
+    const validPeriod =
+      canonicalPlan === "trial"
+        ? "trial"
+        : billingPeriod === "yearly"
+          ? "yearly"
+          : "monthly";
+
+    setRequestedPlan(canonicalPlan);
+    setRequestedBillingPeriod(validPeriod);
   }, []);
 
   const performSignup = async () => {
-    if (!email) throw new Error("Ingresa un email válido.");
-    if (!name || name.trim().length < 2) throw new Error("Ingresa tu nombre.");
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
+      throw new Error("Ingresa un correo electrónico válido.");
+    }
+    if (!name || name.trim().length < 2) {
+      throw new Error("Ingresa tu nombre completo.");
+    }
     const pwErr = validatePassword(password);
     if (pwErr) throw new Error(pwErr);
+    if (password !== confirmPassword) {
+      throw new Error("Las contraseñas no coinciden.");
+    }
     if (!acceptTerms)
       throw new Error("Debes aceptar la política y los términos.");
 
-    const res = await axios.put("/api/login", {
-      email,
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      throw new Error("El servicio de autenticación no está disponible.");
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: normalizedEmail,
       password,
-      metadata: {
-        full_name: name.trim(),
-        ...(requestedPlan ? { requested_plan: requestedPlan } : {}),
+      options: {
+        emailRedirectTo: buildAuthCallbackUrl(
+          window.location.origin,
+          nextPath,
+          "signup",
+        ),
+        data: {
+          full_name: name.trim(),
+          ...(requestedPlan ? { requested_plan: requestedPlan } : {}),
+          ...(requestedBillingPeriod
+            ? { requested_billing_period: requestedBillingPeriod }
+            : {}),
+        },
       },
     });
-
-    if (!res?.data) throw new Error("No se recibió respuesta del servidor.");
-    return res;
+    if (error) throw error;
+    return data;
   };
 
   const handleSignup = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setSignupError("");
     try {
-      const response = await toast.promise(performSignup(), {
-        loading: "Creando cuenta...",
-        success: (res) => ({
-          message: "Cuenta creada",
-          description: res?.data?.message ?? "Cuenta creada correctamente.",
-        }),
-        error: (err) => {
-          console.error("Signup error:", err);
-          return {
-            message: "Error al crear cuenta",
-            description:
-              err.response?.data?.message ||
-              err.message ||
-              "Error al crear la cuenta.",
-          };
-        },
-      });
-
-      if (response?.data?.session) {
-        // Navegación dura: sustituye el DOM viejo (sesión anterior) por la
-        // pantalla de bienvenida con la sesión recién creada.
+      const data = await performSignup();
+      if (data?.session) {
         window.location.assign(nextPath);
+      } else if (data?.user?.identities?.length === 0) {
+        setSignupError(
+          "No se pudo iniciar un nuevo registro. Si ya tienes una cuenta, inicia sesión con el método que utilizaste anteriormente.",
+        );
       } else {
-        // Sin sesión = falta confirmar el correo → pedimos el código
         setStep("verify");
       }
     } catch (error) {
-      console.error("Signup error:", error);
+      console.warn(
+        "[auth/signup] SDK error",
+        JSON.stringify(getSafeAuthErrorDetails(error)),
+      );
+      if (isTransientAuthError(error)) {
+        setSignupError(
+          "El servicio de autenticación no respondió a tiempo. No podemos confirmar si el registro se completó. Antes de volver a registrarte, intenta iniciar sesión; si tu cuenta quedó pendiente, podrás reenviar el enlace.",
+        );
+      } else {
+        setSignupError(
+          error instanceof Error &&
+            (/^(Ingresa|Debes|Las contraseñas|Mínimo|Una letra|Un carácter)/.test(
+              error.message,
+            ) ||
+              error.message ===
+                "El servicio de autenticación no está disponible.")
+            ? error.message
+            : "No se pudo iniciar el registro. Revisa los datos e inténtalo de nuevo.",
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -148,8 +221,8 @@ export default function CreateAccount() {
 
   return (
     <AuthShell
-      greeting={step === "form" ? "Hola," : "Casi listo,"}
-      title={step === "form" ? "Sign Up!" : "Verifica tu correo"}
+      greeting={step === "form" ? "Bienvenido a RouAdmin" : "Un paso más"}
+      title={step === "form" ? "Crear cuenta" : "Verifica tu correo"}
     >
       {step === "verify" ? (
         <VerifyStep
@@ -159,11 +232,18 @@ export default function CreateAccount() {
         />
       ) : (
         <>
-          <form onSubmit={handleSignup} className="space-y-5" noValidate>
+          <form
+            method="post"
+            onSubmit={handleSignup}
+            className="space-y-5"
+            noValidate
+          >
             <UnderlineField
               id="name"
-              label="Nombre"
+              label="Nombre completo"
               icon={User}
+              autoComplete="name"
+              required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Tu nombre"
@@ -175,6 +255,8 @@ export default function CreateAccount() {
               label="Email"
               icon={Mail}
               type="email"
+              autoComplete="email"
+              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="correo@ejemplo.com"
@@ -187,9 +269,11 @@ export default function CreateAccount() {
                 label="Contraseña"
                 icon={Lock}
                 type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
+                placeholder="Crea una contraseña"
                 right={
                   <button
                     type="button"
@@ -203,6 +287,23 @@ export default function CreateAccount() {
                   </button>
                 }
               />
+              <div className="mt-4">
+                <UnderlineField
+                  id="confirmPassword"
+                  label="Confirmar contraseña"
+                  icon={Lock}
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repite tu contraseña"
+                  valid={
+                    confirmPassword.length > 0 &&
+                    password === confirmPassword
+                  }
+                />
+              </div>
 
               {/* Indicador de reglas en tiempo real */}
               <AnimatePresence>
@@ -246,35 +347,37 @@ export default function CreateAccount() {
             </div>
 
             {/* Términos */}
-            <label className="flex items-center gap-2 cursor-pointer select-none pt-1">
-              <button
-                type="button"
-                onClick={() => setAcceptTerms((v) => !v)}
-                className={`w-4 h-4 rounded-full flex items-center justify-center transition-all duration-200 shrink-0 ${
-                  acceptTerms
-                    ? "bg-slate-700 border-slate-500"
-                    : "bg-slate-200 border border-border"
-                }`}
-                aria-pressed={acceptTerms}
-                aria-label="Aceptar términos"
-              >
-                <AnimatePresence>
-                  {acceptTerms && (
-                    <motion.span
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      exit={{ scale: 0 }}
-                      transition={{ duration: 0.15 }}
-                    >
-                      <Check size={10} className="text-primary-foreground" />
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </button>
-              <span className="text-xs text-muted-foreground">
-                Acepto la política y los términos
+            <label className="flex items-start gap-2 cursor-pointer select-none pt-1 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                required
+                checked={acceptTerms}
+                onChange={(event) => setAcceptTerms(event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-primary"
+              />
+              <span>
+                Acepto la{" "}
+                <Link
+                  href="/conditions-of-service"
+                  className="underline underline-offset-2 hover:text-primary"
+                >
+                  política de privacidad
+                </Link>{" "}
+                y las{" "}
+                <Link
+                  href="/teams-of-service"
+                  className="underline underline-offset-2 hover:text-primary"
+                >
+                  condiciones del servicio
+                </Link>
               </span>
             </label>
+
+            {signupError && (
+              <p role="alert" className="text-sm text-destructive">
+                {signupError}
+              </p>
+            )}
 
             {/* Submit */}
             <motion.button
@@ -315,7 +418,7 @@ export default function CreateAccount() {
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                   >
-                    Sign up
+                    Crear cuenta
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -330,21 +433,21 @@ export default function CreateAccount() {
               type="button"
               onClick={handleGoogleLogin}
               disabled={loading || loadingGoogle}
-              aria-label="Google"
-              className="w-10 h-10 rounded-full bg-[#EA4335] text-white flex items-center justify-center shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label="Continuar con Google"
+              className="w-full min-h-11 rounded-full border border-border bg-background text-foreground flex items-center justify-center gap-2 text-sm font-medium shadow-sm hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               {loadingGoogle ? (
-                <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                <span className="w-4 h-4 rounded-full border-2 border-border border-t-primary animate-spin" />
               ) : (
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M21.35 11.1H12v3.2h5.35c-.5 2.4-2.55 3.7-5.35 3.7-3.25 0-5.9-2.65-5.9-5.9s2.65-5.9 5.9-5.9c1.45 0 2.75.5 3.8 1.5L18.1 5.3C16.45 3.85 14.35 3 12 3 6.95 3 3 6.95 3 12s3.95 9 9 9c4.45 0 8.5-3.25 8.5-9 0-.45-.05-.9-.15-1.4z" />
-                </svg>
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="font-bold text-base text-[#4285F4]"
+                  >
+                    G
+                  </span>
+                  Continuar con Google
+                </>
               )}
             </motion.button>
           </div>

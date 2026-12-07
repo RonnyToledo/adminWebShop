@@ -163,13 +163,23 @@ export async function POST(request) {
 
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }
 
     const data = await request.formData();
+    const storeId = String(data.get("UID") ?? "").trim();
+    const access = await requireStoreAccess(supabase, user.id, storeId, "write");
+    if (!access.granted) {
+      return NextResponse.json(
+        { message: access.message },
+        { status: access.status },
+      );
+    }
+
     const caracteristicas = parseFormJSON(data, "caracteristicas", []);
     if (!Array.isArray(caracteristicas)) {
       return NextResponse.json(

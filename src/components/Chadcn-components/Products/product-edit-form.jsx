@@ -79,6 +79,7 @@ export function ProductEditForm({
   const [mode, setMode] = useState(hasAdvancedData ? "detallado" : "rapido");
   const [showAdvanced, setShowAdvanced] = useState(hasAdvancedData);
   const [improvingDescription, setImprovingDescription] = useState(false);
+  const [currencyChanged, setCurrencyChanged] = useState(false);
 
   // ── Helpers de actualización ──────────────────────────────────────────────
   const update = (field, value) =>
@@ -91,6 +92,21 @@ export function ProductEditForm({
         v.default_variant ? { ...v, ...patch } : v,
       ),
     }));
+
+  const handleCurrencyChange = (currencyId) => {
+    if (String(currencyId) === String(product.default_moneda)) return;
+
+    onProductChange((prev) => ({
+      ...prev,
+      default_moneda: currencyId,
+      product_variants: (prev.product_variants ?? []).map((variant) => ({
+        ...variant,
+        old_price: null,
+        oldPrice: null,
+      })),
+    }));
+    setCurrencyChanged(true);
+  };
 
   async function improveDescription() {
     if (!product.title?.trim()) {
@@ -279,7 +295,7 @@ export function ProductEditForm({
         embalaje={defaultVariant?.embalaje ?? 0}
         onTitleChange={(v) => update("title", v)}
         onCategoryChange={(v) => update("caja", v)}
-        onCurrencyChange={(v) => update("default_moneda", v)}
+        onCurrencyChange={handleCurrencyChange}
         onPriceCompraChange={(v) => updateDefaultVariant({ priceCompra: v })}
         onEmbajajeChange={(v) => updateDefaultVariant({ embalaje: v })}
         onStockChange={(v) => updateDefaultVariant({ stock: v })}
@@ -297,6 +313,15 @@ export function ProductEditForm({
         onImageSelect={handleMainImageSelect}
         onCreateCategory={onCreateCategory}
       />
+      {currencyChanged && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          Se conservan los importes, pero se eliminaron los precios anteriores
+          porque pertenecían a otra moneda. Revisa los precios antes de guardar.
+        </p>
+      )}
 
       {/* ── Secciones de información ── */}
       <SectionCard

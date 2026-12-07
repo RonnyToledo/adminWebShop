@@ -1,69 +1,128 @@
 import { NextResponse } from "next/server";
 import { createServerSupabase } from "@/lib/supabase-server";
+import { safeAuthRedirect } from "@/lib/auth/auth-utils";
 
-const SAFE_ORIGINS = [
-  "http://localhost:4001",
-  "http://localhost:3000",
-  "https://adminwebshop.vercel.app",
-  "https://www.adminwebshop.vercel.app",
-];
+function getVerificationReason(code, description) {
+  const detail = `${code ?? ""} ${description ?? ""}`.toLowerCase();
+  if (/expired|otp_expired|token_expired/.test(detail)) return "expired";
+  if (/invalid|already used|flow_state_expired/.test(detail)) return "invalid";
+  return "failed";
+}
 
-function isSafeRedirect(value) {
-  if (!value || value.startsWith("//")) return "/";
+function redirectToLogin(requestUrl, next) {
+  const loginUrl = new URL("/login", requestUrl.origin);
+  loginUrl.searchParams.set("error", "oauth");
+  loginUrl.searchParams.set("next", next);
+  return NextResponse.redirect(loginUrl);
+}
 
-  if (value.startsWith("/")) {
-    return value;
-  }
-
-  try {
-    const url = new URL(value);
-    const isAllowedOrigin = SAFE_ORIGINS.includes(url.origin);
-    return isAllowedOrigin ? url.pathname + url.search : "/";
-  } catch {
-    return "/";
-  }
+function redirectToVerification(requestUrl, next, flow, reason) {
+  const verificationUrl = new URL("/auth/verification", requestUrl.origin);
+  verificationUrl.searchParams.set("status", "error");
+  verificationUrl.searchParams.set("flow", flow);
+  verificationUrl.searchParams.set("reason", reason);
+  verificationUrl.searchParams.set("next", next);
+  return NextResponse.redirect(verificationUrl);
 }
 
 export async function GET(request) {
   const requestUrl = new URL(request.url);
-  const code = requestUrl.searchParams.get("code");
-  const next = isSafeRedirect(requestUrl.searchParams.get("next"));
+  const requestedFlow = requestUrl.searchParams.get("flow");
+  const flow = ["oauth", "signup", "recovery"].includes(requestedFlow)
+    ? requestedFlow
+    : "oauth";
+  const next = safeAuthRedirect(
+    requestUrl.searchParams.get("next"),
+    flow === "oauth" ? "/" : "/welcome",
+  );
+  const providerError =
+    requestUrl.searchParams.get("error_code") ||
+    requestUrl.searchParams.get("error");
 
-  if (!code) {
-    return NextResponse.redirect(
-      new URL("/login?error=oauth", requestUrl.origin),
+  if (providerError) {
+    const reason = getVerificationReason(
+      providerError,
+      requestUrl.searchParams.get("error_description"),
     );
+    return flow === "oauth"
+      ? redirectToLogin(requestUrl, next)
+      : redirectToVerification(requestUrl, next, flow, reason);
   }
 
-  const supabase = await createServerSupabase();
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  const code = requestUrl.searchParams.get("code");
+  if (!code) {
+    return flow === "oauth"
+      ? redirectToLogin(requestUrl, next)
+      : redirectToVerification(requestUrl, next, flow, "invalid");
+  }
 
-  if (error) {
+  let supabase;
+  try {
+    supabase = await createServerSupabase();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      console.error(
+        "[auth/callback] Error intercambiando código:",
+        error.message,
+      );
+      const reason = getVerificationReason(error.code, error.message);
+      return flow === "oauth"
+        ? redirectToLogin(requestUrl, next)
+        : redirectToVerification(requestUrl, next, flow, reason);
+    }
+  } catch (error) {
     console.error(
-      "[auth/callback] Error intercambiando código:",
-      error.message,
+      "[auth/callback] No se pudo completar el intercambio:",
+      error?.message || "Unknown error",
     );
-    return NextResponse.redirect(
-      new URL("/login?error=oauth", requestUrl.origin),
-    );
+    return flow === "oauth"
+      ? redirectToLogin(requestUrl, next)
+      : redirectToVerification(requestUrl, next, flow, "failed");
   }
 
   const nextUrl = new URL(next, requestUrl.origin);
-  const requestedPlan = nextUrl.searchParams.get("plan");
+  const rawPlan = nextUrl.searchParams.get("plan");
+  const requestedPlan =
+    rawPlan === "basico" ? "starter" : rawPlan === "anual" ? "pro" : rawPlan;
+  const requestedPeriod = nextUrl.searchParams.get("billing_period");
   if (
     nextUrl.pathname === "/welcome" &&
-    /^[a-z0-9_-]{1,40}$/i.test(requestedPlan || "")
+    ["trial", "starter", "growth", "pro", "business"].includes(
+      requestedPlan || "",
+    )
   ) {
-    const { error: metadataError } = await supabase.auth.updateUser({
-      data: { requested_plan: requestedPlan },
-    });
-    if (metadataError) {
+    const billingPeriod =
+      requestedPlan === "trial"
+        ? "trial"
+        : requestedPeriod === "yearly"
+          ? "yearly"
+          : "monthly";
+    try {
+      const { error: metadataError } = await supabase.auth.updateUser({
+        data: {
+          requested_plan: requestedPlan,
+          requested_billing_period: billingPeriod,
+        },
+      });
+      if (metadataError) throw metadataError;
+    } catch (metadataError) {
       console.error(
         "[auth/callback] No se pudo guardar el plan solicitado:",
-        metadataError.message,
+        metadataError?.message || "Unknown error",
       );
       nextUrl.searchParams.set("plan_save_error", "1");
     }
+  }
+
+  if (flow === "signup") {
+    const verificationUrl = new URL("/auth/verification", requestUrl.origin);
+    verificationUrl.searchParams.set("status", "success");
+    verificationUrl.searchParams.set("flow", "signup");
+    verificationUrl.searchParams.set(
+      "next",
+      `${nextUrl.pathname}${nextUrl.search}`,
+    );
+    return NextResponse.redirect(verificationUrl);
   }
 
   return NextResponse.redirect(nextUrl);

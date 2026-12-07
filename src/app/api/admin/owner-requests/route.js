@@ -44,6 +44,7 @@ export async function GET(request) {
       .select(
         `id, user_id, email, store_name, store_type, country, provincia, 
          phone, status, rejection_reason, created_at, reviewed_at,
+         requested_plan, requested_billing_period, trial_requested,
          user:user_id(id, name, email)`,
       )
       .eq("status", status)
@@ -96,7 +97,9 @@ export async function POST(request) {
     // Obtener la solicitud
     const { data: ownerRequest, error: requestError } = await supabase
       .from("owner_requests")
-      .select("id, user_id, email, store_name, status")
+      .select(
+        "id, user_id, email, store_name, store_type, country, provincia, status, trial_requested",
+      )
       .eq("id", request_id)
       .maybeSingle();
 
@@ -135,8 +138,20 @@ export async function POST(request) {
           _email: ownerRequest.email,
           _tipo: ownerRequest.store_type,
           _country: ownerRequest.country,
-          _provincia: ownerRequest.provincia,
+          _region: null,
+          _municipio: ownerRequest.provincia,
+          _stocks: false,
+          _cell: null,
+          _urlposter: null,
+          _parrrafo: null,
+          _domicilio: false,
+          _envios: [],
+          _login: false,
           _active: true,
+          _trial_requested: ownerRequest.trial_requested === true,
+          _owner_request_id: ownerRequest.trial_requested
+            ? Number(request_id)
+            : null,
         },
       );
 

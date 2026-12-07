@@ -14,7 +14,7 @@ const BUBBLES = [
 
 export function AuthShell({ greeting, title, caption, children }) {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-slate-950 via-slate-700 to-slate-950 relative overflow-hidden">
+    <div className="min-h-svh w-full flex items-center justify-center px-4 py-8 sm:p-8 bg-gradient-to-br from-slate-950 via-slate-700 to-slate-950 relative overflow-x-hidden">
       <motion.div
         aria-hidden
         animate={{ y: [0, 20, 0], x: [0, -10, 0] }}
@@ -32,10 +32,10 @@ export function AuthShell({ greeting, title, caption, children }) {
         initial={{ opacity: 0, y: 30, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-        className="relative w-full max-w-md rounded-[2rem] shadow-2xl overflow-hidden bg-card"
+        className="relative w-full max-w-md rounded-[1.75rem] shadow-2xl overflow-hidden bg-card"
       >
         {/* Header */}
-        <div className="relative h-56 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-800 to-slate-600">
+        <div className="relative h-40 sm:h-48 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-800 to-slate-600">
           <motion.div
             aria-hidden
             animate={{ scale: [1, 1.08, 1], opacity: [0.5, 0.9, 0.5] }}
@@ -74,12 +74,12 @@ export function AuthShell({ greeting, title, caption, children }) {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2, duration: 0.7 }}
-            className="relative z-10 px-8 pt-8"
+            className="relative z-10 px-6 pt-6 sm:px-8 sm:pt-7"
           >
             <p className="text-slate-100 text-base sm:text-lg font-light tracking-wide">
               {greeting}
             </p>
-            <h1 className="text-white text-4xl sm:text-5xl font-bold italic leading-tight mt-1">
+            <h1 className="text-white text-3xl sm:text-4xl font-bold italic leading-tight mt-1 text-balance">
               {title}
             </h1>
             {caption && (
@@ -95,7 +95,7 @@ export function AuthShell({ greeting, title, caption, children }) {
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.7 }}
-          className="relative -mt-10 rounded-t-[2.5rem] bg-card px-7 sm:px-9 pt-12 pb-7"
+          className="relative -mt-8 rounded-t-[2rem] bg-card px-6 sm:px-8 pt-11 pb-7"
         >
           {/* Favicon flotante */}
           <motion.div
@@ -107,7 +107,7 @@ export function AuthShell({ greeting, title, caption, children }) {
               stiffness: 260,
               damping: 18,
             }}
-            className="absolute -top-7 right-8"
+            className="absolute -top-7 right-7"
           >
             <motion.div
               animate={{ y: [0, -4, 0] }}
@@ -135,7 +135,6 @@ export function AuthShell({ greeting, title, caption, children }) {
     </div>
   );
 }
-
 export function UnderlineField({
   id,
   label,
@@ -167,7 +166,7 @@ export function UnderlineField({
           {...props}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className="w-full bg-transparent pl-7 pr-9 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/70 outline-none"
+          className="w-full bg-transparent pl-7 pr-9 py-2.5 text-sm text-foreground placeholder:text-muted-foreground outline-none"
         />
         <div className="absolute right-0 flex items-center">
           {right ?? (
@@ -192,46 +191,6 @@ export function UnderlineField({
           animate={{ scaleX: focused ? 1 : 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
         />
-      </div>
-    </div>
-  );
-}
-
-export function OtpInput({ value, onChange, length = 6, disabled }) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <div className="relative">
-      {/* Un solo input real: soporta pegar y autocompletar */}
-      <input
-        value={value}
-        onChange={(e) =>
-          onChange(e.target.value.replace(/\D/g, "").slice(0, length))
-        }
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        maxLength={length}
-        disabled={disabled}
-        autoFocus
-        aria-label="Código de verificación"
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-text"
-      />
-      <div className="flex gap-2">
-        {Array.from({ length }, (_, i) => {
-          const active = focused && i === Math.min(value.length, length - 1);
-          return (
-            <motion.div
-              key={i}
-              animate={{ scale: active ? 1.08 : 1 }}
-              className={`h-14 flex-1 rounded-xl bg-secondary flex items-center justify-center text-xl font-semibold text-foreground border-2 transition-colors ${
-                active ? "border-primary" : "border-transparent"
-              }`}
-            >
-              {value[i] ?? ""}
-            </motion.div>
-          );
-        })}
       </div>
     </div>
   );

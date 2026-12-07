@@ -356,7 +356,7 @@ console.log("PUT /products/[productId] called");
 }
 
 // ── syncHorariosForStore ────────────────────────────────────────────────────
-export async function syncHorariosForStore(supabase, sitio_id, horarioRows) {
+async function syncHorariosForStore(supabase, sitio_id, horarioRows) {
   if (!sitio_id) throw new Error("sitio_id es requerido");
   if (!Array.isArray(horarioRows) || horarioRows.length === 0) return;
 
@@ -409,7 +409,7 @@ function normalizeMonedaForDb(moneda) {
   };
 }
 
-export async function syncMonedasForStore(supabase, ui_store, monedasActuales) {
+async function syncMonedasForStore(supabase, ui_store, monedasActuales) {
   if (!ui_store) throw new Error("ui_store es requerido");
 
   monedasActuales = Array.isArray(monedasActuales)

@@ -14,47 +14,73 @@ const PLAN_CONFIG = {
     max_productos: 10,
     marketing: false,
     analitycs: false,
+    analytics_basic: false,
     theme: false,
+    theme_basic: false,
     stocks: false,
     domicilio: false,
     soporte_prioritario: false,
+    carrito: true,
   },
-  basico: {
-    nombre: "Básico",
+  starter: {
+    nombre: "Starter",
     color: "text-blue-600",
     bg: "bg-blue-50 dark:bg-blue-950/30",
     max_productos: 50,
+    marketing: false,
+    analitycs: false,
+    analytics_basic: true,
+    theme: false,
+    theme_basic: true,
+    stocks: false,
+    domicilio: false,
+    soporte_prioritario: false,
+    carrito: true,
+  },
+  growth: {
+    nombre: "Growth",
+    color: "text-emerald-700",
+    bg: "bg-emerald-50 dark:bg-emerald-950/30",
+    max_productos: 150,
     marketing: true,
     analitycs: false,
+    analytics_basic: true,
     theme: false,
+    theme_basic: true,
     stocks: false,
     domicilio: true,
     soporte_prioritario: false,
+    carrito: true,
   },
   pro: {
     nombre: "Pro",
     color: "text-primary",
     bg: "bg-primary/10",
-    max_productos: -1,
+    max_productos: 600,
     marketing: true,
     analitycs: true,
+    analytics_basic: true,
     theme: true,
+    theme_basic: true,
     stocks: true,
     domicilio: true,
     soporte_prioritario: true,
+    carrito: true,
   },
-  anual: {
-    nombre: "Anual",
-    color: "text-primary",
-    bg: "bg-primary/10",
-    max_productos: -1,
+  business: {
+    nombre: "Business",
+    color: "text-violet-700",
+    bg: "bg-violet-50 dark:bg-violet-950/30",
+    max_productos: 1500,
     marketing: true,
     analitycs: true,
+    analytics_basic: true,
     theme: true,
-
+    theme_basic: true,
     stocks: true,
     domicilio: true,
     soporte_prioritario: true,
+    carrito: true,
   },
 };
 
@@ -62,7 +88,16 @@ export function usePlan({ productCount } = {}) {
   const { webshop } = useContext(ThemeContext);
 
   return useMemo(() => {
-    const plan = webshop?.store?.plan ?? "trial";
+    const storedPlan = webshop?.store?.plan ?? "trial";
+    const plan =
+      storedPlan === "basico"
+        ? "starter"
+        : storedPlan === "anual"
+          ? "pro"
+          : storedPlan;
+    const billingPeriod =
+      webshop?.subscription?.billing_period ??
+      (storedPlan === "anual" ? "yearly" : plan === "trial" ? "trial" : "monthly");
     const plan_vence = webshop?.store?.plan_vence ?? null;
     const config = PLAN_CONFIG[plan] ?? PLAN_CONFIG.trial;
 
@@ -92,6 +127,7 @@ export function usePlan({ productCount } = {}) {
 
     return {
       plan,
+      billingPeriod,
       config,
       diasRestantes,
       vencido,
@@ -104,11 +140,16 @@ export function usePlan({ productCount } = {}) {
       tieneDomicilio: webshop?.store?.domicilio ?? config.domicilio,
       tieneSoportePrioritario: config.soporte_prioritario,
       tieneAnalitycs: webshop?.store?.analitycs ?? config.analitycs,
-      esPro: plan === "pro" || plan === "anual",
-      esAnual: plan === "anual",
+      esPro: plan === "pro" || plan === "business",
+      esAnual: billingPeriod === "yearly",
       esTrial: plan === "trial",
     };
-  }, [webshop?.products?.length, webshop?.store, productCount]);
+  }, [
+    webshop?.products?.length,
+    webshop?.store,
+    webshop?.subscription?.billing_period,
+    productCount,
+  ]);
 }
 
 // ─── PLAN_CONFIG exportado para la página de pricing ─────────────────────────

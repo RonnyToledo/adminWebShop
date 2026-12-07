@@ -125,15 +125,38 @@ export async function fetchPlanData(userId) {
   if (shell.error || !shell.data?.store?.UUID) return shell;
 
   const supabase = await getServerSupabase();
-  const { count, error } = await supabase
+  const [{ count, error }, subscriptionResult] = await Promise.all([
+    supabase
     .from("products")
     .select("product_id", { count: "exact", head: true })
-    .eq("store_id", shell.data.store.UUID);
+      .eq("store_id", shell.data.store.UUID),
+    supabase
+      .from("store_subscriptions")
+      .select(
+        "id, plan_id, billing_period, status, starts_at, expires_at, price_amount, currency_code",
+      )
+      .eq("store_id", shell.data.store.UUID)
+      .in("status", ["active", "trial"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
   if (error) return { data: null, error };
+  if (subscriptionResult.error) {
+    console.error(
+      "[fetchPlanData] No se pudo leer la suscripción normalizada:",
+      subscriptionResult.error,
+    );
+  }
 
   return {
-    data: { ...shell.data, productCount: count ?? 0 },
+    data: {
+      ...shell.data,
+      productCount: count ?? 0,
+      subscription: subscriptionResult.data ?? null,
+      subscriptionError: subscriptionResult.error?.message ?? null,
+    },
     error: null,
   };
 }
@@ -224,12 +247,19 @@ export async function fetchAnalyticsData(userId) {
     .single();
   if (error) return { data: null, error };
   const mapped = mapStore(store);
-  const ga = mapped.sitioweb ? await fetchGAData(mapped.sitioweb) : null;
-  if (ga?.error) {
-    return {
-      data: null,
-      error: new Error(`No se pudieron cargar las analíticas de Google: ${ga.error}`),
-    };
+  let ga = null;
+  if (mapped.sitioweb) {
+    try {
+      ga = await fetchGAData(mapped.sitioweb);
+    } catch (error) {
+      return {
+        data: null,
+        error:
+          error instanceof Error
+            ? error
+            : new Error("No se pudieron cargar las analíticas de Google."),
+      };
+    }
   }
   return {
     data: {
@@ -320,27 +350,40 @@ export async function fetchSalesData(userId) {
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const [{ data: code, error: codeError }, ga, orderViews] = await Promise.all([
+  const [codeResult, gaResult, orderViews] = await Promise.all([
     supabase
       .from("discount_codes")
       .select("*")
-      .eq("store_id", result.data.store.UUID),
+      .eq("store_id", result.data.store.UUID)
+      .then(({ data, error }) => ({ data, error })),
     result.data.store.sitioweb
-      ? fetchGAData(result.data.store.sitioweb)
-      : Promise.resolve(null),
+      ? fetchGAData(result.data.store.sitioweb).then(
+          (data) => ({ data, error: null }),
+          (error) => ({ data: null, error }),
+        )
+      : Promise.resolve({ data: null, error: null }),
     loadOrderViews(supabase, result.data.store.UUID),
   ]);
 
-  if (codeError) return { data: null, error: codeError };
+  if (codeResult.error) return { data: null, error: codeResult.error };
+  if (gaResult.error) {
+    return {
+      data: null,
+      error:
+        gaResult.error instanceof Error
+          ? gaResult.error
+          : new Error("No se pudieron cargar las analíticas de Google."),
+    };
+  }
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
     data: {
       ...result.data,
-      ga,
+      ga: gaResult.data,
       orders: orderViews.orders,
       events: orderViews.orders,
-      code: code ?? [],
+      code: codeResult.data ?? [],
     },
     error: null,
   };
@@ -387,6 +430,20 @@ export async function fetchDashboardData(userId) {
   const supabase = await getServerSupabase();
   const orderViews = await loadOrderViews(supabase, result.data.store.UUID);
   if (orderViews.error) return { data: null, error: orderViews.error };
+  let ga = null;
+  if (result.data.store.sitioweb) {
+    try {
+      ga = await fetchGAData(result.data.store.sitioweb);
+    } catch (error) {
+      return {
+        data: null,
+        error:
+          error instanceof Error
+            ? error
+            : new Error("No se pudieron cargar las analíticas de Google."),
+      };
+    }
+  }
 
   return {
     data: {
@@ -395,9 +452,7 @@ export async function fetchDashboardData(userId) {
       orders: orderViews.orders,
       events: orderViews.orders,
       code: result.data.store.codeDiscount ?? [],
-      ga: result.data.store.sitioweb
-        ? await fetchGAData(result.data.store.sitioweb)
-        : null,
+      ga,
     },
     error: null,
   };
