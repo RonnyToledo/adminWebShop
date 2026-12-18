@@ -447,43 +447,6 @@ export default function Theme({ ThemeContext, initialData }) {
                   </div>
                 </CardContent>
               </Card>
-              <Card className={CARD_CLASS}>
-                <CardHeading
-                  icon={Eye}
-                  title="Carrito"
-                  description="Configuracion extra del carrito"
-                />
-                <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      Interaccion del carrito
-                    </p>
-                    <OptionCards
-                      legend="Barra de categorías"
-                      value={config_mode}
-                      onChange={(v) =>
-                        update({ order_config: { ...order_config, mode: v } })
-                      }
-                      options={[
-                        {
-                          value: "quick",
-                          label: "Compra rapida",
-                          sublabel:
-                            "EL usuario solo tiene q verificar el estado del pedido antes de enviar",
-                          icon: PanelTop,
-                        },
-                        {
-                          value: "detailed",
-                          label: "Detallado",
-                          sublabel:
-                            "Se le pide al cliente informacion acerca del pedido y delivery",
-                          icon: Sparkles,
-                        },
-                      ]}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
             </div>
 
             {/* Vista previa en escritorio: columna fija. */}
