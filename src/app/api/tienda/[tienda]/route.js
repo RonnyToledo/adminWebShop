@@ -186,8 +186,12 @@ export async function PUT(request, { params }) {
     const hasPosterFile = isUploadFile(posterFile);
     const hasBannerFile = isUploadFile(bannerFile);
 
-    // Los archivos solo pueden formar parte de Configuración.
-    if ((hasPosterFile || hasBannerFile) && section !== "configuration") {
+    // Los archivos de identidad se guardan desde la sección general; la ruta
+    // monolítica "configuration" se mantiene como compatibilidad legacy.
+    if (
+      (hasPosterFile || hasBannerFile) &&
+      !["configuration", "general"].includes(section)
+    ) {
       return NextResponse.json(
         { message: "Esta sección no puede modificar imágenes de la tienda" },
         { status: 422 },
