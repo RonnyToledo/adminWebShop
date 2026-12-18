@@ -201,10 +201,40 @@ export default function InventoryAudit() {
                 <div className="space-y-2">
                   {audits.filter((audit) => audit.status === "completed").map((audit) => {
                     const differences = audit.items.filter((item) => Number(item.difference_at_count ?? 0) !== 0).length;
-                    return <div key={audit.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
-                      <div><p className="text-sm font-medium text-foreground">Auditoría · {formatDate(audit.created_at)}</p><p className="mt-1 text-xs text-muted-foreground">{audit.items.length} variantes revisadas · {differences} con diferencias</p></div>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><Check className="size-3" /> Conciliada</span>
-                    </div>;
+                    return (
+                      <div key={audit.id} className="space-y-3 rounded-xl border border-border bg-card px-4 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">Auditoría · {formatDate(audit.created_at)}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{audit.items.length} variantes revisadas · {differences} con diferencias</p>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><Check className="size-3" /> Conciliada</span>
+                        </div>
+                        <details className="group border-t border-border pt-3">
+                          <summary className="cursor-pointer list-none text-xs font-medium text-primary marker:hidden">
+                            Ver detalle de existencias y ajustes
+                          </summary>
+                          <div className="mt-3 space-y-2">
+                            {audit.items.map((item) => {
+                              const difference = Number(item.difference_at_count ?? 0);
+                              const applied = Number(item.applied_delta ?? 0);
+                              return (
+                                <div key={item.id} className="grid gap-2 rounded-lg bg-muted/40 p-3 text-xs sm:grid-cols-[minmax(0,1fr)_repeat(3,minmax(80px,auto))] sm:items-center">
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-foreground">{item.product_title}</p>
+                                    <p className="truncate text-muted-foreground">{item.variant_label}</p>
+                                  </div>
+                                  <div><p className="text-muted-foreground">Esperado al contar</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.expected_stock_at_count)}</p></div>
+                                  <div><p className="text-muted-foreground">Conteo físico</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.counted_stock)}</p></div>
+                                  <div><p className="text-muted-foreground">Diferencia / ajuste aplicado</p><p className={difference === 0 ? "mt-0.5 font-medium tabular-nums text-foreground" : "mt-0.5 font-semibold tabular-nums text-amber-700"}>{difference > 0 ? "+" : ""}{formatNumber(difference)} / {applied > 0 ? "+" : ""}{formatNumber(applied)}</p></div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="mt-2 text-[11px] leading-5 text-muted-foreground">La diferencia se calcula al momento del conteo. El ajuste aplicado puede variar para conservar las ventas y otros movimientos registrados después de ese conteo.</p>
+                        </details>
+                      </div>
+                    );
                   })}
                 </div>
               </section>
