@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
-  Bell,
   Building2,
   CalendarClock,
   CreditCard,
@@ -25,20 +24,17 @@ const groups = [
     ],
   },
   {
-    title: "Experiencia del cliente",
+    title: "Experiencia de la tienda",
     description: "La forma en que tus clientes descubren e interactúan con la tienda.",
     items: [
       { href: "/settings/theme", title: "Apariencia", detail: "Colores, catálogo y presentación", icon: Palette },
       { href: "/settings/social", title: "Redes y contacto", detail: "Canales de comunicación públicos", icon: MessageSquare },
-      { href: "/settings/notifications", title: "Notificaciones", detail: "Avisos y preferencias", icon: Bell },
     ],
   },
   {
-    title: "Confianza y plataforma",
-    description: "Opiniones, privacidad y documentos de RouMenu.",
+    title: "Legal y privacidad",
+    description: "Documentos legales y condiciones de uso de RouMenu.",
     items: [
-      { href: "/settings/reviews", title: "Opiniones de la tienda", detail: "Revisión y moderación de clientes", icon: MessageSquare },
-      { href: "/settings/feedback", title: "Mi opinión sobre RouMenu", detail: "Tu valoración de la plataforma", icon: UserRound },
       { href: "/settings/legal", title: "Centro legal", detail: "Privacidad y condiciones del servicio", icon: FileText },
     ],
   },

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { FileText, ShieldCheck, ArrowUpRight } from "lucide-react";
 
 const documents = [
-  { href: "/settings/legal/privacy", title: "Política de privacidad", description: "Información recopilada, uso, proveedores, seguridad y derechos.", icon: ShieldCheck },
-  { href: "/settings/legal/terms", title: "Condiciones de servicio", description: "Reglas de uso, responsabilidades, suspensión y terminación.", icon: FileText },
+  { href: "/legal/privacy", title: "Política de privacidad", description: "Información recopilada, uso, proveedores, seguridad y derechos.", icon: ShieldCheck },
+  { href: "/legal/terms", title: "Condiciones de servicio", description: "Reglas de uso, responsabilidades, suspensión y terminación.", icon: FileText },
 ];
 
 export const metadata = { title: "Centro legal | RouAdmin", robots: { index: false, follow: false } };

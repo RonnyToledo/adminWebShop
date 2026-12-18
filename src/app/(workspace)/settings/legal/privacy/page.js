@@ -1,2 +1,2 @@
 import { redirect } from "next/navigation";
-export default function Page() { redirect("/conditions-of-service"); }
+export default function Page() { redirect("/legal/privacy"); }
