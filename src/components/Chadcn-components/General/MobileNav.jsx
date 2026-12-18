@@ -56,6 +56,7 @@ import { useDockMetrics } from "@/hooks/useNavMetrics";
 const DIRECT_HREFS = new Set(["/", "/products", "/blog"]);
 const HEADER_MENU_HREFS = new Set([
   "/notifications",
+  "/settings/notifications",
   "/planes",
   "/team",
 ]);
