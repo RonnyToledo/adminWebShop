@@ -233,20 +233,45 @@ export default function Configuracion({
 
   // Resumen de ESTA pantalla. El conteo de productos y categorías ya vive en
   // Inicio y en el catálogo, no se repite aquí.
-  const resumen = [
-    { label: "Monedas", value: store?.monedas?.length ?? 0, icon: Coins },
-    { label: "Zonas de envío", value: store?.envios?.length ?? 0, icon: Truck },
-    {
-      label: "Días abiertos",
-      value: `${openDays(store?.horarios)}/7`,
-      icon: CalendarDays,
-    },
-    {
-      label: "Redes y contacto",
-      value: (store?.redes?.length ?? 0) + (store?.contacto?.length ?? 0),
-      icon: Share2,
-    },
-  ];
+  const resumen =
+    activeView === "general"
+      ? [
+          {
+            label: "Elementos del perfil",
+            value: [store?.name, store?.parrrafo, store?.history, store?.banner, store?.urlPoster].filter(Boolean).length,
+            icon: Store,
+          },
+        ]
+      : activeView === "business"
+        ? [
+            {
+              label: "Modalidades activas",
+              value: [store?.carrito, store?.domicilio, store?.local].filter(Boolean).length,
+              icon: Settings2,
+            },
+          ]
+        : activeView === "schedule"
+          ? [
+              {
+                label: "Días abiertos",
+                value: `${openDays(store?.horarios)}/7`,
+                icon: CalendarDays,
+              },
+            ]
+          : activeView === "payments"
+            ? [
+                {
+                  label: "Monedas configuradas",
+                  value: store?.monedas?.length ?? 0,
+                  icon: Coins,
+                },
+              ]
+            : [
+                { label: "Monedas", value: store?.monedas?.length ?? 0, icon: Coins },
+                { label: "Zonas de envío", value: store?.envios?.length ?? 0, icon: Truck },
+                { label: "Días abiertos", value: `${openDays(store?.horarios)}/7`, icon: CalendarDays },
+                { label: "Redes y contacto", value: (store?.redes?.length ?? 0) + (store?.contacto?.length ?? 0), icon: Share2 },
+              ];
 
   const operaciones = [
     {
