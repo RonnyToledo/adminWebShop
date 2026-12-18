@@ -10,6 +10,7 @@ import {
 import { resolveStoreAccentColor } from "@/lib/color/store-accent";
 import { mapStore, parseJsonValue } from "@/lib/schema-compat";
 import { STORE_SECTION_FIELDS } from "@/lib/store-section-contract";
+import { requireStoreAccess } from "@/lib/store-membership";
 
 const MAX_BIGINT = 9223372036854775807n;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
@@ -150,6 +151,21 @@ export async function PUT(request, { params }) {
       return NextResponse.json(
         { message: "No se encontró la tienda para actualizar" },
         { status: 404 },
+      );
+    }
+
+    // Settings es una capacidad explícita: no basta con tener acceso de lectura
+    // ni con conocer el slug de la tienda. Owner/admin son los roles autorizados.
+    const access = await requireStoreAccess(
+      supabase,
+      user.id,
+      currentStore.id_uuid,
+      "settings",
+    );
+    if (!access.granted) {
+      return NextResponse.json(
+        { message: access.message },
+        { status: access.status },
       );
     }
 
