@@ -144,7 +144,11 @@ as $function$
           where history.store_id = store.id_uuid
         )
       )
-      and (store.plan_expires_at is null or store.plan_expires_at > now())
+      and (
+        active_subscription.plan_id is not null
+        or store.plan_expires_at is null
+        or store.plan_expires_at > now()
+      )
     limit 1
   ), false);
 $function$;
