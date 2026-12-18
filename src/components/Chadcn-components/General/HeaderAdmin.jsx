@@ -87,10 +87,19 @@ function getDynamicTitle(pathname, webshop) {
       name: "Marketing y descuentos",
       group: "Ventas y análisis",
     },
-    "/notifications": { name: "Notificaciones", group: "Configuración" },
-    "/configuracion": { name: "Configuración", group: "Configuración" },
-    "/social": { name: "Redes sociales", group: "Configuración" },
-    "/theme": { name: "Diseño de tienda", group: "Configuración" },
+    "/settings": { name: "Configuración", group: "Configuración" },
+    "/settings/general": { name: "Identidad de la tienda", group: "Configuración" },
+    "/settings/business": { name: "Datos del negocio", group: "Configuración" },
+    "/settings/schedule": { name: "Horarios", group: "Configuración" },
+    "/settings/delivery": { name: "Envíos", group: "Configuración" },
+    "/settings/payments": { name: "Pagos y monedas", group: "Configuración" },
+    "/settings/theme": { name: "Apariencia", group: "Configuración" },
+    "/settings/social": { name: "Redes y contacto", group: "Configuración" },
+    "/settings/notifications": { name: "Notificaciones", group: "Configuración" },
+    "/settings/reviews": { name: "Opiniones", group: "Configuración" },
+    "/settings/feedback": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
+    "/settings/legal": { name: "Centro legal", group: "Configuración" },
+    "/inventory/audit": { name: "Auditoría de inventario", group: "Catálogo" },
     "/planes": { name: "Planes", group: "Configuración" },
     "/team": { name: "Equipo", group: "Equipo" },
     "/teams-of-service": { name: "Miembros", group: "Equipo" },
@@ -436,7 +445,7 @@ export default function HeaderAdmin({
                 <Image src="/rouai-guide.svg" alt="" width={16} height={16} />
                 RouAI
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/notifications")}>
+              <DropdownMenuItem onClick={() => router.push("/settings/notifications")}>
                 <Bell size={16} />
                 <span className="flex-1">Notificaciones</span>
                 {notificaciones.unread && (
@@ -462,7 +471,7 @@ export default function HeaderAdmin({
             <DropdownMenuGroup>
               <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
               {webshop?.user?.id && (
-                <DropdownMenuItem onClick={() => router.push("/mi-opinion")}>
+                <DropdownMenuItem onClick={() => router.push("/settings/feedback")}>
                   <MessageSquareQuote size={16} />
                   <span>Mi opinión sobre RouMenu</span>
                 </DropdownMenuItem>
