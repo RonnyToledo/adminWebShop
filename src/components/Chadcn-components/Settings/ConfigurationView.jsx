@@ -17,7 +17,10 @@ async function getCountries() {
 }
 
 export default async function ConfigurationView({ view }) {
-  const [country, user] = await Promise.all([getCountries(), getServerUser()]);
+  const [country, user] = await Promise.all([
+    view === "business" ? getCountries() : Promise.resolve([]),
+    getServerUser(),
+  ]);
   const result = user?.userId ? await fetchConfigurationData(user.userId, view) : { data: null };
   return <Configuracion ThemeContext={ThemeContext} country={country} initialData={result.data} view={view} />;
 }
