@@ -395,7 +395,7 @@ export default function Configuracion({
                               size="sm"
                               asChild
                             >
-                              <Link href="/configuracion/domicilios">
+                              <Link href="/settings/delivery">
                                 Gestionar zonas de envío →
                               </Link>
                             </Button>
