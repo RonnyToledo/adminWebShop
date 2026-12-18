@@ -4,6 +4,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
+import { orderToLegacyShape } from "@/lib/orders-adapter";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { can } from "@/lib/permissions";
@@ -44,6 +45,21 @@ async function loadOrderViews(supabase, storeId, { to = 9999 } = {}) {
   } catch (error) {
     return { orders: [], error };
   }
+}
+
+// Inicio solo necesita los campos de cabecera para sus métricas, actividad y
+// fidelización. No debe cargar order_items, shipping ni payments de todo el
+// histórico; el detalle completo se consulta únicamente al abrir un pedido.
+async function loadDashboardOrderViews(supabase, storeId) {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, store_id, external_order_id, legacy_event_id, event_type, is_seen, status, customer_name, customer_phone, created_at, updated_at, description, buyer_user_id, total, currency, discount_amount, order_code, legacy_desc, item_count, source, shipping_cost, shipping_address, fulfillment_location, shipping_zone, payment_method")
+    .eq("store_id", storeId)
+    .eq("event_type", "compra")
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map((order) => orderToLegacyShape(order));
 }
 
 // Selección completa de tienda con sus relaciones en el esquema normalizado.
@@ -585,7 +601,7 @@ export async function fetchDashboardData(userId) {
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const orderViews = await loadOrderViews(supabase, result.data.store.UUID, { to: 9999 });
+  const orderViews = await loadDashboardOrderViews(supabase, result.data.store.UUID);
   if (orderViews.error) return { data: null, error: orderViews.error };
   let ga = null;
   if (result.data.store.sitioweb) {
