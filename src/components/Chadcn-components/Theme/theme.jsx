@@ -215,7 +215,6 @@ export default function Theme({ ThemeContext, initialData }) {
   const cardStyle = store?.minimalista ? "minimal" : "detailed";
   // category_hidden = la barra NO está fija: aparece al desplazar.
   const categoryBar = store?.category_hidden ? "onScroll" : "always";
-  const config_mode = store?.order_config?.mode ? "quick" : "detailed";
 
   return (
     <PlanGuard feature="theme">
