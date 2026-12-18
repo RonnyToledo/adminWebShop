@@ -24,6 +24,12 @@
         "href": "/category",
         "icon": "CategoryRoundedIcon",
         "requiredAction": "write"
+      },
+      {
+        "label": "Auditoría de inventario",
+        "href": "/inventory/audit",
+        "icon": "Inventory2RoundedIcon",
+        "requiredAction": "write"
       }
     ]
   },
@@ -79,7 +85,7 @@
     "links": [
       {
         "label": "Opiniones",
-        "href": "/reviews",
+        "href": "/settings/reviews",
         "icon": "ReviewsRoundedIcon",
         "requiredAction": "moderate_reviews"
       }
@@ -90,29 +96,17 @@
     "links": [
       {
         "label": "Configuración",
-        "href": "/configuracion",
+        "href": "/settings",
         "icon": "Settings",
         "requiredAction": "settings"
       },
       {
         "label": "Notificaciones",
-        "href": "/notifications",
+        "href": "/settings/notifications",
         "icon": "NotificationsIcon",
         "requiredAction": "read"
       },
 
-      {
-        "label": "Tema",
-        "href": "/theme",
-        "icon": "EditIcon",
-        "requiredAction": "settings"
-      },
-      {
-        "label": "Contacto",
-        "href": "/social",
-        "icon": "GroupIcon",
-        "requiredAction": "settings"
-      },
       {
         "label": "Planes",
         "href": "/planes",

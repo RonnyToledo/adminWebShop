@@ -223,6 +223,73 @@ function buildAlerts(compras, monthlyData, afiliados, currency) {
   return alerts;
 }
 
+function buildAnalyticsAlerts(metrics, monthlyData, affiliates, currency) {
+  const totalOrders = Number(metrics.totalOrders ?? 0);
+  if (totalOrders === 0) {
+    return [
+      {
+        type: "info",
+        msg: `Aún no hay pedidos en ${currency} para analizar.`,
+      },
+    ];
+  }
+
+  const alerts = [];
+  const last = monthlyData[monthlyData.length - 1]?.ingresos ?? 0;
+  const previous = monthlyData[monthlyData.length - 2]?.ingresos ?? 0;
+  const growth = previous
+    ? Math.round(((last - previous) / previous) * 100)
+    : 0;
+
+  if (growth < -20) {
+    alerts.push({
+      type: "danger",
+      msg: `Caída de ingresos del ${Math.abs(growth)}% vs el mes anterior. Revisar estrategia.`,
+    });
+  }
+  if (growth > 20) {
+    alerts.push({
+      type: "success",
+      msg: `Crecimiento del ${growth}% este mes. Excelente rendimiento.`,
+    });
+  }
+
+  const deliveryPercent = Math.round(
+    (Number(metrics.deliveryPlaceCount ?? 0) / totalOrders) * 100,
+  );
+  if (deliveryPercent > 60) {
+    alerts.push({
+      type: "info",
+      msg: `${deliveryPercent}% de pedidos son a domicilio. Considera optimizar costos de envío.`,
+    });
+  }
+
+  const withoutCode = Number(metrics.noCodeCount ?? 0);
+  if (withoutCode > 2) {
+    alerts.push({
+      type: "warning",
+      msg: `${withoutCode} ventas sin código de seguimiento. Los afiliados no reciben crédito.`,
+    });
+  }
+
+  const top = affiliates[0];
+  if (top && top.ventas / totalOrders > 0.4) {
+    alerts.push({
+      type: "warning",
+      msg: `El código ${top.code} concentra más del ${Math.round((top.ventas / totalOrders) * 100)}% de ventas. Alta dependencia.`,
+    });
+  }
+
+  if (alerts.length === 0) {
+    alerts.push({
+      type: "success",
+      msg: "Sin alertas críticas. El negocio opera dentro de parámetros normales.",
+    });
+  }
+
+  return alerts;
+}
+
 // ─── Small components ─────────────────────────────────────────────────────────
 
 function SectionLabel({ children }) {
@@ -573,7 +640,7 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const [chartMode, setChartMode] = useState("ingresos");
   const [currencyFilter, setCurrencyFilter] = useState("");
-  const [clientes, setClientes] = useState([]);
+  const [clientes, setClientes] = useState(() => initialData?.clientes ?? []);
   const [compras, setCompras] = useState(() =>
     processCompras(initialData?.events ?? []),
   );
@@ -588,15 +655,30 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
     }));
   }, [initialData, setWebshop]);
   useEffect(() => {
-    const events = initialData?.events ?? webshop?.events ?? [];
-    const raw = processCompras(events);
-    setCompras(raw);
-    setClientes(calcularGranosClientes(events));
-  }, [initialData?.events, webshop?.events]);
+    if (initialData?.analytics) {
+      // En el camino optimizado no se hidrata el histórico completo en el cliente.
+      setCompras([]);
+      setClientes(initialData.clientes ?? []);
+      return;
+    }
 
+    const events = initialData?.events ?? webshop?.events ?? [];
+    setCompras(processCompras(events));
+    setClientes(initialData?.clientes ?? calcularGranosClientes(events));
+  }, [
+    initialData?.analytics,
+    initialData?.clientes,
+    initialData?.events,
+    webshop?.events,
+  ]);
+
+  const serverAnalytics = initialData?.analytics ?? null;
   const currencyOptions = useMemo(
-    () => [...new Set(compras.map((purchase) => purchase.moneda))].sort(),
-    [compras],
+    () =>
+      serverAnalytics?.currencyOptions?.length
+        ? serverAnalytics.currencyOptions
+        : [...new Set(compras.map((purchase) => purchase.moneda))].sort(),
+    [serverAnalytics?.currencyOptions, compras],
   );
   const defaultCurrency =
     webshop?.store?.monedas?.find((currency) => currency.defecto)?.nombre ??
@@ -607,53 +689,71 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
     : currencyOptions.includes(defaultCurrency)
       ? defaultCurrency
       : (currencyOptions[0] ?? defaultCurrency);
+  const currentAnalytics = serverAnalytics?.byCurrency?.[currency] ?? null;
   const filteredPurchases = useMemo(
     () => compras.filter((purchase) => purchase.moneda === currency),
     [compras, currency],
   );
 
   const monthly = useMemo(
-    () => buildMonthlyData(filteredPurchases),
-    [filteredPurchases],
+    () =>
+      currentAnalytics
+        ? (currentAnalytics.monthly ?? []).map((month) => ({
+            mes: getMonthLabel(month.month),
+            ingresos: Number(month.ingresos ?? 0),
+            pedidos: Number(month.pedidos ?? 0),
+          }))
+        : buildMonthlyData(filteredPurchases),
+    [currentAnalytics, filteredPurchases],
   );
   const afiliados = useMemo(
-    () => buildAfiliados(filteredPurchases),
-    [filteredPurchases],
+    () => currentAnalytics?.affiliates ?? buildAfiliados(filteredPurchases),
+    [currentAnalytics, filteredPurchases],
   );
   const productos = useMemo(
-    () => buildProductos(filteredPurchases),
-    [filteredPurchases],
+    () => currentAnalytics?.products ?? buildProductos(filteredPurchases),
+    [currentAnalytics, filteredPurchases],
   );
   const codigos = useMemo(
-    () => buildCodigos(filteredPurchases, webshop?.code ?? []),
-    [filteredPurchases, webshop?.code],
+    () =>
+      currentAnalytics?.codes ??
+      buildCodigos(filteredPurchases, webshop?.code ?? []),
+    [currentAnalytics, filteredPurchases, webshop?.code],
   );
   const pagos = useMemo(
-    () => buildPagos(filteredPurchases),
-    [filteredPurchases],
+    () => currentAnalytics?.payments ?? buildPagos(filteredPurchases),
+    [currentAnalytics, filteredPurchases],
   );
   const entregas = useMemo(
-    () => buildEntregas(filteredPurchases),
-    [filteredPurchases],
+    () => currentAnalytics?.deliveries ?? buildEntregas(filteredPurchases),
+    [currentAnalytics, filteredPurchases],
   );
   const alerts = useMemo(
-    () => buildAlerts(filteredPurchases, monthly, afiliados, currency),
-    [filteredPurchases, monthly, afiliados, currency],
+    () =>
+      currentAnalytics
+        ? buildAnalyticsAlerts(currentAnalytics, monthly, afiliados, currency)
+        : buildAlerts(filteredPurchases, monthly, afiliados, currency),
+    [currentAnalytics, filteredPurchases, monthly, afiliados, currency],
   );
 
-  const totalVentas = filteredPurchases.reduce(
-    (sum, purchase) => sum + purchase.total,
-    0,
-  );
-  const totalPedidos = filteredPurchases.length;
+  const totalVentas = currentAnalytics
+    ? Number(currentAnalytics.totalRevenue ?? 0)
+    : filteredPurchases.reduce((sum, purchase) => sum + purchase.total, 0);
+  const totalPedidos = currentAnalytics
+    ? Number(currentAnalytics.totalOrders ?? 0)
+    : filteredPurchases.length;
   const ticket = totalPedidos ? Math.round(totalVentas / totalPedidos) : 0;
   const totalVisitas = webshop?.ga?.cant ?? 0;
   const conv = totalVisitas
     ? ((totalPedidos / totalVisitas) * 100).toFixed(1)
     : "0.0";
-  const hace24 = filteredPurchases
-    .filter((c) => Date.now() - new Date(c.created_at).getTime() < 86400000)
-    .reduce((sum, purchase) => sum + purchase.total, 0);
+  const hace24 = currentAnalytics
+    ? Number(currentAnalytics.last24hRevenue ?? 0)
+    : filteredPurchases
+        .filter((c) => Date.now() - new Date(c.created_at).getTime() < 86400000)
+        .reduce((sum, purchase) => sum + purchase.total, 0);
+  const recentPurchases =
+    currentAnalytics?.recentPurchases ?? filteredPurchases.slice(0, 10);
 
   const lastMonth = monthly[monthly.length - 1]?.ingresos ?? 0;
   const prevMonth = monthly[monthly.length - 2]?.ingresos ?? 0;
@@ -1008,7 +1108,7 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
 
         {/* Tabla */}
         <SectionLabel>Registro 10 ultimas operaciones</SectionLabel>
-        <TxTable compras={filteredPurchases.slice(0, 10)} currency={currency} />
+        <TxTable compras={recentPurchases} currency={currency} />
 
         {/* Granos */}
         {clientes.length > 0 && (

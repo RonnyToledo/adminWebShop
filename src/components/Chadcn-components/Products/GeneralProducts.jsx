@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { WorkbenchHeader } from "../shared/workbench";
-import { Download, FileUp, Plus, SlidersHorizontal } from "lucide-react";
+import { ClipboardCheck, Download, FileUp, Plus, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { buildCatalogExportRows, serializeCatalogExportCsv } from "@/lib/catalog-import/export";
 
@@ -84,6 +84,12 @@ export default function GeneralProducts({ initialData }) {
         label: "Importar catálogo",
         icon: FileUp,
         onSelect: () => setImportOpen(true),
+      },
+      {
+        id: "inventory-audit",
+        label: "Auditoría de inventario",
+        icon: ClipboardCheck,
+        href: "/inventory/audit",
       },
       {
         id: "create-product",

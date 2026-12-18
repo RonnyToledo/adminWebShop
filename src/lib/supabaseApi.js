@@ -1,11 +1,16 @@
 "use server";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
+import { orderToLegacyShape } from "@/lib/orders-adapter";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
+import { can } from "@/lib/permissions";
+import { calcularGranosClientes } from "@/utils/granos";
 import {
+  mapNotification,
   mapProduct,
   mapStore,
   parseJsonValue,
@@ -23,17 +28,38 @@ async function getServerSupabase() {
   return createServerSupabase();
 }
 
+// Reutiliza el contexto de tienda entre layout y page durante este render.
+// React cache no persiste entre peticiones ni mezcla datos de usuarios.
+const getCachedStoreAccess = cache(async (userId) => {
+  const supabase = await getServerSupabase();
+  return resolveStoreAccess(supabase, userId);
+});
+
 // Pedidos para paneles: se leen de `orders` + tablas hijas y se proyectan al
 // formato que ya consumen Ventas/Home. No se toca la tabla heredada `Events`.
-async function loadOrderViews(supabase, storeId) {
+async function loadOrderViews(supabase, storeId, { to = 9999 } = {}) {
   try {
     return {
-      orders: await fetchOrderViews(supabase, storeId, { from: 0, to: 9999 }),
+      orders: await fetchOrderViews(supabase, storeId, { from: 0, to }),
       error: null,
     };
   } catch (error) {
     return { orders: [], error };
   }
+}
+
+// Inicio solo necesita los campos de cabecera para sus métricas, actividad y
+// fidelización. No debe cargar order_items, shipping ni payments de todo el
+// histórico; el detalle completo se consulta únicamente al abrir un pedido.
+async function loadDashboardOrderViews(supabase, storeId) {
+  const { data, error } = await supabase
+    .from("orders")
+    .select("id, store_id, external_order_id, legacy_event_id, event_type, is_seen, status, customer_name, customer_phone, created_at, updated_at, description, buyer_user_id, total, currency, discount_amount, order_code, legacy_desc, item_count, source, shipping_cost, shipping_address, fulfillment_location, shipping_zone, payment_method")
+    .eq("store_id", storeId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw error;
+  return (data ?? []).map((order) => orderToLegacyShape(order));
 }
 
 // Selección completa de tienda con sus relaciones en el esquema normalizado.
@@ -103,11 +129,11 @@ export async function setSelectedStoreContext(storeId) {
   return { ok: true, context, contexts };
 }
 
-export async function fetchStoreShellData(userId) {
+const getCachedStoreShellData = cache(async (userId) => {
   const supabase = await getServerSupabase();
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };
@@ -148,6 +174,10 @@ export async function fetchStoreShellData(userId) {
     },
     error: null,
   };
+});
+
+export async function fetchStoreShellData(userId) {
+  return getCachedStoreShellData(userId);
 }
 
 export async function fetchPlanData(userId) {
@@ -191,9 +221,32 @@ export async function fetchPlanData(userId) {
   };
 }
 
+export async function fetchOrdersData(userId) {
+  const access = await getCachedStoreAccess(userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { orders: [] }, error: null };
+
+  const supabase = await getServerSupabase();
+  try {
+    const orders = await fetchOrderViews(supabase, access.context.store_id, {
+      from: 0,
+      to: 19,
+    });
+    return {
+      data: {
+        orders,
+        hasMore: orders.length === 20,
+        ...accessResult(access),
+      },
+      error: null,
+    };
+  } catch (error) {
+    return { data: null, error };
+  }
+}
 export async function fetchProductsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -281,7 +334,7 @@ export async function fetchEventsData(userId) {
 
 export async function fetchAnalyticsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
   const { data: store, error } = await supabase
@@ -324,7 +377,7 @@ export async function fetchAnalyticsData(userId) {
 
 async function fetchStoreDomainData(userId, select) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -377,23 +430,37 @@ function normalizeStoreData(store) {
   return normalized;
 }
 
-export async function fetchConfigurationData(userId) {
-  const result = await fetchStoreDomainData(
-    userId,
-    "*, regions(country_code,region_code,countries(code,name)), categorias:categories(*), horarios(*), monedas(*), Products:products(product_id, default_currency_id, visible)",
-  );
+export async function fetchConfigurationData(userId, view = "all") {
+  // Cada subruta recibe solo sus campos editables y las relaciones necesarias.
+  // La vista legacy "all" conserva el contrato amplio anterior.
+  const selects = {
+    general:
+      "id_uuid, slug, name, active, description, history, banner_url, poster_url",
+    business:
+      "id_uuid, slug, name, active, local_enabled, phone, email, address, municipality, region_code, country_code, location, cart_enabled, stock_enabled, delivery_enabled, accept_orders_when_closed, regions(country_code,region_code,countries(code,name))",
+    schedule: "id_uuid, slug, name, active, horarios(*)",
+    payments: "id_uuid, slug, name, active, monedas(*)",
+    all:
+      "*, regions(country_code,region_code,countries(code,name)), categorias:categories(*), horarios(*), monedas(*), Products:products(product_id, default_currency_id, visible)",
+  };
+  const select = selects[view] ?? selects.all;
+  const result = await fetchStoreDomainData(userId, select);
   if (result.error || !result.data?.store) return result;
+
   return {
     data: {
       ...result.data,
-      products: result.data.store.Products ?? [],
+      ...(view === "all" ? { products: result.data.store.Products ?? [] } : {}),
     },
     error: null,
   };
 }
 
 export async function fetchThemeData(userId) {
-  return fetchStoreDomainData(userId, "*");
+  return fetchStoreDomainData(
+    userId,
+    "id_uuid, slug, color, color_automatic, catalog_layout, minimalist, show_news, hide_category_bar",
+  );
 }
 
 export async function fetchSocialData(userId) {
@@ -406,27 +473,23 @@ export async function fetchSocialData(userId) {
 export async function fetchSalesData(userId) {
   const result = await fetchStoreDomainData(
     userId,
-    "id_uuid, slug, name, plan_id, plan_expires_at",
+    "id_uuid, slug, name, plan_id, plan_expires_at, monedas(nombre,defecto)",
   );
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const [codeResult, gaResult, orderViews] = await Promise.all([
-    supabase
-      .from("discount_codes")
-      .select("*")
-      .eq("store_id", result.data.store.UUID)
-      .then(({ data, error }) => ({ data, error })),
+  const storeId = result.data.store.UUID;
+
+  const [analyticsResult, gaResult] = await Promise.all([
+    supabase.rpc("get_store_sales_dashboard", { p_store_id: storeId }),
     result.data.store.sitioweb
       ? fetchGAData(result.data.store.sitioweb).then(
           (data) => ({ data, error: null }),
           (error) => ({ data: null, error }),
         )
       : Promise.resolve({ data: null, error: null }),
-    loadOrderViews(supabase, result.data.store.UUID),
   ]);
 
-  if (codeResult.error) return { data: null, error: codeResult.error };
   if (gaResult.error) {
     return {
       data: null,
@@ -436,6 +499,46 @@ export async function fetchSalesData(userId) {
           : new Error("No se pudieron cargar las analíticas de Google."),
     };
   }
+
+  const missingAnalyticsRpc =
+    analyticsResult.error &&
+    (["PGRST202", "42883"].includes(analyticsResult.error.code) ||
+      /get_store_sales_dashboard.*(not found|does not exist)|could not find the function/i.test(
+        analyticsResult.error.message ?? "",
+      ));
+
+  if (!analyticsResult.error) {
+    const {
+      customerHistory = [],
+      ...analytics
+    } = analyticsResult.data ?? {};
+
+    return {
+      data: {
+        ...result.data,
+        ga: gaResult.data,
+        analytics,
+        clientes: calcularGranosClientes(customerHistory),
+      },
+      error: null,
+    };
+  }
+
+  if (!missingAnalyticsRpc) {
+    return { data: null, error: analyticsResult.error };
+  }
+
+  // Compatibilidad temporal: mientras la migración RPC no esté aplicada,
+  // mantenemos el loader anterior para que la ruta no deje de funcionar.
+  const [codeResult, orderViews] = await Promise.all([
+    supabase
+      .from("discount_codes")
+      .select("code, visits")
+      .eq("store_id", storeId),
+    loadOrderViews(supabase, storeId, { to: 9999 }),
+  ]);
+
+  if (codeResult.error) return { data: null, error: codeResult.error };
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
@@ -444,7 +547,11 @@ export async function fetchSalesData(userId) {
       ga: gaResult.data,
       orders: orderViews.orders,
       events: orderViews.orders,
-      code: codeResult.data ?? [],
+      code: (codeResult.data ?? []).map((row) => ({
+        ...row,
+        visitas: row.visits ?? 0,
+      })),
+      clientes: calcularGranosClientes(orderViews.orders),
     },
     error: null,
   };
@@ -469,6 +576,51 @@ export async function fetchNewProductData(userId) {
   };
 }
 
+export async function fetchNotificationsData(userId) {
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) return { data: null, error };
+  return { data: (data ?? []).map(mapNotification), error: null };
+}
+
+export async function fetchInventoryAuditData(userId) {
+  const access = await getCachedStoreAccess(userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { audits: [] }, error: null };
+
+  if (!can(access.context.store_role, "write")) {
+    return { data: null, error: new Error("Tu rol no tiene permiso para realizar auditorías de inventario.") };
+  }
+
+  const supabase = await getServerSupabase();
+  const storeId = access.context.store_id;
+  const { data: featureEnabled, error: featureError } = await supabase.rpc(
+    "inventory_store_has_feature",
+    { p_store_id: storeId },
+  );
+  if (featureError) return { data: null, error: featureError };
+  if (featureEnabled !== true) {
+    return { data: { audits: [], featureEnabled: false }, error: null };
+  }
+
+  const { data: audits, error } = await supabase
+    .from("inventory_audits")
+    .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta, variant_missing)")
+    .eq("store_id", storeId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error) return { data: null, error };
+  return {
+    data: { audits: audits ?? [], featureEnabled: true },
+    error: null,
+  };
+}
 export async function fetchDeliveryData(userId) {
   return fetchStoreDomainData(userId, "id_uuid, slug, name, shipping_config");
 }
@@ -489,7 +641,7 @@ export async function fetchDashboardData(userId) {
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const orderViews = await loadOrderViews(supabase, result.data.store.UUID);
+  const orderViews = await loadDashboardOrderViews(supabase, result.data.store.UUID);
   if (orderViews.error) return { data: null, error: orderViews.error };
   let ga = null;
   if (result.data.store.sitioweb) {
@@ -521,7 +673,7 @@ export async function fetchDashboardData(userId) {
 
 export async function fetchProductSpecificData(userId, productId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -605,7 +757,7 @@ function safeJsonParse(value, fallback = []) {
 
 export async function fetchCategoryData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
 
   if (access.error) return { data: null, error: access.error };
   if (!access.context) {
@@ -642,7 +794,7 @@ export async function fetchStoreData(userId) {
 
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };
@@ -668,7 +820,7 @@ export async function fetchStoreData(userId) {
   if (error || !storeRow) return { data: null, error };
 
   const store = mapStore(storeRow);
-  const orderViews = await loadOrderViews(supabase, access.context.store_id);
+  const orderViews = await loadOrderViews(supabase, access.context.store_id, { to: 9999 });
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
@@ -691,7 +843,7 @@ export async function fetchStoreAccessData(userId) {
 
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };

@@ -85,7 +85,7 @@ const sentenceCase = (text = "") =>
   text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 const pathOf = (href) => href.split("?")[0];
-const HEADER_MENU_HREFS = new Set(["/notifications", "/planes", "/team"]);
+const HEADER_MENU_HREFS = new Set(["/notifications", "/settings/notifications", "/planes", "/team"]);
 
 export default function AppSidebar({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);

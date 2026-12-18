@@ -228,7 +228,14 @@ function getStarterQuestions(pathname) {
       "¿Cómo comparto el detalle con el cliente?",
     ];
   }
-  if (pathname === "/configuracion" || pathname.startsWith("/configuracion/")) {
+  if (pathname === "/inventory/audit") {
+    return [
+      "¿Cómo inicio una auditoría física?",
+      "¿Cómo registro los conteos por variante?",
+      "¿Cómo se concilian las ventas durante el conteo?",
+    ];
+  }
+  if (pathname === "/configuracion" || pathname.startsWith("/configuracion/") || pathname === "/settings" || pathname.startsWith("/settings/")) {
     return [
       "¿Qué puedo configurar en esta sección?",
       "¿Cómo actualizo la información del negocio?",
@@ -261,10 +268,19 @@ function safeHref(href) {
     "/ventas",
     "/analytics",
     "/codeDiscount",
-    "/configuracion",
-    "/configuracion/domicilios",
-    "/theme",
-    "/social",
+    "/settings",
+    "/settings/general",
+    "/settings/business",
+    "/settings/schedule",
+    "/settings/delivery",
+    "/settings/payments",
+    "/settings/theme",
+    "/settings/social",
+    "/settings/notifications",
+    "/settings/reviews",
+    "/settings/feedback",
+    "/settings/legal",
+    "/inventory/audit",
     "/planes",
     "/team",
     "/premium-clientes",
@@ -1465,7 +1481,7 @@ export default function RouAIGuide({
 
       <div className="border-t p-3">
         <Link
-          href="/configuracion"
+          href="/settings"
           className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-muted"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">

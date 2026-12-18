@@ -10,6 +10,7 @@ import {
 import { resolveStoreAccentColor } from "@/lib/color/store-accent";
 import { mapStore, parseJsonValue } from "@/lib/schema-compat";
 import { STORE_SECTION_FIELDS } from "@/lib/store-section-contract";
+import { requireStoreAccess } from "@/lib/store-membership";
 
 const MAX_BIGINT = 9223372036854775807n;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
@@ -153,6 +154,21 @@ export async function PUT(request, { params }) {
       );
     }
 
+    // Settings es una capacidad explícita: no basta con tener acceso de lectura
+    // ni con conocer el slug de la tienda. Owner/admin son los roles autorizados.
+    const access = await requireStoreAccess(
+      supabase,
+      user.id,
+      currentStore.id_uuid,
+      "settings",
+    );
+    if (!access.granted) {
+      return NextResponse.json(
+        { message: access.message },
+        { status: access.status },
+      );
+    }
+
     // Rechaza campos ajenos a la sección, incluidas propiedades no reconocidas.
     for (const field of Object.keys(changes)) {
       if (!allowedFields.has(field)) {
@@ -170,8 +186,12 @@ export async function PUT(request, { params }) {
     const hasPosterFile = isUploadFile(posterFile);
     const hasBannerFile = isUploadFile(bannerFile);
 
-    // Los archivos solo pueden formar parte de Configuración.
-    if ((hasPosterFile || hasBannerFile) && section !== "configuration") {
+    // Los archivos de identidad se guardan desde la sección general; la ruta
+    // monolítica "configuration" se mantiene como compatibilidad legacy.
+    if (
+      (hasPosterFile || hasBannerFile) &&
+      !["configuration", "general"].includes(section)
+    ) {
       return NextResponse.json(
         { message: "Esta sección no puede modificar imágenes de la tienda" },
         { status: 422 },

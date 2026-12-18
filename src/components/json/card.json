@@ -69,6 +69,20 @@
     "buttonText": "Gestionar productos"
   },
   {
+    "title": "Auditoría de inventario",
+    "llave": "Inventory Audit",
+    "route": "/inventory/audit",
+    "description": "Realiza un conteo físico de las existencias, compara diferencias y concilia los ajustes sin duplicar el descuento automático de las ventas.",
+    "steps": [
+      "Inicia una auditoría para guardar la fotografía inicial del stock",
+      "Cuenta cada variante y registra la cantidad física",
+      "Guarda los conteos a medida que avanzas",
+      "Finaliza para conciliar diferencias con los movimientos de ventas ocurridos durante el conteo"
+    ],
+    "link": "/inventory/audit",
+    "buttonText": "Auditar inventario"
+  },
+  {
     "title": "Detalle del producto",
     "llave": "Product Specific",
     "route": "/products/[specific]",
@@ -163,44 +177,86 @@
     "buttonText": "Gestionar marketing"
   },
   {
-    "title": "Configuración general",
+    "title": "Identidad de la tienda",
     "llave": "Configuracion",
-    "route": "/configuracion",
-    "description": "Configura la base de tu negocio: perfil, contacto, turnos, ubicación y monedas aceptadas.",
+    "route": "/settings/general",
+    "description": "Configura el nombre, la presentación y los recursos visuales que identifican tu negocio.",
     "steps": [
-      "Actualiza datos de contacto y redes sociales",
-      "Define la provincia, el local y la política de domicilio",
-      "Configura turnos, horario de atención y disponibilidad",
-      "Añade monedas y sus tipos de cambio para la tienda"
+      "Actualiza el nombre de la tienda",
+      "Edita el mensaje de bienvenida y la historia del negocio",
+      "Actualiza el logo y la portada",
+      "Guarda los cambios de identidad"
     ],
-    "link": "/configuracion",
-    "buttonText": "Configurar tienda"
+    "link": "/settings/general",
+    "buttonText": "Editar identidad"
+  },
+  {
+    "title": "Datos del negocio",
+    "llave": "Settings Business",
+    "route": "/settings/business",
+    "description": "Administra los datos de contacto, ubicación y modalidades de atención del negocio.",
+    "steps": [
+      "Actualiza teléfono, correo y dirección",
+      "Define la ubicación y el municipio",
+      "Configura carrito, recogida local y servicio de domicilio",
+      "Guarda únicamente los campos modificados"
+    ],
+    "link": "/settings/business",
+    "buttonText": "Editar negocio"
+  },
+  {
+    "title": "Horarios",
+    "llave": "Settings Schedule",
+    "route": "/settings/schedule",
+    "description": "Configura los días y turnos de atención que se muestran en la tienda.",
+    "steps": [
+      "Revisa cada día de la semana",
+      "Agrega o modifica los turnos de apertura y cierre",
+      "Deja sin turnos los días que el negocio permanezca cerrado",
+      "Guarda los horarios actualizados"
+    ],
+    "link": "/settings/schedule",
+    "buttonText": "Editar horarios"
+  },
+  {
+    "title": "Pagos y monedas",
+    "llave": "Settings Payments",
+    "route": "/settings/payments",
+    "description": "Administra las monedas disponibles, su tasa de conversión y la moneda predeterminada.",
+    "steps": [
+      "Selecciona la moneda predeterminada",
+      "Revisa las tasas de conversión",
+      "No elimines monedas usadas por productos",
+      "Guarda los cambios"
+    ],
+    "link": "/settings/payments",
+    "buttonText": "Configurar monedas"
   },
   {
     "title": "Notificaciones",
     "llave": "Notifications",
-    "route": "/notifications",
+    "route": "/settings/notifications",
     "description": "Reúne las notificaciones de la cuenta y permite filtrar las vistas o pendientes y marcar notificaciones como vistas.",
     "steps": [
       "Cambia entre Todas, No vistas y Vistas",
       "Abre una notificación para ir al contenido relacionado",
       "Marca una notificación individual o todas como vistas"
     ],
-    "link": "/notifications",
+    "link": "/settings/notifications",
     "buttonText": "Ver notificaciones"
   },
   {
     "title": "Domicilios",
     "llave": "Configuración Domicilios",
-    "route": "/configuracion/domicilios",
-    "description": "Administra provincias y municipios para definir zonas de entrega y coberturas de envío.",
+    "route": "/settings/delivery",
+    "description": "Administra las zonas de entrega y sus tarifas para definir la cobertura de envío de tu tienda.",
     "steps": [
-      "Agrega una provincia para habilitar entregas",
-      "Añade municipios dentro de cada provincia",
-      "Elimina cualquiera de los niveles si ya no corresponde",
+      "Agrega una zona de entrega",
+      "Define el precio de envío para cada zona",
+      "Reordena o elimina zonas que ya no estén disponibles",
       "Usa estos datos en la tienda para mostrar cobertura disponible"
     ],
-    "link": "/configuracion/domicilios",
+    "link": "/settings/delivery",
     "buttonText": "Configurar domicilios"
   },
   {
@@ -234,7 +290,7 @@
   {
     "title": "Tema y branding",
     "llave": "Theme",
-    "route": "/theme",
+    "route": "/settings/theme",
     "description": "Personaliza la identidad visual del catálogo y la experiencia general de la tienda.",
     "steps": [
       "Ajusta colores y estilo general",
@@ -242,13 +298,13 @@
       "Revisa el resultado en vista previa antes de publicar",
       "Mantén una identidad visual consistente con la marca"
     ],
-    "link": "/theme",
+    "link": "/settings/theme",
     "buttonText": "Configurar tema"
   },
   {
     "title": "Redes sociales",
     "llave": "Social",
-    "route": "/social",
+    "route": "/settings/social",
     "description": "Configura los perfiles y enlaces sociales que se mostrarán en la tienda y en el panel.",
     "steps": [
       "Añade enlaces de redes sociales",
@@ -256,8 +312,48 @@
       "Alinea la presencia digital de tu marca",
       "Revisa las redes publicadas desde la tienda"
     ],
-    "link": "/social",
+    "link": "/settings/social",
     "buttonText": "Gestionar redes"
+  },
+  {
+    "title": "Opiniones de clientes",
+    "llave": "Settings Reviews",
+    "route": "/settings/reviews",
+    "description": "Modera las opiniones de tienda y producto. La moderación está reservada al propietario titular.",
+    "steps": [
+      "Consulta las opiniones pendientes",
+      "Revisa el contenido y el contexto de cada opinión",
+      "Aprueba o rechaza según las reglas de moderación",
+      "Responde a tus clientes cuando corresponda"
+    ],
+    "link": "/settings/reviews",
+    "buttonText": "Gestionar opiniones"
+  },
+  {
+    "title": "Mi opinión sobre RouMenu",
+    "llave": "Settings Feedback",
+    "route": "/settings/feedback",
+    "description": "Envía o actualiza tu opinión personal sobre la plataforma RouMenu.",
+    "steps": [
+      "Consulta tu valoración actual",
+      "Actualiza la puntuación y el comentario",
+      "Envía la opinión para revisión antes de su publicación"
+    ],
+    "link": "/settings/feedback",
+    "buttonText": "Compartir opinión"
+  },
+  {
+    "title": "Centro legal",
+    "llave": "Settings Legal",
+    "route": "/settings/legal",
+    "description": "Accede a la política de privacidad y a las condiciones de servicio oficiales de RouAdmin.",
+    "steps": [
+      "Abre la política de privacidad para consultar el tratamiento de datos",
+      "Consulta las condiciones de servicio para revisar responsabilidades y reglas de uso",
+      "Los documentos oficiales conservan sus rutas públicas originales"
+    ],
+    "link": "/settings/legal",
+    "buttonText": "Abrir centro legal"
   },
   {
     "title": "Equipo",

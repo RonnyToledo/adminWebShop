@@ -67,13 +67,13 @@ function buildOnboardingSteps(store, products) {
       id: "2",
       title: "Configurar tienda",
       completed: !!(store.banner && store.name && store.history),
-      href: "/configuracion#identidad",
+      href: "/settings/general",
     },
     {
       id: "3",
       title: "Configurar pagos",
       completed: store.monedas?.length > 0,
-      href: "/configuracion#operacion",
+      href: "/settings/payments",
     },
     {
       id: "4",
@@ -242,7 +242,7 @@ export default function DashboardHome({ initialData }) {
     { label: "Pedidos", href: "/orders", icon: ShoppingCart },
     { label: "Productos", href: "/products", icon: ClipboardCheck },
     { label: "Agregar producto", href: "/newProduct", icon: Plus },
-    { label: "Pagos", href: "/configuracion#operacion", icon: CreditCard },
+    { label: "Pagos", href: "/settings/payments", icon: CreditCard },
   ];
 
   return (
@@ -281,7 +281,7 @@ export default function DashboardHome({ initialData }) {
             </a>
           ) : (
             <Link
-              href="/configuracion#identidad"
+              href="/settings/general"
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
             >
               Publica tu tienda
@@ -505,7 +505,7 @@ export default function DashboardHome({ initialData }) {
                       "Personaliza la portada, el logo, el nombre y la descripción."}
                   </p>
                   <Link
-                    href="/configuracion#identidad"
+                    href="/settings/general"
                     className="mt-1 inline-flex min-h-8 items-center text-xs text-primary hover:underline"
                   >
                     Editar →
