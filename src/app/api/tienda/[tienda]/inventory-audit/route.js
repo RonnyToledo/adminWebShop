@@ -41,7 +41,7 @@ async function assertInventoryFeature(supabase, store) {
 
 export async function GET(_request, { params }) {
   try {
-    const ctx = await getStoreContext(params, "read");
+    const ctx = await getStoreContext(params, "write");
     if (ctx.response) return ctx.response;
 
     const feature = await assertInventoryFeature(ctx.supabase, ctx.store);
