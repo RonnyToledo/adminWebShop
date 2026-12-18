@@ -2,7 +2,7 @@
 
 **Fecha de revisión:** 2026-12-18  
 **Proyecto:** `lwuooleghpdcgnmgubdt`  
-**Tipo de revisión:** lectura únicamente. No se modificaron tablas, políticas, funciones, vistas ni datos de producción.
+**Tipo de revisión:** auditoría y hardening puntual. No se modificaron tablas base ni datos de negocio; se restringieron permisos de ejecución y lectura de vistas mediante migraciones específicas.
 
 ## Resumen ejecutivo
 
@@ -85,7 +85,9 @@ Debe verificarse si el mecanismo legado sigue vigente y, si no, restringir su ej
 
 RouMenu utiliza esta vista para resolver nombres e imágenes de autores de opiniones, pasando una lista de IDs conocidos. Ese filtro del cliente no impide que un consumidor externo consulte la vista directamente y enumere todos los perfiles.
 
-Existe también `public.public_user_profiles`, cuya definición limita los perfiles a usuarios que han escrito opiniones públicas de tienda o producto. Se recomienda evaluar la sustitución compatible de la vista amplia por una vista filtrada y verificar los contratos del frontend antes de modificarla.
+Se verificó que RouMenu consulta `public_profiles` desde el catálogo y los feeds de opiniones para autores de comentarios y respuestas. La vista `public_user_profiles` tiene el mismo contrato (`id,name,image`) y, en la base actual, cubre los 37 autores de opiniones/respuestas públicas identificados. Para no depender de que un autor de respuesta también haya escrito una opinión, la migración `scripts/migrations/20261218_public_profiles_security.sql` filtra `public_profiles` por autores de comentarios y respuestas vinculados a tiendas/productos públicos. La salida observada pasó de 314 perfiles a 37, sin dejar fuera autores actuales.
+
+**Hallazgo adicional:** ambas vistas eran automáticamente actualizables y concedían `INSERT`, `UPDATE` y `DELETE` (además de otros privilegios) a `anon` y `authenticated`. Como el propietario de las vistas es `postgres` y las vistas usan el contexto de su propietario, esos permisos podían permitir escrituras que el cliente no necesita. La migración revoca todos los privilegios de cliente y vuelve a conceder únicamente `SELECT` en ambas vistas. Se conserva `security_barrier=true`; no se cambia a `security_invoker` porque `anon` no tiene lectura directa de `public."user"` y se rompería el contrato público.
 
 ### P1 — Vistas SECURITY DEFINER
 
@@ -121,4 +123,9 @@ Las tablas `cart_push_reminders`, `ga_sync_requests` y `owner_renewal_reminders`
 
 ## Estado
 
-**No se aplicó ninguna sentencia SQL.** Las correcciones de permisos, vistas y RPC quedan documentadas para revisión y autorización antes de ejecutarse en Supabase.
+**Cambios aplicados y verificados en producción:**
+
+- Se revocó `EXECUTE` a `PUBLIC`, `anon` y `authenticated` en las cuatro funciones de mantenimiento; los cuatro cron jobs siguen ejecutándose como `postgres`.
+- Se aplicó `scripts/migrations/20261218_public_profiles_security.sql`: `public_profiles` solo expone autores de comentarios/respuestas de tiendas y productos públicos; ambas vistas quedan con permiso de lectura para clientes y sin permisos de escritura.
+
+Las demás funciones y vistas identificadas permanecen pendientes de análisis individual. No se modificaron `update_visits_manual`, `check_and_reset_visto_older_than_6_months` ni `create_order_event`.
