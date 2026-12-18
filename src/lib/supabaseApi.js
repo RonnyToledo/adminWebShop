@@ -6,6 +6,7 @@ import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
+import { can } from "@/lib/permissions";
 import {
   mapProduct,
   mapStore,
@@ -485,6 +486,39 @@ export async function fetchNewProductData(userId) {
         categoria: result.data.store.categorias ?? [],
       },
     },
+  };
+}
+
+export async function fetchInventoryAuditData(userId) {
+  const access = await getCachedStoreAccess(userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { audits: [] }, error: null };
+
+  if (!can(access.context.store_role, "write")) {
+    return { data: null, error: new Error("Tu rol no tiene permiso para realizar auditorías de inventario.") };
+  }
+
+  const supabase = await getServerSupabase();
+  const storeId = access.context.store_id;
+  const [featureResult, auditsResult] = await Promise.all([
+    supabase.rpc("inventory_store_has_feature", { p_store_id: storeId }),
+    supabase
+      .from("inventory_audits")
+      .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta, variant_missing)")
+      .eq("store_id", storeId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+
+  if (featureResult.error) return { data: null, error: featureResult.error };
+  if (featureResult.data !== true) {
+    return { data: { audits: [], featureEnabled: false }, error: null };
+  }
+  if (auditsResult.error) return { data: null, error: auditsResult.error };
+
+  return {
+    data: { audits: auditsResult.data ?? [], featureEnabled: true },
+    error: null,
   };
 }
 
