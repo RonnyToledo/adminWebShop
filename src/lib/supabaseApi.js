@@ -55,7 +55,6 @@ async function loadDashboardOrderViews(supabase, storeId) {
     .from("orders")
     .select("id, store_id, external_order_id, legacy_event_id, event_type, is_seen, status, customer_name, customer_phone, created_at, updated_at, description, buyer_user_id, total, currency, discount_amount, order_code, legacy_desc, item_count, source, shipping_cost, shipping_address, fulfillment_location, shipping_zone, payment_method")
     .eq("store_id", storeId)
-    .eq("event_type", "compra")
     .order("created_at", { ascending: false });
 
   if (error) throw error;
