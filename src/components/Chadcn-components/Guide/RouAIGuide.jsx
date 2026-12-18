@@ -939,7 +939,7 @@ export default function RouAIGuide({
               proposal.action === "create_blog_post" &&
               savedPost?.id && (
                 <Button asChild size="sm" variant="outline">
-                  <Link href={`/blog/${encodeURIComponent(savedPost.id)}/edit`}>
+                  <Link href={`/content/blog/${encodeURIComponent(savedPost.id)}/edit`}>
                     Revisar en el editor del blog
                     <ExternalLink aria-hidden="true" size={13} />
                   </Link>
