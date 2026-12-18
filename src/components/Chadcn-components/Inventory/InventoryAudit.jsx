@@ -114,7 +114,7 @@ export default function InventoryAudit() {
     try {
       const result = await request("PATCH", { action: "complete", audit_id: activeAudit.id });
       toast.success("Auditoría conciliada", {
-        description: `${result.summary?.adjusted_variants ?? 0} variantes ajustadas.`,
+        description: `${result.summary?.adjusted_variants ?? 0} variantes ajustadas · ${result.summary?.removed_variants ?? 0} eliminadas sin ajuste.`,
       });
       await loadAudits();
     } catch (err) {
