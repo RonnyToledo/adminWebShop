@@ -107,6 +107,13 @@ function usePedidos(storeUID, initialOrders, initialError = "") {
       return;
     }
 
+    if (!initialLoaded.current && initialError && !Array.isArray(initialOrders)) {
+      initialLoaded.current = true;
+      setError(initialError);
+      setLoading(false);
+      return;
+    }
+
     // La primera página ya fue consultada en el servidor. No repetirla al montar.
     if (!initialLoaded.current && Array.isArray(initialOrders)) {
       initialLoaded.current = true;
