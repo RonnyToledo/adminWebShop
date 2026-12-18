@@ -30,6 +30,7 @@ const LIGHT_ROUTES = [
   "/conditions-of-service",
   "/teams-of-service",
   "/mi-opinion",
+  "/settings/feedback",
 ];
 
 const ROUTE_DATA_MIGRATED = [
@@ -335,9 +336,13 @@ export default async function AdminLayout({ children }) {
     if (!userId) {
       redirect(`/login?next=${encodeURIComponent(pathname)}`);
     }
-    if (data?.needs_store_selection) redirect("/");
-    const storeRole = data?.store_role ?? (data?.is_store_owner === true ? "owner" : null);
-    if (!can(storeRole, "settings")) redirect("/");
+    // Feedback es una preferencia personal de cuenta y no exige tener tienda.
+    if (pathname !== "/settings/feedback") {
+      if (data?.needs_store_selection) redirect("/");
+      const storeRole = data?.store_role ?? (data?.is_store_owner === true ? "owner" : null);
+      const requiredAction = pathname === "/settings/notifications" ? "read" : "settings";
+      if (!can(storeRole, requiredAction)) redirect("/");
+    }
   }
 
   return (
