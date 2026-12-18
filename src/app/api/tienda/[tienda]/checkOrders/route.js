@@ -96,7 +96,12 @@ async function addHistory(supabase, order, newStatus, reason) {
 /** Ajusta stock de las variantes implicadas. delta > 0 = restituir. */
 async function adjustStock(supabase, items, store) {
   if (!store?.stocks) return;
-  for (const item of items) {
+  // Orden estable de bloqueo para reducir deadlocks con el snapshot de una
+  // auditoría física que bloquea las mismas variantes por identificador.
+  const orderedItems = [...items].sort((a, b) =>
+    String(a.variantId ?? "").localeCompare(String(b.variantId ?? "")),
+  );
+  for (const item of orderedItems) {
     const delta = Number(item.stockDelta ?? 0);
     const variantId = item.variantId;
     if (!variantId || !Number.isFinite(delta) || delta === 0) continue;
