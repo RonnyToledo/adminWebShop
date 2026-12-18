@@ -104,7 +104,7 @@ export function CreatePostForm({ initialPost = null, availablePosts = [] }) {
                 : [...(previous?.store?.blogs ?? []), savedPost],
             },
           }));
-          router.push("/blog");
+          router.push("/content/blog");
           return initialPost
             ? "Post actualizado correctamente"
             : "Post creado correctamente";
