@@ -60,6 +60,7 @@ export default function Configuracion({
   initialData,
   // Ruta de la página "Redes y contacto" (si se indica, se muestra el enlace).
   redesHref,
+  view = "all",
 }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const [newAgregados] = useState({ moneda: "", valor: 0 });
@@ -85,6 +86,15 @@ export default function Configuracion({
     [initialData?.store],
   );
   const { config } = usePlan();
+  const viewConfig = {
+    general: { section: "general", title: "Identidad de la tienda", description: "Nombre, presentación y recursos visuales de tu negocio." },
+    business: { section: "business", title: "Datos del negocio", description: "Ubicación, contacto y modalidades de atención." },
+    schedule: { section: "schedule", title: "Horarios de atención", description: "Define los días y turnos en los que recibes pedidos." },
+    payments: { section: "payments", title: "Pagos y monedas", description: "Administra las monedas y sus tasas de conversión." },
+  };
+  const activeView = viewConfig[view] ? view : "all";
+  const sectionKey = viewConfig[activeView]?.section ?? "configuration";
+  const sectionFields = STORE_SECTION_FIELDS[sectionKey] ?? STORE_SECTION_FIELDS.configuration;
 
   useEffect(() => {
     if (!initialData) return;
@@ -212,10 +222,14 @@ export default function Configuracion({
     setLocalNew({ nombre: "", valor: "" });
   }
 
-  const hasPending = hasPendingChanges(baselineStore, store);
+  const hasPending = hasPendingChanges(baselineStore, store, sectionFields);
   const changes = useMemo(
-    () => reviewChanges(baselineStore, store),
-    [baselineStore, store],
+    () => reviewChanges(baselineStore, store).filter((change) =>
+      change.key === "_otros"
+        ? activeView === "general"
+        : sectionFields.includes(change.key),
+    ),
+    [baselineStore, store, sectionFields, activeView],
   );
 
   const defaultMonedaName =
@@ -259,8 +273,8 @@ export default function Configuracion({
   return (
     <main className="container mx-auto my-8 p-0">
       <FromData
-        section="configuration"
-        fields={STORE_SECTION_FIELDS.configuration}
+        section={sectionKey}
+        fields={sectionFields}
         store={store}
         baseline={baselineStore}
         setStore={setStore}
@@ -270,8 +284,8 @@ export default function Configuracion({
           {/* ── Encabezado + resumen ─────────────────────────────────────── */}
           <WorkbenchHeader
             eyebrow="Tienda"
-            title="Configuración"
-            description={store?.name ?? "Mi tienda"}
+            title={viewConfig[activeView]?.title ?? "Configuración de la tienda"}
+            description={viewConfig[activeView]?.description ?? store?.name ?? "Mi tienda"}
             status={
               <span
                 className={cn(
@@ -305,10 +319,10 @@ export default function Configuracion({
             }
           />
 
-          <SectionNav sections={SECTIONS} />
+          {activeView === "all" && <SectionNav sections={SECTIONS} />}
           <div>
             {/* ── 1. Operación: lo que se toca con más frecuencia ──────────── */}
-            <section id="operacion" className="scroll-mt-20 space-y-4">
+            {(activeView === "all" || ["business", "schedule", "payments"].includes(activeView)) && <section id="operacion" className="scroll-mt-20 space-y-4">
               <SectionHeading
                 title="Operación"
                 description="Cómo recibes pedidos, cobras y atiendes cada día"
@@ -316,7 +330,7 @@ export default function Configuracion({
               />
               <div className="grid gap-4 lg:grid-cols-2">
                 {/* Operaciones */}
-                <Card className={cn(CARD_CLASS, "min-w-0")}>
+                {(activeView === "all" || activeView === "business") && <Card className={cn(CARD_CLASS, "min-w-0")}>
                   <CardHeading
                     icon={Settings2}
                     title="Operaciones del negocio"
@@ -394,10 +408,10 @@ export default function Configuracion({
                       />
                     )}
                   </CardContent>
-                </Card>
+                </Card>}
 
                 {/* Horario */}
-                <Card className={cn(CARD_CLASS, "min-w-0")}>
+                {(activeView === "all" || activeView === "schedule") && <Card className={cn(CARD_CLASS, "min-w-0")}>
                   <CardHeading
                     icon={Clock}
                     title="Horario semanal"
@@ -411,10 +425,10 @@ export default function Configuracion({
                       }
                     />
                   </CardContent>
-                </Card>
+                </Card>}
 
                 {/* Monedas */}
-                <Card className={cn(CARD_CLASS, "min-w-0 lg:col-span-2")}>
+                {(activeView === "all" || activeView === "payments") && <Card className={cn(CARD_CLASS, "min-w-0 lg:col-span-2")}>
                   <CardHeading
                     icon={Coins}
                     title="Monedas"
@@ -540,12 +554,12 @@ export default function Configuracion({
                       </div>
                     </div>
                   </CardContent>
-                </Card>
+                </Card>}
               </div>
-            </section>
+            </section>}
 
             {/* ── 2. Identidad: se configura una vez y se retoca poco ──────── */}
-            <section id="identidad" className="scroll-mt-20 space-y-4">
+            {(activeView === "all" || activeView === "general") && <section id="identidad" className="scroll-mt-20 space-y-4">
               <SectionHeading
                 title="Identidad"
                 description="Lo primero que ven tus clientes en el catálogo"
@@ -591,10 +605,10 @@ export default function Configuracion({
                   </div>
                 </CardContent>
               </Card>
-            </section>
+            </section>}
 
             {/* ── 3. Contacto y ubicación ──────────────────────────────────── */}
-            <section id="contacto" className="scroll-mt-20 space-y-4">
+            {(activeView === "all" || activeView === "business") && <section id="contacto" className="scroll-mt-20 space-y-4">
               <SectionHeading
                 title="Ubicación"
                 description="Cómo te encuentran y te escriben"
@@ -607,17 +621,17 @@ export default function Configuracion({
                   country={country}
                 />
               </div>
-            </section>
+            </section>}
 
             {/* ── 4. Zona crítica: irreversible, siempre al final ──────────── */}
-            <section id="avanzado" className="scroll-mt-20 space-y-4">
+            {activeView === "all" && <section id="avanzado" className="scroll-mt-20 space-y-4">
               <SectionHeading
                 title="Zona crítica"
                 description="Acciones que no se pueden deshacer"
                 icon={IoIosWarning}
               />
               <TransferOwnership store={store} />
-            </section>
+            </section>}
           </div>
         </div>
       </FromData>
@@ -710,11 +724,10 @@ const reviewChanges = (baseline, store) => {
   ];
 };
 
-const hasPendingChanges = (data, store) => {
-  // Comparar solo las claves del baseline (ignorar campos extra que el
-  // `webshop.store` añade al sincronizar) para no marcar "sucio" en carga limpia.
+const hasPendingChanges = (data, store, fields = Object.keys(data ?? {})) => {
+  // Cada vista compara únicamente los campos que puede guardar.
   if (!data || !store) return false;
-  return Object.keys(data).some(
+  return fields.some(
     (key) =>
       serializeForComparison(data[key]) !== serializeForComparison(store[key]),
   );
