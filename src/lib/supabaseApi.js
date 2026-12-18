@@ -385,16 +385,27 @@ function normalizeStoreData(store) {
   return normalized;
 }
 
-export async function fetchConfigurationData(userId) {
-  const result = await fetchStoreDomainData(
-    userId,
-    "*, regions(country_code,region_code,countries(code,name)), categorias:categories(*), horarios(*), monedas(*), Products:products(product_id, default_currency_id, visible)",
-  );
+export async function fetchConfigurationData(userId, view = "all") {
+  // Cada subruta recibe solo sus campos editables y las relaciones necesarias.
+  // La vista legacy "all" conserva el contrato amplio anterior.
+  const selects = {
+    general:
+      "id_uuid, slug, name, active, parrrafo, history, banner, urlPoster",
+    business:
+      "id_uuid, slug, name, active, local, cell, email, direccion, municipality, region, country_code, ubicacion, location, carrito, stocks, domicilio, accept_orders_when_closed, regions(country_code,region_code,countries(code,name))",
+    schedule: "id_uuid, slug, name, active, horarios(*)",
+    payments: "id_uuid, slug, name, active, monedas(*)",
+    all:
+      "*, regions(country_code,region_code,countries(code,name)), categorias:categories(*), horarios(*), monedas(*), Products:products(product_id, default_currency_id, visible)",
+  };
+  const select = selects[view] ?? selects.all;
+  const result = await fetchStoreDomainData(userId, select);
   if (result.error || !result.data?.store) return result;
+
   return {
     data: {
       ...result.data,
-      products: result.data.store.Products ?? [],
+      ...(view === "all" ? { products: result.data.store.Products ?? [] } : {}),
     },
     error: null,
   };
