@@ -35,7 +35,7 @@ const getCachedStoreAccess = cache(async (userId) => {
 
 // Pedidos para paneles: se leen de `orders` + tablas hijas y se proyectan al
 // formato que ya consumen Ventas/Home. No se toca la tabla heredada `Events`.
-async function loadOrderViews(supabase, storeId, { to = 49 } = {}) {
+async function loadOrderViews(supabase, storeId, { to = 9999 } = {}) {
   try {
     return {
       orders: await fetchOrderViews(supabase, storeId, { from: 0, to }),
@@ -585,7 +585,7 @@ export async function fetchDashboardData(userId) {
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const orderViews = await loadOrderViews(supabase, result.data.store.UUID);
+  const orderViews = await loadOrderViews(supabase, result.data.store.UUID, { to: 9999 });
   if (orderViews.error) return { data: null, error: orderViews.error };
   let ga = null;
   if (result.data.store.sitioweb) {
