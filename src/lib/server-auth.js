@@ -2,6 +2,7 @@
 // ─── Autenticación para Server Components, layouts y Route Handlers ───────────
 // NUNCA importar este archivo desde Client Components ("use client").
 
+import { cache } from "react";
 import { createServerSupabase } from "@/lib/supabase-server";
 
 /**
@@ -52,7 +53,7 @@ async function getUserWithTimeout(supabase, timeoutMs = 8000) {
   ]);
 }
 
-export async function getServerUser() {
+export const getServerUser = cache(async function getServerUser() {
   try {
     const supabase = await createServerClient();
 
@@ -137,7 +138,7 @@ export async function getServerUser() {
     );
     return { userId: null, user: null, error: err.message, errorType };
   }
-}
+});
 
 /**
  * Retorna la sesión activa o null.
