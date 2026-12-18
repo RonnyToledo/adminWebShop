@@ -22,6 +22,15 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: "/planes", destination: "/billing/plans", permanent: true },
+      { source: "/settings/reviews", destination: "/reviews", permanent: true },
+      { source: "/settings/notifications", destination: "/notifications", permanent: true },
+      { source: "/settings/feedback", destination: "/account/feedback", permanent: true },
+      { source: "/mi-opinion", destination: "/account/feedback", permanent: true },
+    ];
+  },
   async headers() {
     const isDev = process.env.NODE_ENV === "development";
     const scriptDirective = isDev

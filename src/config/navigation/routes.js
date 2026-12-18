@@ -20,6 +20,7 @@ export const LIGHT_ROUTES = [
   "/teams-of-service",
   "/mi-opinion",
   "/settings/feedback",
+  "/account/feedback",
 ];
 
 export const ROUTE_DATA_MIGRATED = [
@@ -45,6 +46,8 @@ export const ROUTE_DATA_MIGRATED = [
   "/rouai-guide",
   "/settings",
   "/inventory",
+  "/reviews",
+  "/billing/plans",
 ];
 
 
@@ -59,6 +62,8 @@ export const ROUTE_METADATA = [
   { route: "/settings/notifications", title: "Notificaciones", description: "Consulta y administra las notificaciones de tu tienda." },
   { route: "/settings/reviews", title: "Opiniones", description: "Modera las opiniones de clientes de tu tienda." },
   { route: "/settings/feedback", title: "Mi opinión sobre RouMenu", description: "Administra tu valoración personal de la plataforma." },
+  { route: "/account/feedback", title: "Mi opinión sobre RouMenu", description: "Administra tu valoración personal de la plataforma." },
+  { route: "/billing/plans", title: "Planes y suscripción", description: "Consulta los planes disponibles para tu tienda." },
   { route: "/settings/legal", title: "Centro legal", description: "Consulta la política de privacidad y las condiciones de servicio." },
   { route: "/settings", title: "Configuración", description: "Administra los datos, la operación y las preferencias de tu tienda." },
   { route: "/inventory/audit", title: "Auditoría de inventario", description: "Compara las existencias físicas con el inventario del sistema." },
@@ -245,6 +250,8 @@ const ROUTE_GROUPS = {
   "/reviews": "Opiniones", "/settings/reviews": "Opiniones",
   "/team": "Equipo",
   "/settings": "Configuración", "/configuracion": "Configuración",
+  "/billing/plans": "Suscripción", "/account/feedback": "Cuenta",
+  "/reviews": "Opiniones", "/notifications": "Notificaciones",
   "/theme": "Configuración", "/social": "Configuración",
   "/planes": "Suscripción",
   "/notifications": "Notificaciones", "/settings/notifications": "Notificaciones",

@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useContext } from "react";
 import {
   ArrowLeft,
-  Bell,
   Building2,
   CalendarClock,
   CreditCard,
@@ -14,7 +13,6 @@ import {
   Palette,
   Truck,
   UserRound,
-  Users,
   Settings2,
 } from "lucide-react";
 import { ThemeContext } from "@/context/useContext";
@@ -38,14 +36,11 @@ const GROUPS = [
     items: [
       { href: "/settings/theme", label: "Apariencia", description: "Diseño y catálogo", icon: Palette },
       { href: "/settings/social", label: "Redes y contacto", description: "Canales públicos", icon: MessageSquare },
-      { href: "/settings/notifications", label: "Notificaciones", description: "Avisos y preferencias", icon: Bell },
     ],
   },
   {
-    label: "Confianza",
+    label: "Legal",
     items: [
-      { href: "/settings/reviews", label: "Opiniones", description: "Moderación de la tienda", icon: MessageSquare },
-      { href: "/settings/feedback", label: "Mi opinión", description: "Tu experiencia con RouMenu", icon: Users },
       { href: "/settings/legal", label: "Legal", description: "Privacidad y condiciones", icon: FileText },
     ],
   },
@@ -56,27 +51,8 @@ export default function SettingsShell({ children }) {
   const pathname = usePathname();
   const role = context?.webshop?.store_role ?? (context?.webshop?.is_store_owner === true ? "owner" : null);
   const hasSettingsAccess = can(role, "settings");
-  const isFeedbackPage = pathname === "/settings/feedback";
-  const isNotificationsPage = pathname === "/settings/notifications";
-  const allowed =
-    hasSettingsAccess ||
-    isFeedbackPage ||
-    (isNotificationsPage && can(role, "read"));
-  const visibleGroups = hasSettingsAccess
-    ? GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter(
-          (item) => item.href !== "/settings/reviews" || can(role, "moderate_reviews"),
-        ),
-      }))
-    : GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter(
-          (item) =>
-            item.href === "/settings/feedback" ||
-            (item.href === "/settings/notifications" && can(role, "read")),
-        ),
-      })).filter((group) => group.items.length > 0);
+  const allowed = hasSettingsAccess;
+  const visibleGroups = GROUPS;
 
   if (!allowed) {
     return (

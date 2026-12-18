@@ -89,19 +89,28 @@ export default async function AdminLayout({ children }) {
     }
   }
 
-  // Settings requiere permiso explícito y se valida en servidor usando el
-  // contexto que ya cargó el layout; no se hace una segunda consulta de membresía.
+  // Permisos de configuración y módulos operativos: se validan en servidor
+  // usando el contexto que ya resolvió el layout.
+  const storeRole = data?.store_role ?? (data?.is_store_owner === true ? "owner" : null);
+
   if (pathname === "/settings" || pathname.startsWith("/settings/")) {
-    if (!userId) {
-      redirect(`/login?next=${encodeURIComponent(pathname)}`);
-    }
-    // Feedback es una preferencia personal de cuenta y no exige tener tienda.
+    if (!userId) redirect(`/login?next=${encodeURIComponent(pathname)}`);
     if (pathname !== "/settings/feedback") {
       if (data?.needs_store_selection) redirect("/");
-      const storeRole = data?.store_role ?? (data?.is_store_owner === true ? "owner" : null);
-      const requiredAction = pathname === "/settings/notifications" ? "read" : "settings";
-      if (!can(storeRole, requiredAction)) redirect("/");
+      if (!can(storeRole, "settings")) redirect("/");
     }
+  }
+
+  const routePermission = {
+    "/reviews": "moderate_reviews",
+    "/notifications": "read",
+    "/billing/plans": "billing",
+  }[pathname];
+
+  if (routePermission) {
+    if (!userId) redirect(`/login?next=${encodeURIComponent(pathname)}`);
+    if (data?.needs_store_selection) redirect("/");
+    if (!can(storeRole, routePermission)) redirect("/");
   }
 
   return (
