@@ -36,6 +36,7 @@ create table if not exists public.inventory_audit_items (
   expected_stock_at_count numeric,
   difference_at_count numeric,
   applied_delta numeric,
+  variant_missing boolean not null default false,
   created_at timestamptz not null default now(),
   unique (audit_id, variant_id)
 );
@@ -417,8 +418,16 @@ begin
     for update;
 
     if not found then
-      raise exception 'Una variante fue eliminada durante la auditoría; no se aplicaron ajustes'
-        using errcode = '22023';
+      -- La variante pudo eliminarse mientras se contaba. Se conserva el
+      -- rastro histórico y se cierra sin intentar ajustar una fila inexistente.
+      update public.inventory_audit_items
+      set variant_missing = true,
+          expected_stock_at_count = null,
+          difference_at_count = null,
+          applied_delta = 0
+      where id = v_item.id;
+      v_unchanged := v_unchanged + 1;
+      continue;
     end if;
 
     select
