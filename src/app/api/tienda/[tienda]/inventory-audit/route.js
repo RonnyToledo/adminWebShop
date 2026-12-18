@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { requireStoreAccess } from "@/lib/store-membership";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 const json = (body, status = 200) => NextResponse.json(body, {
   status,
   headers: { "Cache-Control": "no-store" },
@@ -58,7 +60,8 @@ export async function GET(_request, { params }) {
     return json({ store: { name: ctx.store.name, slug: ctx.store.slug }, audits: data ?? [] });
   } catch (error) {
     console.error("[GET inventory-audit]", error);
-    return json({ message: error?.message ?? "No se pudo cargar la auditoría." }, error?.status ?? 500);
+    const status = error?.message === "Usuario no autenticado" ? 401 : error?.status ?? 500;
+    return json({ message: error?.message ?? "No se pudo cargar la auditoría." }, status);
   }
 }
 
@@ -93,7 +96,14 @@ export async function PATCH(request, { params }) {
     const body = await request.json();
     if (body?.action === "count") {
       const count = Number(body.counted_stock);
-      if (!Number.isInteger(count) || count < 0) {
+      if (
+        !UUID_RE.test(String(body.audit_id ?? "")) ||
+        !UUID_RE.test(String(body.item_id ?? "")) ||
+        body.counted_stock === null ||
+        body.counted_stock === undefined ||
+        !Number.isInteger(count) ||
+        count < 0
+      ) {
         return json({ message: "El conteo debe ser un entero igual o mayor que cero." }, 400);
       }
       const { error } = await ctx.supabase.rpc("set_inventory_audit_count", {
@@ -106,6 +116,9 @@ export async function PATCH(request, { params }) {
     }
 
     if (body?.action === "complete") {
+      if (!UUID_RE.test(String(body.audit_id ?? ""))) {
+        return json({ message: "Identificador de auditoría no válido." }, 400);
+      }
       const { data, error } = await ctx.supabase.rpc("complete_inventory_audit", {
         p_audit_id: body.audit_id,
       });
