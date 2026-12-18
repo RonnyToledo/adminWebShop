@@ -26,48 +26,17 @@ async function getStoreContext(params, permission = "read") {
 }
 
 async function assertInventoryFeature(supabase, store) {
-  if (store.stock_enabled !== true) {
-    return { allowed: false, status: 403, message: "Activa el control de inventario en los datos del negocio antes de auditar existencias." };
-  }
-
-  const { data: activeRows, error: activeError } = await supabase
-    .from("store_subscriptions")
-    .select("plan_id, status, starts_at, expires_at, created_at")
-    .eq("store_id", store.id_uuid)
-    .in("status", ["active", "trial"])
-    .lte("starts_at", new Date().toISOString())
-    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  if (activeError) throw activeError;
-
-  let planId = activeRows?.[0]?.plan_id ?? null;
-  if (!planId) {
-    const { count, error: historyError } = await supabase
-      .from("store_subscriptions")
-      .select("id", { count: "exact", head: true })
-      .eq("store_id", store.id_uuid);
-    if (historyError) throw historyError;
-    if ((count ?? 0) === 0) planId = store.plan_id;
-  }
-
-  const subscriptionExpiry = activeRows?.[0]?.expires_at ?? null;
-  const effectiveExpiry = activeRows?.[0] ? subscriptionExpiry : store.plan_expires_at;
-  if (!planId || (effectiveExpiry && new Date(effectiveExpiry) <= new Date())) {
-    return { allowed: false, status: 403, message: "El plan actual no habilita el inventario." };
-  }
-
-  const { data: feature, error: featureError } = await supabase
-    .from("plan_features")
-    .select("enabled")
-    .eq("plan_id", planId)
-    .eq("feature_key", "inventory")
-    .maybeSingle();
-  if (featureError) throw featureError;
-
-  return feature?.enabled === true
+  const { data: allowed, error } = await supabase.rpc("inventory_store_has_feature", {
+    p_store_id: store.id_uuid,
+  });
+  if (error) throw error;
+  return allowed === true
     ? { allowed: true }
-    : { allowed: false, status: 403, message: "La auditoría de inventario está disponible en los planes que incluyen esta función." };
+    : {
+        allowed: false,
+        status: 403,
+        message: "El plan actual o la configuración de inventario de esta tienda no habilita las auditorías.",
+      };
 }
 
 export async function GET(_request, { params }) {
