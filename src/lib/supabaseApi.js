@@ -8,6 +8,7 @@ import { orderToLegacyShape } from "@/lib/orders-adapter";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { can } from "@/lib/permissions";
+import { calcularGranosClientes } from "@/utils/granos";
 import {
   mapNotification,
   mapProduct,
@@ -472,27 +473,23 @@ export async function fetchSocialData(userId) {
 export async function fetchSalesData(userId) {
   const result = await fetchStoreDomainData(
     userId,
-    "id_uuid, slug, name, plan_id, plan_expires_at",
+    "id_uuid, slug, name, plan_id, plan_expires_at, monedas(nombre,defecto)",
   );
   if (result.error || !result.data?.store) return result;
 
   const supabase = await getServerSupabase();
-  const [codeResult, gaResult, orderViews] = await Promise.all([
-    supabase
-      .from("discount_codes")
-      .select("*")
-      .eq("store_id", result.data.store.UUID)
-      .then(({ data, error }) => ({ data, error })),
+  const storeId = result.data.store.UUID;
+
+  const [analyticsResult, gaResult] = await Promise.all([
+    supabase.rpc("get_store_sales_dashboard", { p_store_id: storeId }),
     result.data.store.sitioweb
       ? fetchGAData(result.data.store.sitioweb).then(
           (data) => ({ data, error: null }),
           (error) => ({ data: null, error }),
         )
       : Promise.resolve({ data: null, error: null }),
-    loadOrderViews(supabase, result.data.store.UUID, { to: 9999 }),
   ]);
 
-  if (codeResult.error) return { data: null, error: codeResult.error };
   if (gaResult.error) {
     return {
       data: null,
@@ -502,6 +499,46 @@ export async function fetchSalesData(userId) {
           : new Error("No se pudieron cargar las analíticas de Google."),
     };
   }
+
+  const missingAnalyticsRpc =
+    analyticsResult.error &&
+    (["PGRST202", "42883"].includes(analyticsResult.error.code) ||
+      /get_store_sales_dashboard.*(not found|does not exist)|could not find the function/i.test(
+        analyticsResult.error.message ?? "",
+      ));
+
+  if (!analyticsResult.error) {
+    const {
+      customerHistory = [],
+      ...analytics
+    } = analyticsResult.data ?? {};
+
+    return {
+      data: {
+        ...result.data,
+        ga: gaResult.data,
+        analytics,
+        clientes: calcularGranosClientes(customerHistory),
+      },
+      error: null,
+    };
+  }
+
+  if (!missingAnalyticsRpc) {
+    return { data: null, error: analyticsResult.error };
+  }
+
+  // Compatibilidad temporal: mientras la migración RPC no esté aplicada,
+  // mantenemos el loader anterior para que la ruta no deje de funcionar.
+  const [codeResult, orderViews] = await Promise.all([
+    supabase
+      .from("discount_codes")
+      .select("code, visits")
+      .eq("store_id", storeId),
+    loadOrderViews(supabase, storeId, { to: 9999 }),
+  ]);
+
+  if (codeResult.error) return { data: null, error: codeResult.error };
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
@@ -510,7 +547,11 @@ export async function fetchSalesData(userId) {
       ga: gaResult.data,
       orders: orderViews.orders,
       events: orderViews.orders,
-      code: codeResult.data ?? [],
+      code: (codeResult.data ?? []).map((row) => ({
+        ...row,
+        visitas: row.visits ?? 0,
+      })),
+      clientes: calcularGranosClientes(orderViews.orders),
     },
     error: null,
   };
