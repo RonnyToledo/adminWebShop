@@ -168,7 +168,7 @@
       {
         "label": "RouAI Guide",
         "href": "/help/rouai",
-        "icon": "GroupIcon",
+        "icon": "BookIcon",
         "requiredAction": "read"
       }
     ]

@@ -39,6 +39,7 @@ import {
   ReceiptText,
   MoreHorizontal,
   CalendarDays,
+  MessageSquare,
 } from "lucide-react";
 import navLinks from "@/components/json/link.json";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
@@ -56,9 +57,7 @@ import { useDockMetrics } from "@/hooks/useNavMetrics";
 const DIRECT_HREFS = new Set(["/", "/catalog/products", "/content/blog"]);
 const HEADER_MENU_HREFS = new Set([
   "/notifications",
-  "/settings/notifications",
-  "/billing/plans",
-  "/team",
+
 ]);
 
 const LINK_ICONS = {
@@ -76,7 +75,7 @@ const LINK_ICONS = {
   EditIcon: Palette,
   GroupIcon: Users,
   ChecklistIcon: ReceiptText,
-  ReviewsRoundedIcon: Users,
+  ReviewsRoundedIcon: MessageSquare,
 };
 
 const NEW_OPTIONS = [
