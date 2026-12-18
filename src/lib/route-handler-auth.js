@@ -1,81 +1,41 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
-import { monitoringFetch } from "@/lib/monitoring/capture";
+import { createServerSupabase } from "@/lib/supabase-server";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-function assertEnv() {
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Supabase env vars are not configured.");
-  }
-}
-
+/**
+ * Compatibilidad para Route Handlers: comparte la misma fábrica de sesión
+ * por petición que utilizan Server Components.
+ */
 export async function createRouteSupabase() {
-  assertEnv();
-  const cookieStore = await cookies();
-
-  return createServerClient(supabaseUrl, supabaseAnonKey, {
-    global: { fetch: monitoringFetch() },
-    cookies: {
-      getAll() {
-        return cookieStore.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          cookieStore.set(name, value, options);
-        });
-      },
-    },
-  });
+  return createServerSupabase();
 }
 
-export async function getRouteUser(maxRetries = 2) {
-  let lastError;
+export async function getRouteUser() {
+  let supabase = null;
+  try {
+    supabase = await createServerSupabase();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  for (let attempt = 1; attempt <= maxRetries; attempt++) {
-    try {
-      const supabase = await createRouteSupabase();
-      
-      // Timeout de 5 segundos para getUser
-      const {
-        data: { user },
-        error,
-      } = await Promise.race([
-        supabase.auth.getUser(),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("getUser timeout")), 5000)
-        ),
-      ]);
-
-      return {
-        supabase,
-        user: error ? null : user,
-        error,
-      };
-    } catch (error) {
-      lastError = error;
-      if (attempt < maxRetries) {
-        // Esperar antes de reintentar (exponential backoff)
-        const delay = Math.pow(2, attempt - 1) * 200;
-        await new Promise((resolve) => setTimeout(resolve, delay));
-      }
-    }
+    return {
+      supabase,
+      user: error ? null : user,
+      error: error ?? null,
+    };
+  } catch (error) {
+    return {
+      supabase,
+      user: null,
+      error,
+    };
   }
-
-  return {
-    supabase: null,
-    user: null,
-    error: lastError,
-  };
 }
 
 export async function requireRouteUser() {
   const { supabase, user, error } = await getRouteUser();
 
   if (error || !user) {
-    const errorMessage = error?.message || "Usuario no autenticado";
-    throw new Error(errorMessage);
+    throw new Error(error?.message || "Usuario no autenticado");
   }
 
   return { supabase, user };
