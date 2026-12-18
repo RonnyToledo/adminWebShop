@@ -12,14 +12,14 @@ import { ThemeContext } from "@/context/useContext";
 const formatNumber = (value) => Number(value ?? 0).toLocaleString("es-CU", { maximumFractionDigits: 0 });
 const formatDate = (value) => value ? new Date(value).toLocaleString("es-CU", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
-export default function InventoryAudit() {
+export default function InventoryAudit({ initialData, initialError = "" }) {
   const { webshop } = useContext(ThemeContext);
   const slug = webshop?.store?.sitioweb ?? webshop?.store?.slug;
-  const [audits, setAudits] = useState([]);
+  const [audits, setAudits] = useState(() => initialData?.audits ?? []);
   const [counts, setCounts] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialData && !initialError);
   const [working, setWorking] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -59,7 +59,20 @@ export default function InventoryAudit() {
     }
   }, [slug]);
 
-  useEffect(() => { loadAudits(); }, [loadAudits]);
+  useEffect(() => {
+    if (initialData) {
+      setAudits(initialData.audits ?? []);
+      setLoading(false);
+      setError(initialError);
+      return;
+    }
+    if (initialError) {
+      setLoading(false);
+      setError(initialError);
+      return;
+    }
+    loadAudits();
+  }, [initialData, initialError, loadAudits]);
 
   async function request(method, body) {
     if (!slug) throw new Error("No se pudo identificar la tienda.");
