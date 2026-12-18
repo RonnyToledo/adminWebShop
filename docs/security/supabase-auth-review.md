@@ -39,7 +39,7 @@ Las cuatro están invocadas por trabajos de `pg_cron` que se ejecutan como `post
 
 **Riesgo:** un cliente anónimo o autenticado puede invocar directamente tareas destinadas a mantenimiento interno. En particular, hay funciones que eliminan productos o códigos y otra que desactiva tiendas.
 
-**Corrección propuesta, NO aplicada:**
+**Corrección aplicada en producción y verificada:**
 
 ```sql
 BEGIN;
@@ -59,7 +59,7 @@ REVOKE EXECUTE ON FUNCTION public.sync_sales_daily(date)
 COMMIT;
 ```
 
-Los trabajos programados se ejecutan como propietario `postgres`, y las funciones conservan una concesión explícita a `service_role`. La revocación propuesta no elimina el permiso del propietario ni el de `service_role`. Antes de aplicarla debe comprobarse una última vez que ningún consumidor legítimo usa esas funciones con la clave pública.
+Los cuatro trabajos programados continúan ejecutándose como propietario `postgres`. La verificación posterior confirmó que `anon` y `authenticated` ya no tienen `EXECUTE`, mientras `postgres` y `service_role` conservan sus permisos.
 
 ### P0 — RPC de visitas con capacidad de alterar métricas
 
