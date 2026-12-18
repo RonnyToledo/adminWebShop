@@ -53,7 +53,7 @@ const GROUPS = [
 export default function SettingsShell({ children }) {
   const context = useContext(ThemeContext);
   const pathname = usePathname();
-  const role = context?.webshop?.store_role;
+  const role = context?.webshop?.store_role ?? (context?.webshop?.is_store_owner === true ? "owner" : null);
   const allowed = can(role, "settings");
 
   if (!allowed) {
