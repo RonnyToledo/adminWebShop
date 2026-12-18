@@ -224,12 +224,8 @@ export default function Configuracion({
 
   const hasPending = hasPendingChanges(baselineStore, store, sectionFields);
   const changes = useMemo(
-    () => reviewChanges(baselineStore, store).filter((change) =>
-      change.key === "_otros"
-        ? activeView === "general"
-        : sectionFields.includes(change.key),
-    ),
-    [baselineStore, store, sectionFields, activeView],
+    () => reviewChanges(baselineStore, store, sectionFields),
+    [baselineStore, store, sectionFields],
   );
 
   const defaultMonedaName =
@@ -704,12 +700,16 @@ function textState(value) {
 const REVIEW_KEYS = new Set(CHANGE_FIELDS.map((field) => field.key));
 
 // Cambios conocidos + un renglón genérico para lo demás (logo, portada, etc.).
-const reviewChanges = (baseline, store) => {
-  const known = diffFields(baseline, store, CHANGE_FIELDS);
-  const others = Object.keys(baseline ?? {}).filter(
+const reviewChanges = (baseline, store, allowedKeys = Object.keys(baseline ?? {})) => {
+  const known = diffFields(
+    baseline,
+    store,
+    CHANGE_FIELDS.filter((field) => allowedKeys.includes(field.key)),
+  );
+  const others = allowedKeys.filter(
     (key) =>
       !REVIEW_KEYS.has(key) &&
-      serializeForComparison(baseline[key]) !==
+      serializeForComparison(baseline?.[key]) !==
         serializeForComparison(store?.[key]),
   );
   if (!others.length) return known;
