@@ -92,10 +92,8 @@ export default async function AdminLayout({ children }) {
 
   if (pathname === "/settings" || pathname.startsWith("/settings/")) {
     if (!userId) redirect(`/login?next=${encodeURIComponent(pathname)}`);
-    if (pathname !== "/settings/feedback") {
-      if (data?.needs_store_selection) redirect("/");
-      if (!can(storeRole, "settings")) redirect("/");
-    }
+    if (data?.needs_store_selection) redirect("/");
+    if (!can(storeRole, "settings")) redirect("/");
   }
 
   const routeDefinition = getRouteDefinition(pathname);
