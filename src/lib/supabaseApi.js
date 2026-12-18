@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
@@ -23,12 +24,19 @@ async function getServerSupabase() {
   return createServerSupabase();
 }
 
+// Reutiliza el contexto de tienda entre layout y page durante este render.
+// React cache no persiste entre peticiones ni mezcla datos de usuarios.
+const getCachedStoreAccess = cache(async (userId) => {
+  const supabase = await getServerSupabase();
+  return resolveStoreAccess(supabase, userId);
+});
+
 // Pedidos para paneles: se leen de `orders` + tablas hijas y se proyectan al
 // formato que ya consumen Ventas/Home. No se toca la tabla heredada `Events`.
 async function loadOrderViews(supabase, storeId) {
   try {
     return {
-      orders: await fetchOrderViews(supabase, storeId, { from: 0, to: 9999 }),
+      orders: await fetchOrderViews(supabase, storeId, { from: 0, to: 49 }),
       error: null,
     };
   } catch (error) {
@@ -107,7 +115,7 @@ export async function fetchStoreShellData(userId) {
   const supabase = await getServerSupabase();
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };
@@ -193,7 +201,7 @@ export async function fetchPlanData(userId) {
 
 export async function fetchProductsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -281,7 +289,7 @@ export async function fetchEventsData(userId) {
 
 export async function fetchAnalyticsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
   const { data: store, error } = await supabase
@@ -324,7 +332,7 @@ export async function fetchAnalyticsData(userId) {
 
 async function fetchStoreDomainData(userId, select) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -521,7 +529,7 @@ export async function fetchDashboardData(userId) {
 
 export async function fetchProductSpecificData(userId, productId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
   if (!access.context) return { data: { store: null }, error: null };
 
@@ -605,7 +613,7 @@ function safeJsonParse(value, fallback = []) {
 
 export async function fetchCategoryData(userId) {
   const supabase = await getServerSupabase();
-  const access = await resolveStoreAccess(supabase, userId);
+  const access = await getCachedStoreAccess(userId);
 
   if (access.error) return { data: null, error: access.error };
   if (!access.context) {
@@ -642,7 +650,7 @@ export async function fetchStoreData(userId) {
 
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };
@@ -691,7 +699,7 @@ export async function fetchStoreAccessData(userId) {
 
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    resolveStoreAccess(supabase, userId),
+    getCachedStoreAccess(userId),
   ]);
 
   if (userError) return { data: null, error: userError };
