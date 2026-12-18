@@ -41,8 +41,12 @@ export default async function ReviewsPage() {
   let loadError = null;
   try {
     [initialPage, canEdit] = await Promise.all([
-      listCommercialReviews(supabase, store.id_uuid, { page: 1, pageSize: 10 }),
-      getReviewsEditAccess(supabase, store.id_uuid),
+      listCommercialReviews(supabase, store.id_uuid, {
+        kind: "store",
+        status: "pending",
+        page: 1,
+      }),
+      getReviewsEditAccess(supabase, store),
     ]);
   } catch (error) {
     loadError = error?.message ?? "No se pudieron cargar las opiniones.";
@@ -55,7 +59,7 @@ export default async function ReviewsPage() {
         <h2 className="text-2xl font-semibold tracking-tight text-foreground">Opiniones de clientes</h2>
         <p className="text-sm text-muted-foreground">Revisa, modera y responde las opiniones publicadas en tu tienda.</p>
       </header>
-      {loadError ? <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{loadError}</p> : <ReviewsManager initialPage={initialPage} canEdit={canEdit} />}
+      {loadError ? <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{loadError}</p> : <ReviewsManager initialPage={initialPage} canEdit={canEdit} planId={store.plan_id ?? null} />}
     </main>
   );
 }
