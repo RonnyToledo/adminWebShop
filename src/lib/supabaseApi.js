@@ -113,7 +113,7 @@ export async function setSelectedStoreContext(storeId) {
   return { ok: true, context, contexts };
 }
 
-export async function fetchStoreShellData(userId) {
+export const fetchStoreShellData = cache(async function fetchStoreShellData(userId) {
   const supabase = await getServerSupabase();
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
@@ -158,7 +158,7 @@ export async function fetchStoreShellData(userId) {
     },
     error: null,
   };
-}
+});
 
 export async function fetchPlanData(userId) {
   const shell = await fetchStoreShellData(userId);
