@@ -5,6 +5,7 @@ import { fetchStoreData, fetchStoreShellData } from "@/lib/supabaseApi";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
+import { can } from "@/lib/permissions";
 import { BannerAdmin } from "../utils/image";
 import { parseJsonValue } from "@/lib/schema-compat";
 import ErrorReporter from "@/components/monitoring/ErrorReporter";
@@ -326,6 +327,17 @@ export default async function AdminLayout({ children }) {
         redirect("/welcome");
       }
     }
+  }
+
+  // Settings requiere permiso explícito y se valida en servidor usando el
+  // contexto que ya cargó el layout; no se hace una segunda consulta de membresía.
+  if (pathname === "/settings" || pathname.startsWith("/settings/")) {
+    if (!userId) {
+      redirect(`/login?next=${encodeURIComponent(pathname)}`);
+    }
+    if (data?.needs_store_selection) redirect("/");
+    const storeRole = data?.store_role ?? (data?.is_store_owner === true ? "owner" : null);
+    if (!can(storeRole, "settings")) redirect("/");
   }
 
   return (
