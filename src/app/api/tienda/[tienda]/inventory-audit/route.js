@@ -51,7 +51,7 @@ export async function GET(_request, { params }) {
 
     const { data, error } = await ctx.supabase
       .from("inventory_audits")
-      .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta)")
+      .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta, variant_missing)")
       .eq("store_id", ctx.store.id_uuid)
       .order("created_at", { ascending: false })
       .limit(20);
