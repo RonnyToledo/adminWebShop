@@ -24,11 +24,56 @@
         "href": "/category",
         "icon": "CategoryRoundedIcon",
         "requiredAction": "write"
-      },
+      }
+    ]
+  },
+  {
+    "group": "Inventario",
+    "links": [
       {
         "label": "Auditoría de inventario",
         "href": "/inventory/audit",
         "icon": "Inventory2RoundedIcon",
+        "requiredAction": "write"
+      }
+    ]
+  },
+  {
+    "group": "Ventas",
+    "links": [
+      {
+        "label": "Pedidos",
+        "href": "/orders",
+        "icon": "ListIcon",
+        "requiredAction": "read"
+      },
+      {
+        "label": "Ventas",
+        "href": "/ventas",
+        "icon": "AddCardIcon",
+        "requiredAction": "analytics"
+      },
+      {
+        "label": "Analíticas",
+        "href": "/analytics",
+        "icon": "BarChartIcon",
+        "requiredAction": "analytics"
+      }
+    ]
+  },
+  {
+    "group": "Marketing",
+    "links": [
+      {
+        "label": "Descuentos",
+        "href": "/codeDiscount",
+        "icon": "AttachMoneyRoundedIcon",
+        "requiredAction": "write"
+      },
+      {
+        "label": "Clientes premium",
+        "href": "/premium-clientes",
+        "icon": "Users",
         "requiredAction": "write"
       }
     ]
@@ -51,67 +96,13 @@
     ]
   },
   {
-    "group": "Ventas y análisis",
-    "links": [
-      {
-        "label": "Marketing y descuentos",
-        "href": "/codeDiscount",
-        "icon": "AttachMoneyRoundedIcon",
-        "requiredAction": "write"
-      },
-
-      {
-        "label": "Analíticas",
-        "href": "/analytics",
-        "icon": "BarChartIcon",
-        "requiredAction": "analytics"
-      },
-      {
-        "label": "Pedidos",
-        "href": "/orders",
-        "icon": "ListIcon",
-        "requiredAction": "read"
-      },
-      {
-        "label": "Ventas",
-        "href": "/ventas",
-        "icon": "AddCardIcon",
-        "requiredAction": "analytics"
-      }
-    ]
-  },
-  {
     "group": "Opiniones",
     "links": [
       {
         "label": "Opiniones",
-        "href": "/settings/reviews",
+        "href": "/reviews",
         "icon": "ReviewsRoundedIcon",
         "requiredAction": "moderate_reviews"
-      }
-    ]
-  },
-  {
-    "group": "Configuración",
-    "links": [
-      {
-        "label": "Configuración",
-        "href": "/settings",
-        "icon": "Settings",
-        "requiredAction": "settings"
-      },
-      {
-        "label": "Notificaciones",
-        "href": "/settings/notifications",
-        "icon": "NotificationsIcon",
-        "requiredAction": "read"
-      },
-
-      {
-        "label": "Planes",
-        "href": "/planes",
-        "icon": "ChecklistIcon",
-        "requiredAction": "billing"
       }
     ]
   },
@@ -123,6 +114,62 @@
         "href": "/team",
         "icon": "GroupIcon",
         "requiredAction": "members"
+      }
+    ]
+  },
+  {
+    "group": "Configuración",
+    "links": [
+      {
+        "label": "Configuración",
+        "href": "/settings",
+        "icon": "Settings",
+        "requiredAction": "settings"
+      }
+    ]
+  },
+  {
+    "group": "Suscripción",
+    "links": [
+      {
+        "label": "Planes",
+        "href": "/billing/plans",
+        "icon": "ChecklistIcon",
+        "requiredAction": "billing"
+      }
+    ]
+  },
+  {
+    "group": "Notificaciones",
+    "links": [
+      {
+        "label": "Notificaciones",
+        "href": "/notifications",
+        "icon": "NotificationsIcon",
+        "requiredAction": "read"
+      }
+    ]
+  },
+  {
+    "group": "Cuenta y ayuda",
+    "links": [
+      {
+        "label": "Mi opinión",
+        "href": "/account/feedback",
+        "icon": "MessageSquareQuote",
+        "requiredAction": "read"
+      },
+      {
+        "label": "Guía",
+        "href": "/guia",
+        "icon": "BookIcon",
+        "requiredAction": "read"
+      },
+      {
+        "label": "RouAI Guide",
+        "href": "/rouai-guide",
+        "icon": "AppRegistrationRoundedIcon",
+        "requiredAction": "read"
       }
     ]
   }

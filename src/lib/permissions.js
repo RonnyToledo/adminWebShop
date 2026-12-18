@@ -17,16 +17,18 @@ export const STORE_PERMISSIONS = {
 };
 
 export const NAV_PERMISSIONS = {
-  // group name → acción mínima requerida
-  "": "read", // sin grupo (home)
+  Inicio: "read",
   Catálogo: "write",
-  Contenido: "write",
-  Pedidos: "read",
-  Opiniones: "moderate_reviews",
+  Inventario: "write",
+  Ventas: "read",
   Marketing: "write",
-  Analíticas: "analytics",
-  Configuración: "settings",
+  Contenido: "write",
+  Opiniones: "moderate_reviews",
   Equipo: "members",
+  Configuración: "settings",
+  Suscripción: "billing",
+  Notificaciones: "read",
+  "Cuenta y ayuda": "read",
 };
 
 /**
