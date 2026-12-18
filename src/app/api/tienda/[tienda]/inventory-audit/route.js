@@ -77,7 +77,7 @@ export async function POST(_request, { params }) {
     return json({ message: "Auditoría iniciada.", audit_id: data }, 201);
   } catch (error) {
     console.error("[POST inventory-audit]", error);
-    const status = error?.code === "42501" ? 403 : error?.code === "22023" ? 409 : error?.status ?? 500;
+    const status = error?.code === "42501" ? 403 : ["22023", "23505"].includes(error?.code) ? 409 : error?.message === "Usuario no autenticado" ? 401 : error?.status ?? 500;
     return json({ message: error?.message ?? "No se pudo iniciar la auditoría." }, status);
   }
 }
