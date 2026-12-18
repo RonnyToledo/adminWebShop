@@ -55,7 +55,23 @@ export default function SettingsShell({ children }) {
   const context = useContext(ThemeContext);
   const pathname = usePathname();
   const role = context?.webshop?.store_role ?? (context?.webshop?.is_store_owner === true ? "owner" : null);
-  const allowed = can(role, "settings");
+  const hasSettingsAccess = can(role, "settings");
+  const isFeedbackPage = pathname === "/settings/feedback";
+  const isNotificationsPage = pathname === "/settings/notifications";
+  const allowed =
+    hasSettingsAccess ||
+    isFeedbackPage ||
+    (isNotificationsPage && can(role, "read"));
+  const visibleGroups = hasSettingsAccess
+    ? GROUPS
+    : GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            item.href === "/settings/feedback" ||
+            (item.href === "/settings/notifications" && can(role, "read")),
+        ),
+      })).filter((group) => group.items.length > 0);
 
   if (!allowed) {
     return (
@@ -90,7 +106,7 @@ export default function SettingsShell({ children }) {
       <div className="mx-auto grid max-w-[1440px] gap-6 px-3 py-4 sm:px-6 sm:py-6 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-9 lg:px-8">
         <aside className="min-w-0 lg:sticky lg:top-5 lg:h-[calc(100svh-2.5rem)] lg:self-start">
           <nav aria-label="Secciones de configuración" className="flex gap-2 overflow-x-auto pb-2 lg:block lg:space-y-6 lg:overflow-visible lg:pb-0">
-            {GROUPS.map((group) => (
+            {visibleGroups.map((group) => (
               <section key={group.label} className="min-w-max lg:min-w-0">
                 <h2 className="hidden px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground lg:block">{group.label}</h2>
                 <div className="flex gap-1 lg:block lg:space-y-1">
