@@ -16,7 +16,7 @@
   {
     "title": "Categorías",
     "llave": "Category",
-    "route": "/category",
+    "route": "/catalog/categories",
     "description": "Organiza tu catálogo en grupos para que los clientes naveguen más rápido y encuentren productos por intención de compra.",
     "steps": [
       "Crea nuevas categorías y define su orden visual",
@@ -24,13 +24,13 @@
       "Activa o desactiva categorías según la temporada o el stock",
       "Usa la vista en la tienda para confirmar cómo se muestran en la web"
     ],
-    "link": "/category",
+    "link": "/catalog/categories",
     "buttonText": "Abrir categorías"
   },
   {
     "title": "Detalle de categoría",
     "llave": "Category UID",
-    "route": "/category/[uid]",
+    "route": "/catalog/categories/[uid]",
     "description": "Ajusta la configuración individual de cada grupo para controlar la apariencia y el comportamiento dentro del catálogo.",
     "steps": [
       "Modifica el nombre y la descripción de la categoría",
@@ -42,7 +42,7 @@
   {
     "title": "Nuevo producto",
     "llave": "New Product",
-    "route": "/newProduct",
+    "route": "/catalog/products/new",
     "description": "Añade productos desde cero. El formulario tiene un modo rápido y otro detallado; la imagen, el precio y el stock inicial pertenecen a la variante principal.",
     "steps": [
       "Completa el nombre y selecciona una categoría",
@@ -51,13 +51,13 @@
       "Usa el modo detallado si necesitas configurar información y opciones adicionales",
       "Revisa la visibilidad antes de guardar"
     ],
-    "link": "/newProduct",
+    "link": "/catalog/products/new",
     "buttonText": "Crear producto"
   },
   {
     "title": "Productos",
     "llave": "Products",
-    "route": "/products",
+    "route": "/catalog/products",
     "description": "Administra el inventario general y ordena los artículos para que aparezcan según tu estrategia comercial.",
     "steps": [
       "Busca y selecciona un producto para editarlo",
@@ -65,13 +65,13 @@
       "Cambia la categoría de un producto si corresponde",
       "Activa, elimina o revisa visibilidad y agotado de cada item"
     ],
-    "link": "/products",
+    "link": "/catalog/products",
     "buttonText": "Gestionar productos"
   },
   {
     "title": "Auditoría de inventario",
     "llave": "Inventory Audit",
-    "route": "/inventory/audit",
+    "route": "/inventory/audits",
     "description": "Realiza un conteo físico de las existencias, compara diferencias y concilia los ajustes sin duplicar el descuento automático de las ventas.",
     "steps": [
       "Inicia una auditoría para guardar la fotografía inicial del stock",
@@ -79,13 +79,13 @@
       "Guarda los conteos a medida que avanzas",
       "Finaliza para conciliar diferencias con los movimientos de ventas ocurridos durante el conteo"
     ],
-    "link": "/inventory/audit",
+    "link": "/inventory/audits",
     "buttonText": "Auditar inventario"
   },
   {
     "title": "Detalle del producto",
     "llave": "Product Specific",
-    "route": "/products/[specific]",
+    "route": "/catalog/products/[specific]",
     "description": "Edita la información del producto y sus variantes; cada variante puede tener sus propios datos de precio, stock, imagen y opciones de venta.",
     "steps": [
       "Actualiza el nombre, la descripción y la categoría",
@@ -97,7 +97,7 @@
   {
     "title": "Blog",
     "llave": "Blog",
-    "route": "/blog",
+    "route": "/content/blog",
     "description": "Publica contenido útil para atraer clientes y dar contexto a tu marca, promociones o novedades.",
     "steps": [
       "Crea entradas con título, texto e imagen",
@@ -105,39 +105,39 @@
       "Revisa cómo aparece en la web antes de compartirlo",
       "Actualiza o elimina publicaciones obsoletas"
     ],
-    "link": "/blog",
+    "link": "/content/blog",
     "buttonText": "Ver blog"
   },
   {
     "title": "Crear entrada del blog",
     "llave": "Blog New",
-    "route": "/blog/new",
+    "route": "/content/blog/new",
     "description": "El formulario de publicación guía la creación del contenido en dos pasos: información básica y contenido del artículo.",
     "steps": [
       "Completa los datos básicos de la entrada",
       "Continúa al editor para redactar el contenido",
       "Revisa la información antes de guardar o publicar"
     ],
-    "link": "/blog/new",
+    "link": "/content/blog/new",
     "buttonText": "Crear entrada"
   },
   {
     "title": "Editar entrada del blog",
     "llave": "Blog Edit",
-    "route": "/blog/[id]/edit",
+    "route": "/content/blog/[id]/edit",
     "description": "Permite actualizar una entrada existente; el formulario carga sus datos y conserva el flujo de información básica y edición del contenido.",
     "steps": [
       "Comprueba que abriste la entrada correcta",
       "Actualiza sus datos básicos o su contenido",
       "Guarda los cambios para actualizar la publicación"
     ],
-    "link": "/blog",
+    "link": "/content/blog",
     "buttonText": "Volver al blog"
   },
   {
     "title": "Pedidos",
     "llave": "Orders",
-    "route": "/orders",
+    "route": "/sales/orders",
     "description": "Revisa compras, valida pedidos, coordina con WhatsApp y exporta la información necesaria para atender al cliente.",
     "steps": [
       "Consulta el estado de cada compra",
@@ -145,13 +145,13 @@
       "Usa WhatsApp o PDF para enviar confirmación o detalle",
       "Elimina pedidos rechazados cuando ya no sean válidos"
     ],
-    "link": "/orders",
+    "link": "/sales/orders",
     "buttonText": "Ver pedidos"
   },
   {
     "title": "Detalle del pedido",
     "llave": "Order Detail",
-    "route": "/orders/[specific]",
+    "route": "/sales/orders/[specific]",
     "description": "Muestra los datos de un pedido, los productos y cantidades, sus importes y las opciones de atención disponibles para ese pedido.",
     "steps": [
       "Verifica los datos del pedido y sus productos",
@@ -159,13 +159,13 @@
       "Usa la opción de contacto disponible si necesitas coordinar con el cliente",
       "Vuelve a Pedidos para consultar otros registros"
     ],
-    "link": "/orders",
+    "link": "/sales/orders",
     "buttonText": "Volver a pedidos"
   },
   {
     "title": "Marketing",
     "llave": "Code Discount",
-    "route": "/codeDiscount",
+    "route": "/marketing/discounts",
     "description": "Crea cupones y promociones para incentivar compras con códigos especiales y campañas de marketing.",
     "steps": [
       "Activa o desactiva promociones en general",
@@ -173,7 +173,7 @@
       "Publica códigos para campañas puntuales o clientes específicos",
       "Elimina cupones viejos y revisa los que están activos"
     ],
-    "link": "/codeDiscount",
+    "link": "/marketing/discounts",
     "buttonText": "Gestionar marketing"
   },
   {
@@ -235,14 +235,14 @@
   {
     "title": "Notificaciones",
     "llave": "Notifications",
-    "route": "/settings/notifications",
+    "route": "/notifications",
     "description": "Reúne las notificaciones de la cuenta y permite filtrar las vistas o pendientes y marcar notificaciones como vistas.",
     "steps": [
       "Cambia entre Todas, No vistas y Vistas",
       "Abre una notificación para ir al contenido relacionado",
       "Marca una notificación individual o todas como vistas"
     ],
-    "link": "/settings/notifications",
+    "link": "/notifications",
     "buttonText": "Ver notificaciones"
   },
   {
@@ -262,7 +262,7 @@
   {
     "title": "Analytics",
     "llave": "Analytics",
-    "route": "/analytics",
+    "route": "/sales/analytics",
     "description": "Consulta métricas de uso, comportamiento y rendimiento general del catálogo y las ventas.",
     "steps": [
       "Revisa estadísticas de actividad del panel",
@@ -270,13 +270,13 @@
       "Consulta conversiones por categorías y productos",
       "Usa los datos para ajustar precios, stock y promociones"
     ],
-    "link": "/analytics",
+    "link": "/sales/analytics",
     "buttonText": "Ver analytics"
   },
   {
     "title": "Ventas",
     "llave": "Ventas",
-    "route": "/ventas",
+    "route": "/sales",
     "description": "Accede a la visión comercial del negocio para revisar ventas, tendencias y actividad general.",
     "steps": [
       "Consulta el volumen de ventas por período",
@@ -284,7 +284,7 @@
       "Relaciona ventas con promociones y categorías",
       "Usa los indicadores para tomar decisiones de inventario"
     ],
-    "link": "/ventas",
+    "link": "/sales",
     "buttonText": "Abrir ventas"
   },
   {
@@ -318,7 +318,7 @@
   {
     "title": "Opiniones de clientes",
     "llave": "Settings Reviews",
-    "route": "/settings/reviews",
+    "route": "/reviews",
     "description": "Modera las opiniones de tienda y producto. La moderación está reservada al propietario titular.",
     "steps": [
       "Consulta las opiniones pendientes",
@@ -326,20 +326,20 @@
       "Aprueba o rechaza según las reglas de moderación",
       "Responde a tus clientes cuando corresponda"
     ],
-    "link": "/settings/reviews",
+    "link": "/reviews",
     "buttonText": "Gestionar opiniones"
   },
   {
     "title": "Mi opinión sobre RouMenu",
     "llave": "Settings Feedback",
-    "route": "/settings/feedback",
+    "route": "/account/feedback",
     "description": "Envía o actualiza tu opinión personal sobre la plataforma RouMenu.",
     "steps": [
       "Consulta tu valoración actual",
       "Actualiza la puntuación y el comentario",
       "Envía la opinión para revisión antes de su publicación"
     ],
-    "link": "/settings/feedback",
+    "link": "/account/feedback",
     "buttonText": "Compartir opinión"
   },
   {
@@ -372,20 +372,20 @@
   {
     "title": "Clientes Premium",
     "llave": "Premium Customers",
-    "route": "/premium-clientes",
+    "route": "/marketing/premium-customers",
     "description": "Permite buscar clientes y administrar quién tiene acceso activo como cliente Premium del negocio.",
     "steps": [
       "Busca clientes por nombre o correo",
       "Agrega un cliente y confirma que aparece en la lista",
       "Revisa el estado de acceso y actívalo o desactívalo según corresponda"
     ],
-    "link": "/premium-clientes",
+    "link": "/marketing/premium-customers",
     "buttonText": "Gestionar clientes Premium"
   },
   {
     "title": "Planes y suscripciones",
     "llave": "Planes",
-    "route": "/planes",
+    "route": "/billing/plans",
     "description": "Consulta y gestiona las opciones de plan disponibles para tu tienda y sus beneficios.",
     "steps": [
       "Revisa los planes activos y disponibles",
@@ -393,13 +393,13 @@
       "Actualiza el plan según la evolución del negocio",
       "Asegúrate de que la tienda tenga la cobertura adecuada"
     ],
-    "link": "/planes",
+    "link": "/billing/plans",
     "buttonText": "Ver planes"
   },
   {
     "title": "Guía del panel",
     "llave": "Guía",
-    "route": "/guia",
+    "route": "/help/guide",
     "description": "Resumen operativo del admin para entender cómo usar cada zona y qué acción corresponde en cada pantalla.",
     "steps": [
       "Consulta la URL publica de la tienda",
@@ -407,7 +407,7 @@
       "Usa esta referencia rápida al navegar por el admin",
       "Entrega una mejor experiencia a tu cliente final"
     ],
-    "link": "/guia",
+    "link": "/help/guide",
     "buttonText": "Abrir guía"
   }
 ]
