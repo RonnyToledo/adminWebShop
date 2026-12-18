@@ -270,14 +270,14 @@ export default function EventsPage({ initialData }) {
 
         {showNewEvent ? (
           <Link
-            href="/events/new"
+            href="/content/events/new"
             className="inline-flex h-10 items-center gap-2 self-start rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:self-auto"
           >
             <Plus size={15} /> Nuevo evento
           </Link>
         ) : (
           <Link
-            href="/planes" // ajusta a la ruta de planes de tu panel
+            href="/billing/plans"
             className="inline-flex h-10 items-center gap-2 self-start rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:self-auto"
           >
             Mejorar plan para crear eventos
@@ -386,7 +386,7 @@ export default function EventsPage({ initialData }) {
                   </span>
                   <div className="flex shrink-0 items-center gap-1">
                     <Link
-                      href={`/events/${event.id}/edit`}
+                      href={`/content/events/${event.id}/edit`}
                       aria-label={`Editar ${event.title}`}
                       title="Editar evento"
                       className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
@@ -438,7 +438,7 @@ export default function EventsPage({ initialData }) {
             </p>
             {showNewEvent && (
               <Link
-                href="/events/new"
+                href="/content/events/new"
                 className="mt-3 inline-block text-xs text-primary transition-colors hover:underline"
               >
                 Crear evento →
