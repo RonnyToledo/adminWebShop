@@ -228,7 +228,14 @@ function getStarterQuestions(pathname) {
       "¿Cómo comparto el detalle con el cliente?",
     ];
   }
-  if (pathname === "/configuracion" || pathname.startsWith("/configuracion/") || pathname.startsWith("/settings/")) {
+  if (pathname === "/inventory/audit") {
+    return [
+      "¿Cómo inicio una auditoría física?",
+      "¿Cómo registro los conteos por variante?",
+      "¿Cómo se concilian las ventas durante el conteo?",
+    ];
+  }
+  if (pathname === "/configuracion" || pathname.startsWith("/configuracion/") || pathname === "/settings" || pathname.startsWith("/settings/")) {
     return [
       "¿Qué puedo configurar en esta sección?",
       "¿Cómo actualizo la información del negocio?",
