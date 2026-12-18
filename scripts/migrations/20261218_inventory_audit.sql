@@ -535,6 +535,21 @@ grant select on table public.inventory_audits,
   public.inventory_adjustments
 to authenticated;
 
+revoke all on function private.inventory_store_has_feature(uuid)
+  from public, anon, authenticated;
+revoke all on function private.capture_inventory_stock_movement()
+  from public, anon, authenticated;
+revoke all on function public.inventory_can_manage_store(uuid)
+  from public, anon;
+revoke all on function public.inventory_store_has_feature(uuid)
+  from public, anon;
+revoke all on function public.create_inventory_audit(uuid)
+  from public, anon;
+revoke all on function public.set_inventory_audit_count(uuid, uuid, integer)
+  from public, anon;
+revoke all on function public.complete_inventory_audit(uuid)
+  from public, anon;
+
 grant execute on function public.inventory_can_manage_store(uuid) to authenticated;
 grant execute on function public.inventory_store_has_feature(uuid) to authenticated;
 grant execute on function public.create_inventory_audit(uuid) to authenticated;
