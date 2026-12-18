@@ -60,6 +60,7 @@ currencies as materialized (
   select distinct currency
   from purchases
 ),
+-- Los meses se agrupan en la zona horaria operativa principal de RouMenu (Cuba).
 month_calendar as (
   select month_start
   from generate_series(
