@@ -8,6 +8,7 @@ import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { can } from "@/lib/permissions";
 import {
+  mapNotification,
   mapProduct,
   mapStore,
   parseJsonValue,
@@ -487,6 +488,18 @@ export async function fetchNewProductData(userId) {
       },
     },
   };
+}
+
+export async function fetchNotificationsData(userId) {
+  const supabase = await getServerSupabase();
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("*")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false });
+
+  if (error) return { data: null, error };
+  return { data: (data ?? []).map(mapNotification), error: null };
 }
 
 export async function fetchInventoryAuditData(userId) {
