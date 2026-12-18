@@ -35,10 +35,10 @@ const getCachedStoreAccess = cache(async (userId) => {
 
 // Pedidos para paneles: se leen de `orders` + tablas hijas y se proyectan al
 // formato que ya consumen Ventas/Home. No se toca la tabla heredada `Events`.
-async function loadOrderViews(supabase, storeId) {
+async function loadOrderViews(supabase, storeId, { to = 49 } = {}) {
   try {
     return {
-      orders: await fetchOrderViews(supabase, storeId, { from: 0, to: 49 }),
+      orders: await fetchOrderViews(supabase, storeId, { from: 0, to }),
       error: null,
     };
   } catch (error) {
@@ -444,7 +444,7 @@ export async function fetchSalesData(userId) {
           (error) => ({ data: null, error }),
         )
       : Promise.resolve({ data: null, error: null }),
-    loadOrderViews(supabase, result.data.store.UUID),
+    loadOrderViews(supabase, result.data.store.UUID, { to: 9999 }),
   ]);
 
   if (codeResult.error) return { data: null, error: codeResult.error };
@@ -513,28 +513,28 @@ export async function fetchInventoryAuditData(userId) {
 
   const supabase = await getServerSupabase();
   const storeId = access.context.store_id;
-  const [featureResult, auditsResult] = await Promise.all([
-    supabase.rpc("inventory_store_has_feature", { p_store_id: storeId }),
-    supabase
-      .from("inventory_audits")
-      .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta, variant_missing)")
-      .eq("store_id", storeId)
-      .order("created_at", { ascending: false })
-      .limit(20),
-  ]);
-
-  if (featureResult.error) return { data: null, error: featureResult.error };
-  if (featureResult.data !== true) {
+  const { data: featureEnabled, error: featureError } = await supabase.rpc(
+    "inventory_store_has_feature",
+    { p_store_id: storeId },
+  );
+  if (featureError) return { data: null, error: featureError };
+  if (featureEnabled !== true) {
     return { data: { audits: [], featureEnabled: false }, error: null };
   }
-  if (auditsResult.error) return { data: null, error: auditsResult.error };
 
+  const { data: audits, error } = await supabase
+    .from("inventory_audits")
+    .select("id, status, created_by, created_at, started_at, completed_at, notes, items:inventory_audit_items(id, product_id, variant_id, product_title, variant_label, initial_stock, counted_stock, counted_at, expected_stock_at_count, difference_at_count, applied_delta, variant_missing)")
+    .eq("store_id", storeId)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error) return { data: null, error };
   return {
-    data: { audits: auditsResult.data ?? [], featureEnabled: true },
+    data: { audits: audits ?? [], featureEnabled: true },
     error: null,
   };
 }
-
 export async function fetchDeliveryData(userId) {
   return fetchStoreDomainData(userId, "id_uuid, slug, name, shipping_config");
 }
