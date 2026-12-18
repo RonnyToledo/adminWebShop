@@ -55,7 +55,7 @@ export default function ResponsiveLogin({ user }) {
   const searchParams = useSearchParams();
   const { registerAccount } = useAccountSwitcher();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(searchParams.get("email") ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -101,35 +101,21 @@ export default function ResponsiveLogin({ user }) {
     setLoading(true);
     try {
       const data = await authService.signIn(email.trim().toLowerCase(), password);
-      if (!data.session || !data.user) {
+      if (!data.user) {
         throw Object.assign(new Error("No se pudo iniciar una sesión."), {
           code: "AUTH_TEMPORARY_ERROR",
         });
       }
 
-      // Obtener la sesión real de Supabase para tener los tokens
-      const supabase = getSupabaseClient();
-      const { data: sessionData, error: sessionError } = supabase
-        ? await supabase.auth.getSession()
-        : { data: { session: null }, error: null };
-      if (sessionError) {
-        throw Object.assign(
-          new Error("No se pudo validar la sesión. Inténtalo de nuevo."),
-          { code: "AUTH_TEMPORARY_ERROR" },
-        );
-      }
-      if (sessionData.session && data.user) {
-        registerAccount(
-          sessionData.session,
-          data.user,
-          {
-            name: data.user.user_metadata?.name ?? null,
-            avatar: data.user.user_metadata?.avatar_url ?? null,
-            store_name: data.sitioweb ?? null,
-          },
-          remember,
-        );
-      }
+      registerAccount(
+        data.user,
+        {
+          name: data.user.user_metadata?.name ?? null,
+          avatar: data.user.user_metadata?.avatar_url ?? null,
+          store_name: data.sitioweb ?? null,
+        },
+        remember,
+      );
 
       const nextPath = getLoginContinuation(searchParams, data.user);
       window.location.assign(nextPath);

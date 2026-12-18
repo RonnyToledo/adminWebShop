@@ -1,109 +1,75 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 
-// Añade contexto de ruta y valida la sesión para las páginas del panel.
-const sessionCache = new Map();
+const PUBLIC_AUTH_ROUTES = new Set([
+  "/login",
+  "/createAccount",
+  "/forgotPassword",
+  "/resetPassword",
+  "/auth/callback",
+  "/auth/verification",
+]);
 
-async function getSessionWithTimeout(supabase, timeoutMs = 15000) {
-  try {
-    const start = Date.now();
-    const result = await Promise.race([
-      supabase.auth.getSession(),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("getSession timeout")), timeoutMs),
-      ),
-    ]);
-    const elapsed = Date.now() - start;
-    if (elapsed > 5000) {
-      console.warn(
-        `[Middleware] ⏱️ Sesión obtenida lentamente: ${elapsed}ms (timeout: ${timeoutMs}ms)`,
-      );
-    }
-    // No tratar un error transitorio como sesión nula: no limpiar cookies.
-    // `session: undefined` = "no se pudo verificar", distinto de `session: null`.
-    if (result?.error) {
-      console.warn(
-        `[Middleware] Error transitorio obteniendo sesión: ${result.error.message}`,
-      );
-      return { data: { session: undefined }, error: result.error };
-    }
-    return result;
-  } catch (error) {
-    console.warn(
-      `[Middleware] Session fetch failed: ${error?.message} (timeout: ${timeoutMs}ms)`,
-    );
-    return { data: { session: undefined } };
-  }
+function isPublicAuthRoute(pathname) {
+  return PUBLIC_AUTH_ROUTES.has(pathname);
 }
 
-export async function proxy(req) {
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-pathname", req.nextUrl.pathname);
-  requestHeaders.set("x-search", req.nextUrl.search); // ← NUEVO: e.g. "?add=true"
+export async function proxy(request) {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", request.nextUrl.pathname);
+  requestHeaders.set("x-search", request.nextUrl.search);
 
-  const res = NextResponse.next({
-    request: {
-      headers: requestHeaders,
+  let response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+
+  // El callback intercambia el código por una sesión; no debe competir con
+  // una renovación previa durante ese mismo request.
+  if (isPublicAuthRoute(request.nextUrl.pathname)) return response;
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    console.error("[Supabase Proxy] Faltan variables públicas de configuración.");
+    return response;
+  }
+
+  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet, cacheHeaders) {
+        // Actualiza la cookie del request para que los Server Components
+        // reciban el JWT renovado en esta misma navegación.
+        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+        requestHeaders.set("cookie", request.cookies.toString());
+
+        response = NextResponse.next({
+          request: { headers: requestHeaders },
+        });
+
+        // La respuesta debe conservar los cookies y cabeceras de caché que
+        // Supabase SSR devuelve al renovar la sesión.
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+        Object.entries(cacheHeaders ?? {}).forEach(([name, value]) => {
+          response.headers.set(name, value);
+        });
+      },
     },
   });
 
-  // Skip middleware para rutas públicas que no necesitan validación de sesión
-  const pathname = req.nextUrl.pathname;
-  const publicRoutes = [
-    "/login",
-    "/createAccount",
-    "/forgotPassword",
-    "/auth/callback",
-    "/auth/verification",
-    "/api/login",
-    "/api/logout",
-  ];
-  if (publicRoutes.some((route) => pathname.startsWith(route))) {
-    return res;
+  // getClaims valida la firma del JWT y permite que @supabase/ssr renueve la
+  // sesión cuando corresponde. getSession no debe usarse como guard de servidor.
+  const { error } = await supabase.auth.getClaims();
+  if (error) {
+    console.warn("[Supabase Proxy] No se pudo validar/renovar el JWT:", error.message);
   }
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return req.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            req.cookies.set(name, value);
-            res.cookies.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
-
-  const {
-    data: { session },
-  } = await getSessionWithTimeout(supabase);
-
-  if (session === null) {
-    const authCookies = req.cookies
-      .getAll()
-      .filter(
-        ({ name }) => name.startsWith("sb-") && name.includes("-auth-token"),
-      );
-
-    if (authCookies.length > 0) {
-      console.warn("[Middleware] ❌ Session inválida, limpiando cookies");
-      authCookies.forEach(({ name }) => res.cookies.delete(name));
-    }
-  } else if (session === undefined) {
-    console.warn(
-      "[Middleware] ⏱️ Timeout obteniendo sesión, cookies sin cambios",
-    );
-  } else {
-    console.info("[Middleware] ✅ Sesión activa");
-  }
-
-  return res;
+  return response;
 }
 
 export const config = {
@@ -111,4 +77,3 @@ export const config = {
     "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js|map)$).*)",
   ],
 };
-

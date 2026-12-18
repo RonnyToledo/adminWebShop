@@ -5,8 +5,8 @@
 // PUT    → sign up
 // DELETE → sign out
 
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { createServerSupabase } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import { mapStore } from "@/lib/schema-compat";
 import { resolveStoreAccess } from "@/lib/store-access";
@@ -18,34 +18,6 @@ import {
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-// ─── Rate limit simple en memoria (fuerza bruta) ─────────────────────────────
-// Máximo 10 intentos por IP+email por ventana de 5 minutos.
-const RATE_WINDOW_MS = 5 * 60_000;
-const RATE_LIMIT = 10;
-const loginAttempts = new Map();
-
-function rateLimitFor(key) {
-  const now = Date.now();
-  const attempts = (loginAttempts.get(key) ?? []).filter(
-    (timestamp) => now - timestamp < RATE_WINDOW_MS,
-  );
-  if (attempts.length >= RATE_LIMIT) {
-    loginAttempts.set(key, attempts);
-    return false;
-  }
-  attempts.push(now);
-  loginAttempts.set(key, attempts);
-  return true;
-}
-
-function clientIp(request) {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 // ─── Respuestas de error tipadas ──────────────────────────────────────────────
 const ERRORS = {
@@ -132,26 +104,6 @@ function isInvalidSessionError(error) {
 }
 
 // ─── Helper: crear cliente con cookies ───────────────────────────────────────
-async function makeClient() {
-  const cookieStore = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
-}
-
 // ─── Helper: validar estado del plan ─────────────────────────────────────────
 function checkPlanStatus(sitio) {
   if (!sitio) return "NO_STORE";
@@ -171,7 +123,7 @@ function checkPlanStatus(sitio) {
 // ─── GET: usuario autenticado actual ─────────────────────────────────────────
 export async function GET() {
   try {
-    const supabase = await makeClient();
+    const supabase = await createServerSupabase();
     const {
       data: { user },
       error,
@@ -230,18 +182,6 @@ export async function POST(request) {
     const email = String(body.email).trim().toLowerCase();
     const { password } = body;
 
-    // Rate limit por IP+email para mitigar fuerza bruta
-    const rateKey = `${clientIp(request)}:${email}`;
-    if (!rateLimitFor(rateKey)) {
-      return NextResponse.json(
-        {
-          error: true,
-          code: "RATE_LIMITED",
-          message: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
-        },
-        { status: 429 },
-      );
-    }
     const supabase = await makeClient();
 
     // 1. Autenticar
@@ -283,7 +223,6 @@ export async function POST(request) {
       message: "Inicio de sesión exitoso",
       userId: authData.user.id,
       user: authData.user,
-      session: authData.session,
       plan: sitio?.plan ?? null,
       plan_vence: sitio?.plan_vence ?? null,
       sitioweb: sitio?.sitioweb ?? null,
@@ -386,7 +325,6 @@ export async function PUT(request) {
         : "Te hemos enviado un correo de verificación. Abre el enlace que recibiste para activar tu cuenta.",
       userId: data.user?.id,
       user: data.user,
-      session: data.session,
     });
   } catch (err) {
     console.error("[PUT /api/login]", err.message);
