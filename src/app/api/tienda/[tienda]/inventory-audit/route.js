@@ -36,6 +36,7 @@ async function assertInventoryFeature(supabase, store) {
     .eq("store_id", store.id_uuid)
     .in("status", ["active", "trial"])
     .lte("starts_at", new Date().toISOString())
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order("created_at", { ascending: false })
     .limit(1);
   if (activeError) throw activeError;
@@ -50,7 +51,9 @@ async function assertInventoryFeature(supabase, store) {
     if ((count ?? 0) === 0) planId = store.plan_id;
   }
 
-  if (!planId || (store.plan_expires_at && new Date(store.plan_expires_at) <= new Date())) {
+  const subscriptionExpiry = activeRows?.[0]?.expires_at ?? null;
+  const effectiveExpiry = activeRows?.[0] ? subscriptionExpiry : store.plan_expires_at;
+  if (!planId || (effectiveExpiry && new Date(effectiveExpiry) <= new Date())) {
     return { allowed: false, status: 403, message: "El plan actual no habilita el inventario." };
   }
 
