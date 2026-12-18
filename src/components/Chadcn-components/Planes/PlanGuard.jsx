@@ -258,7 +258,7 @@ export function FeatureLocked({
               Ahora no
             </DialogClose>
             <Link
-              href="/planes"
+              href="/billing/plans"
               onClick={() => setUpgradeOpen(false)}
               className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/80 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-primary/30"
             >
