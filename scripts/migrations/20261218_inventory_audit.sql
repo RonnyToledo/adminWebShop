@@ -1,5 +1,7 @@
 begin;
 
+create schema if not exists private;
+
 -- Auditoría física de inventario. No sustituye el stock ni el descuento por
 -- compras: registra movimientos y aplica únicamente la diferencia conciliada.
 
