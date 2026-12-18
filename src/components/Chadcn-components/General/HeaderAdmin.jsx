@@ -2,6 +2,7 @@
 import React, { useContext, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import navLinks from "@/components/json/link.json";
+import { getRouteDefinition } from "@/config/navigation/routes";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -54,65 +55,23 @@ import StoreSwitcher from "@/components/Chadcn-components/General/StoreSwitcher"
 import { cn } from "@/lib/utils";
 // ─── Generador de títulos dinámicos ──────────────────────────────────────────
 function getDynamicTitle(pathname, webshop) {
-  const hour = new Date().getHours();
-  const name = webshop?.user?.name ?? "";
+  if (pathname === "/") {
+    const hour = new Date().getHours();
+    const name = webshop?.user?.name ?? "";
+    const greeting =
+      hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
 
-  const greeting =
-    hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
+    return {
+      name: `${greeting}${name ? ", " + name : ""} 👋`,
+      group: "Inicio",
+    };
+  }
 
-  if (/^\/products\/[^/]+$/.test(pathname))
-    return { name: "Detalle del producto", group: "Catálogo" };
-  if (/^\/category\/[^/]+$/.test(pathname))
-    return { name: "Detalle de categoría", group: "Catálogo" };
-  if (/^\/orders\/[^/]+$/.test(pathname))
-    return { name: "Detalle del pedido", group: "Ventas y análisis" };
-  if (/^\/analytics\/new$/.test(pathname))
-    return { name: "Nuevo reporte", group: "Ventas y análisis" };
-  if (/^\/events\/[^/]+\/edit$/.test(pathname))
-    return { name: "Editar evento", group: "Contenido" };
-
-  const titles = {
-    "/": { name: `${greeting}${name ? ", " + name : ""} 👋`, group: "Inicio" },
-    "/newProduct": { name: "Crear producto", group: "Catálogo" },
-    "/products": { name: "Todos los productos", group: "Catálogo" },
-    "/category": { name: "Categorías", group: "Catálogo" },
-    "/blog": { name: "Blog", group: "Contenido" },
-    "/blog/new": { name: "Crear entrada del blog", group: "Contenido" },
-    "/events": { name: "Eventos", group: "Contenido" },
-    "/events/new": { name: "Crear evento", group: "Contenido" },
-    "/orders": { name: "Pedidos", group: "Ventas y análisis" },
-    "/ventas": { name: "Ventas", group: "Ventas y análisis" },
-    "/analytics": { name: "Analíticas", group: "Ventas y análisis" },
-    "/codeDiscount": {
-      name: "Marketing y descuentos",
-      group: "Ventas y análisis",
-    },
-    "/settings": { name: "Configuración", group: "Configuración" },
-    "/settings/general": { name: "Identidad de la tienda", group: "Configuración" },
-    "/settings/business": { name: "Datos del negocio", group: "Configuración" },
-    "/settings/schedule": { name: "Horarios", group: "Configuración" },
-    "/settings/delivery": { name: "Envíos", group: "Configuración" },
-    "/settings/payments": { name: "Pagos y monedas", group: "Configuración" },
-    "/settings/theme": { name: "Apariencia", group: "Configuración" },
-    "/settings/social": { name: "Redes y contacto", group: "Configuración" },
-    "/settings/notifications": { name: "Notificaciones", group: "Configuración" },
-    "/settings/reviews": { name: "Opiniones", group: "Configuración" },
-    "/settings/feedback": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
-    "/settings/legal": { name: "Centro legal", group: "Configuración" },
-    "/inventory/audit": { name: "Auditoría de inventario", group: "Catálogo" },
-    "/planes": { name: "Planes", group: "Configuración" },
-    "/team": { name: "Equipo", group: "Equipo" },
-    "/teams-of-service": { name: "Miembros", group: "Equipo" },
-    "/mi-opinion": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
-    "/rouai-guide": { name: "RouAI Guide", group: "Ayuda" },
+  const route = getRouteDefinition(pathname);
+  return {
+    name: route?.title ?? "Panel de administración",
+    group: route?.group ?? "Administración",
   };
-
-  return (
-    titles[pathname] ?? {
-      name: "Panel de administración",
-      group: "Configuración",
-    }
-  );
 }
 
 // Botón de icono uniforme (campana, búsqueda móvil, RouAI)

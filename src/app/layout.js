@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { PUBLIC_ROUTES, LIGHT_ROUTES, ROUTE_DATA_MIGRATED, getRouteMetadata, matchesRoute } from "@/config/navigation/routes";
+import { LIGHT_ROUTES, ROUTE_DATA_MIGRATED, getRouteMetadata, matchesRoute } from "@/config/navigation/routes";
 import { redirect } from "next/navigation";
 import MyProvider from "@/context/useContext";
 import { fetchStoreData, fetchStoreShellData } from "@/lib/supabaseApi";

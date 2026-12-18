@@ -255,11 +255,13 @@ const ROUTE_GROUPS = {
 export function getRouteDefinition(pathname) {
   const metadata = getRouteMetadata(pathname);
   if (!metadata) return null;
-  const group = Object.entries(ROUTE_GROUPS).find(([route]) =>
-    route.endsWith("/")
-      ? pathname.startsWith(route)
-      : matchesRoute(pathname, route),
-  )?.[1] ?? "Administración";
+  const group = Object.entries(ROUTE_GROUPS)
+    .sort(([first], [second]) => second.length - first.length)
+    .find(([route]) =>
+      route.endsWith("/")
+        ? pathname.startsWith(route)
+        : matchesRoute(pathname, route),
+    )?.[1] ?? "Administración";
   return { ...metadata, group };
 }
 
