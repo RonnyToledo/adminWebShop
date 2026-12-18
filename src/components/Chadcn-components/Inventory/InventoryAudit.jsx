@@ -201,12 +201,13 @@ export default function InventoryAudit() {
                 <div className="space-y-2">
                   {audits.filter((audit) => audit.status === "completed").map((audit) => {
                     const differences = audit.items.filter((item) => Number(item.difference_at_count ?? 0) !== 0).length;
+                    const removedVariants = audit.items.filter((item) => item.variant_missing).length;
                     return (
                       <div key={audit.id} className="space-y-3 rounded-xl border border-border bg-card px-4 py-3">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <p className="text-sm font-medium text-foreground">Auditoría · {formatDate(audit.created_at)}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">{audit.items.length} variantes revisadas · {differences} con diferencias</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{audit.items.length} variantes revisadas · {differences} con diferencias{removedVariants ? ` · ${removedVariants} eliminadas` : ""}</p>
                           </div>
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"><Check className="size-3" /> Conciliada</span>
                         </div>
@@ -224,9 +225,15 @@ export default function InventoryAudit() {
                                     <p className="truncate font-medium text-foreground">{item.product_title}</p>
                                     <p className="truncate text-muted-foreground">{item.variant_label}</p>
                                   </div>
-                                  <div><p className="text-muted-foreground">Esperado al contar</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.expected_stock_at_count)}</p></div>
-                                  <div><p className="text-muted-foreground">Conteo físico</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.counted_stock)}</p></div>
-                                  <div><p className="text-muted-foreground">Diferencia / ajuste aplicado</p><p className={difference === 0 ? "mt-0.5 font-medium tabular-nums text-foreground" : "mt-0.5 font-semibold tabular-nums text-amber-700"}>{difference > 0 ? "+" : ""}{formatNumber(difference)} / {applied > 0 ? "+" : ""}{formatNumber(applied)}</p></div>
+                                  {item.variant_missing ? (
+                                    <div className="sm:col-span-3"><p className="font-medium text-muted-foreground">Variante eliminada durante la auditoría</p><p className="mt-0.5 text-muted-foreground">Se conservó el registro histórico y no se aplicó ningún ajuste.</p></div>
+                                  ) : (
+                                    <>
+                                      <div><p className="text-muted-foreground">Esperado al contar</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.expected_stock_at_count)}</p></div>
+                                      <div><p className="text-muted-foreground">Conteo físico</p><p className="mt-0.5 font-medium tabular-nums text-foreground">{formatNumber(item.counted_stock)}</p></div>
+                                      <div><p className="text-muted-foreground">Diferencia / ajuste aplicado</p><p className={difference === 0 ? "mt-0.5 font-medium tabular-nums text-foreground" : "mt-0.5 font-semibold tabular-nums text-amber-700"}>{difference > 0 ? "+" : ""}{formatNumber(difference)} / {applied > 0 ? "+" : ""}{formatNumber(applied)}</p></div>
+                                    </>
+                                  )}
                                 </div>
                               );
                             })}
