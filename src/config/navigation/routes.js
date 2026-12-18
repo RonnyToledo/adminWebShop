@@ -210,12 +210,6 @@ export const ROUTE_METADATA = [
     description: "Consulta y administra los pedidos de tu tienda.",
   },
   {
-    route: "/reviews",
-    title: "Opiniones",
-    description:
-      "Modera las opiniones de tienda y producto, y responde a tus clientes.",
-  },
-  {
     route: "/codeDiscount",
     title: "Marketing y descuentos",
     description:
@@ -267,19 +261,9 @@ export const ROUTE_METADATA = [
     description: "Encuentra ayuda para configurar y administrar tu tienda.",
   },
   {
-    route: "/notifications",
-    title: "Notificaciones",
-    description: "Consulta las notificaciones de administración de tu tienda.",
-  },
-  {
     route: "/planes",
     title: "Planes",
     description: "Consulta los planes disponibles para tu tienda.",
-  },
-  {
-    route: "/team",
-    title: "Equipo",
-    description: "Administra el acceso de los miembros de tu equipo.",
   },
   {
     route: "/rouai-guide",

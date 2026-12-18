@@ -55,10 +55,7 @@ import { useDockMetrics } from "@/hooks/useNavMetrics";
 
 // Rutas que ya tienen un botón directo en la barra: no se repiten en el popover.
 const DIRECT_HREFS = new Set(["/", "/catalog/products", "/content/blog"]);
-const HEADER_MENU_HREFS = new Set([
-  "/notifications",
-
-]);
+const HEADER_MENU_HREFS = new Set(["/notifications"]);
 
 const LINK_ICONS = {
   HomeRoundedIcon: Home,
