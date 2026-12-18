@@ -153,6 +153,16 @@ as $function$
   ), false);
 $function$;
 
+create or replace function public.inventory_store_has_feature(p_store_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.inventory_store_has_feature(p_store_id);
+$function$;
+
 -- Captura toda modificación real de stock en la tabla canónica, incluidas
 -- ventas, cancelaciones, edición de producto y ajustes administrativos.
 create or replace function private.capture_inventory_stock_movement()
@@ -526,6 +536,7 @@ grant select on table public.inventory_audits,
 to authenticated;
 
 grant execute on function public.inventory_can_manage_store(uuid) to authenticated;
+grant execute on function public.inventory_store_has_feature(uuid) to authenticated;
 grant execute on function public.create_inventory_audit(uuid) to authenticated;
 grant execute on function public.set_inventory_audit_count(uuid, uuid, integer) to authenticated;
 grant execute on function public.complete_inventory_audit(uuid) to authenticated;
