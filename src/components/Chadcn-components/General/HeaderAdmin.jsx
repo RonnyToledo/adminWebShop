@@ -403,7 +403,7 @@ export default function HeaderAdmin({
                 <Image src="/rouai-guide.svg" alt="" width={16} height={16} />
                 RouAI
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/settings/notifications")}>
+              <DropdownMenuItem onClick={() => router.push("/notifications")}>
                 <Bell size={16} />
                 <span className="flex-1">Notificaciones</span>
                 {notificaciones.unread && (
@@ -429,7 +429,7 @@ export default function HeaderAdmin({
             <DropdownMenuGroup>
               <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
               {webshop?.user?.id && (
-                <DropdownMenuItem onClick={() => router.push("/settings/feedback")}>
+                <DropdownMenuItem onClick={() => router.push("/account/feedback")}>
                   <MessageSquareQuote size={16} />
                   <span>Mi opinión sobre RouMenu</span>
                 </DropdownMenuItem>
