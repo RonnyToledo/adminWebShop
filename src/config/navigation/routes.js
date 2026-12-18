@@ -3,7 +3,7 @@
  * Esta es la fuente única para los metadatos y la clasificación de datos
  * consumidos por el layout raíz. Los aliases se migran de forma gradual.
  */
-const PUBLIC_ROUTES = [
+export const PUBLIC_ROUTES = [
   "/login",
   "/createAccount",
   "/configPage",
@@ -12,7 +12,7 @@ const PUBLIC_ROUTES = [
   "/auth/callback",
 ];
 
-const LIGHT_ROUTES = [
+export const LIGHT_ROUTES = [
   ...PUBLIC_ROUTES,
   "/welcome",
   "/updatePassword",
@@ -22,7 +22,7 @@ const LIGHT_ROUTES = [
   "/settings/feedback",
 ];
 
-const ROUTE_DATA_MIGRATED = [
+export const ROUTE_DATA_MIGRATED = [
   "/category",
   "/products",
   "/orders",
@@ -48,7 +48,7 @@ const ROUTE_DATA_MIGRATED = [
 ];
 
 
-const ROUTE_METADATA = [
+export const ROUTE_METADATA = [
   { route: "/settings/general", title: "Identidad de la tienda", description: "Administra el nombre, la presentación y los recursos visuales de tu negocio." },
   { route: "/settings/business", title: "Datos del negocio", description: "Administra el contacto, la ubicación y las modalidades de atención." },
   { route: "/settings/schedule", title: "Horarios", description: "Configura los días y turnos de atención de tu tienda." },
