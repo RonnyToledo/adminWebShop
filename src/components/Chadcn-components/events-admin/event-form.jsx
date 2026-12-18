@@ -250,7 +250,7 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
         },
       });
 
-      router.push("/events");
+      router.push("/content/events");
       router.refresh();
     } catch (error) {
       console.error("Error saving event:", error);
@@ -276,7 +276,7 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
             </p>
           </div>
           <Link
-            href="/events"
+            href="/content/events"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft size={13} /> Volver
@@ -558,7 +558,7 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
               compact
               icon={ArrowLeft}
               label="Cancelar"
-              onClick={() => router.push("/events")}
+              onClick={() => router.push("/content/events")}
             />
             <DockButton
               icon={Save}
