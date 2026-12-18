@@ -52,6 +52,8 @@ const ROUTE_DATA_MIGRATED = [
   "/notifications",
   "/planes",
   "/rouai-guide",
+  "/settings",
+  "/inventory",
 ];
 
 const adminTitle = "RouAdmin | Panel de administración para tiendas online";
@@ -59,6 +61,19 @@ const adminDescription =
   "Administra tu tienda, catálogo, ventas y pedidos desde RouAdmin.";
 
 const ROUTE_METADATA = [
+  { route: "/settings/general", title: "Identidad de la tienda", description: "Administra el nombre, la presentación y los recursos visuales de tu negocio." },
+  { route: "/settings/business", title: "Datos del negocio", description: "Administra el contacto, la ubicación y las modalidades de atención." },
+  { route: "/settings/schedule", title: "Horarios", description: "Configura los días y turnos de atención de tu tienda." },
+  { route: "/settings/delivery", title: "Envíos", description: "Administra las zonas y tarifas de entrega." },
+  { route: "/settings/payments", title: "Pagos y monedas", description: "Configura la moneda principal y las tasas de conversión." },
+  { route: "/settings/theme", title: "Apariencia", description: "Personaliza la apariencia del catálogo de tu tienda." },
+  { route: "/settings/social", title: "Redes y contacto", description: "Administra los canales públicos de comunicación." },
+  { route: "/settings/notifications", title: "Notificaciones", description: "Consulta y administra las notificaciones de tu tienda." },
+  { route: "/settings/reviews", title: "Opiniones", description: "Modera las opiniones de clientes de tu tienda." },
+  { route: "/settings/feedback", title: "Mi opinión sobre RouMenu", description: "Administra tu valoración personal de la plataforma." },
+  { route: "/settings/legal", title: "Centro legal", description: "Consulta la política de privacidad y las condiciones de servicio." },
+  { route: "/settings", title: "Configuración", description: "Administra los datos, la operación y las preferencias de tu tienda." },
+  { route: "/inventory/audit", title: "Auditoría de inventario", description: "Compara las existencias físicas con el inventario del sistema." },
   {
     route: "/configuracion/domicilios",
     title: "Domicilios y envíos",
