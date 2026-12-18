@@ -204,35 +204,26 @@ export async function fetchPlanData(userId) {
 export async function fetchOrdersData(userId) {
   const access = await getCachedStoreAccess(userId);
   if (access.error) return { data: null, error: access.error };
-  if (!access.context) return { data: { store: null, orders: [] }, error: null };
+  if (!access.context) return { data: { orders: [] }, error: null };
 
   const supabase = await getServerSupabase();
-  const [{ data: storeRow, error: storeError }, ordersResult] = await Promise.all([
-    supabase
-      .from("stores")
-      .select("id_uuid, slug, name")
-      .eq("id_uuid", access.context.store_id)
-      .single()
-      .then((result) => result),
-    fetchOrderViews(supabase, access.context.store_id, { from: 0, to: 19 })
-      .then((orders) => ({ data: orders, error: null }))
-      .catch((error) => ({ data: null, error })),
-  ]);
-
-  if (storeError) return { data: null, error: storeError };
-  if (ordersResult.error) return { data: null, error: ordersResult.error };
-
-  return {
-    data: {
-      store: mapStore(storeRow),
-      orders: ordersResult.data ?? [],
-      hasMore: (ordersResult.data ?? []).length === 20,
-      ...accessResult(access),
-    },
-    error: null,
-  };
+  try {
+    const orders = await fetchOrderViews(supabase, access.context.store_id, {
+      from: 0,
+      to: 19,
+    });
+    return {
+      data: {
+        orders,
+        hasMore: orders.length === 20,
+        ...accessResult(access),
+      },
+      error: null,
+    };
+  } catch (error) {
+    return { data: null, error };
+  }
 }
-
 export async function fetchProductsData(userId) {
   const supabase = await getServerSupabase();
   const access = await getCachedStoreAccess(userId);
