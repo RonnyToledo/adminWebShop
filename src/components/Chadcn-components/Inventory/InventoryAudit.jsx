@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Check, ClipboardCheck, Clock3, Loader2, Plus, RefreshCw, ScanLine } from "lucide-react";
+import { AlertCircle, Check, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, Loader2, Plus, RefreshCw, ScanLine, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,11 +20,23 @@ export default function InventoryAudit() {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
 
   const activeAudit = useMemo(() => audits.find((audit) => audit.status === "in_progress") ?? null, [audits]);
   const latestAudit = audits[0] ?? null;
   const items = activeAudit?.items ?? [];
   const counted = items.filter((item) => item.counted_stock !== null && item.counted_stock !== undefined).length;
+  const filteredItems = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("es");
+    if (!term) return items;
+    return items.filter((item) =>
+      `${item.product_title} ${item.variant_label}`.toLocaleLowerCase("es").includes(term),
+    );
+  }, [items, search]);
+  const pageSize = 40;
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const visibleItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
 
   const loadAudits = useCallback(async () => {
     if (!slug) {
@@ -40,6 +52,8 @@ export default function InventoryAudit() {
       if (!response.ok) throw new Error(payload.message || "No se pudo cargar el historial.");
       setAudits(payload.audits ?? []);
       setCounts({});
+      setSearch("");
+      setPage(1);
     } catch (err) {
       setError(err?.message ?? "No se pudo cargar la auditoría.");
     } finally {
@@ -162,8 +176,16 @@ export default function InventoryAudit() {
                   <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${items.length ? counted / items.length * 100 : 0}%` }} /></div>
                   <p className="text-xs text-muted-foreground">{counted === items.length ? "Todos los artículos tienen un conteo. Ya puedes conciliar." : `Faltan ${items.length - counted} conteos para completar la auditoría.`}</p>
 
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <label className="relative block w-full sm:max-w-sm">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Buscar producto o variante" className="h-10 pl-9" />
+                    </label>
+                    <p className="text-xs text-muted-foreground">{filteredItems.length ? `Mostrando ${(page - 1) * pageSize + 1}–${Math.min(page * pageSize, filteredItems.length)} de ${filteredItems.length}` : "Sin resultados"}</p>
+                  </div>
+
                   <div className="space-y-2">
-                    {items.map((item) => (
+                    {visibleItems.map((item) => (
                       <div key={item.id} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[minmax(0,1fr)_110px_110px_auto] sm:items-center">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-foreground">{item.product_title}</p>
@@ -181,7 +203,15 @@ export default function InventoryAudit() {
                         </Button>
                       </div>
                     ))}
+                    {filteredItems.length === 0 && <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No hay productos que coincidan con la búsqueda.</p>}
                   </div>
+                  {pageCount > 1 && (
+                    <div className="flex items-center justify-between border-t border-border pt-3">
+                      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="gap-1"><ChevronLeft className="size-4" /> Anterior</Button>
+                      <span className="text-xs tabular-nums text-muted-foreground">Página {page} de {pageCount}</span>
+                      <Button variant="outline" size="sm" disabled={page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="gap-1">Siguiente <ChevronRight className="size-4" /></Button>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             ) : (
