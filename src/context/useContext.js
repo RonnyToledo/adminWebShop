@@ -63,6 +63,7 @@ const PROTECTED_ROUTES = [
   "/team-of-service",
   "/welcome",
   "/mi-opinion",
+  "/settings/feedback",
 ];
 
 const SIDEBAR_STORAGE_KEY = "roumenu:sidebar-open";
