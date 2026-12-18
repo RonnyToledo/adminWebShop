@@ -41,8 +41,8 @@ import {
   CalendarDays,
   MessageSquare,
 } from "lucide-react";
-import navLinks from "@/components/json/link.json";
-import { can, NAV_PERMISSIONS } from "@/lib/permissions";
+import { NAVIGATION_GROUPS as navLinks } from "@/config/navigation/routes";
+import { can } from "@/lib/permissions";
 import {
   Popover,
   PopoverContent,
@@ -186,7 +186,7 @@ export default function MobileNav({ ThemeContext }) {
   const configLinks = useMemo(
     () =>
       navLinks.flatMap((section) => {
-        const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+        const requiredAction = section.requiredAction ?? "read";
         if (
           requiredAction === "moderate_reviews"
             ? !canModerateReviews

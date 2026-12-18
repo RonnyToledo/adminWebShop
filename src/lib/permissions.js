@@ -16,20 +16,6 @@ export const STORE_PERMISSIONS = {
   support: ["read", "write:orders"],
 };
 
-export const NAV_PERMISSIONS = {
-  Inicio: "read",
-  Catálogo: "write",
-  Inventario: "write",
-  Ventas: "read",
-  Marketing: "write",
-  Contenido: "write",
-  Opiniones: "moderate_reviews",
-  Equipo: "members",
-  Configuración: "settings",
-  Suscripción: "billing",
-  Notificaciones: "read",
-  "Cuenta y ayuda": "read",
-};
 
 /**
  * @param {string} storeRole

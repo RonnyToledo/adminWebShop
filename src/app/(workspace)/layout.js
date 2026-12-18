@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { LIGHT_ROUTES, ROUTE_DATA_MIGRATED, getRouteMetadata, matchesRoute } from "@/config/navigation/routes";
+import { LIGHT_ROUTES, ROUTE_DATA_MIGRATED, getRouteDefinition, getRouteMetadata, matchesRoute } from "@/config/navigation/routes";
 import { redirect } from "next/navigation";
 import MyProvider from "@/context/useContext";
 import { fetchStoreData, fetchStoreShellData } from "@/lib/supabaseApi";
@@ -98,15 +98,17 @@ export default async function AdminLayout({ children }) {
     }
   }
 
-  const routePermission = {
-    "/reviews": "moderate_reviews",
-    "/notifications": "read",
-    "/billing/plans": "billing",
-  }[pathname];
+  const routeDefinition = getRouteDefinition(pathname);
+  const routePermission = routeDefinition?.requiredAction;
 
-  if (routePermission) {
+  // Las rutas de Configuración ya se validaron arriba. El resto de los
+  // módulos obtiene su acción requerida del mismo registro que construye
+  // el menú y los títulos.
+  if (routePermission && !pathname.startsWith("/settings")) {
     if (!userId) redirect(`/login?next=${encodeURIComponent(pathname)}`);
-    if (data?.needs_store_selection) redirect("/");
+    if (routeDefinition.requiresStore && data?.needs_store_selection) {
+      redirect("/welcome");
+    }
     if (!can(storeRole, routePermission)) redirect("/");
   }
 

@@ -34,7 +34,7 @@ import {
   ReceiptText,
   CalendarDays,
 } from "lucide-react";
-import navLinks from "@/components/json/link.json";
+import { NAVIGATION_GROUPS as navLinks } from "@/config/navigation/routes";
 import { cn } from "@/lib/utils";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -99,7 +99,7 @@ export default function AppSidebar({ ThemeContext }) {
   const sections = useMemo(() => {
     return navLinks
       .map((section) => {
-        const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+        const requiredAction = section.requiredAction ?? "read";
         if (
           requiredAction === "moderate_reviews"
             ? !canModerateReviews

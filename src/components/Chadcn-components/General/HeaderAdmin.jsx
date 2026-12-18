@@ -1,8 +1,7 @@
 "use client";
 import React, { useContext, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
-import navLinks from "@/components/json/link.json";
-import { getRouteDefinition } from "@/config/navigation/routes";
+import { NAVIGATION_GROUPS as navLinks, getRouteDefinition } from "@/config/navigation/routes";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -19,7 +18,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/lib/supa";
-import { can, NAV_PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { HeaderActionsContext } from "@/context/useContext";
 import { AccountSwitcherInline } from "@/components/AccountSwitcher";
 import { signOutClient } from "@/lib/signOutClient";
@@ -133,7 +132,7 @@ export default function HeaderAdmin({
     () =>
       navLinks
         .map((section) => {
-          const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+          const requiredAction = section.requiredAction ?? "read";
           if (
             requiredAction === "moderate_reviews"
               ? !canModerateReviews

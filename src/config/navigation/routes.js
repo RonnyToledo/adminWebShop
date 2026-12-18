@@ -62,6 +62,52 @@ export const ROUTE_DATA_MIGRATED = [
 ];
 
 
+export const NAVIGATION_GROUPS = [
+  { group: "Inicio", requiredAction: "read", links: [
+    { label: "Inicio", href: "/", icon: "HomeRoundedIcon", requiredAction: null, requiresStore: false },
+  ]},
+  { group: "Catálogo", requiredAction: "write", links: [
+    { label: "Productos", href: "/catalog/products", icon: "Inventory2RoundedIcon", requiredAction: "write" },
+    { label: "Categorías", href: "/catalog/categories", icon: "CategoryRoundedIcon", requiredAction: "write" },
+  ]},
+  { group: "Inventario", requiredAction: "write", links: [
+    { label: "Auditoría de inventario", href: "/inventory/audits", icon: "Inventory2RoundedIcon", requiredAction: "write" },
+  ]},
+  { group: "Ventas", requiredAction: "read", links: [
+    { label: "Pedidos", href: "/sales/orders", icon: "ListIcon", requiredAction: "read" },
+    { label: "Ventas", href: "/sales", icon: "AddCardIcon", requiredAction: "analytics" },
+    { label: "Analíticas", href: "/sales/analytics", icon: "BarChartIcon", requiredAction: "analytics" },
+  ]},
+  { group: "Marketing", requiredAction: "write", links: [
+    { label: "Descuentos", href: "/marketing/discounts", icon: "AttachMoneyRoundedIcon", requiredAction: "write" },
+    { label: "Clientes premium", href: "/marketing/premium-customers", icon: "GroupIcon", requiredAction: "write" },
+  ]},
+  { group: "Contenido", requiredAction: "write", links: [
+    { label: "Blog", href: "/content/blog", icon: "BookIcon", requiredAction: "write" },
+    { label: "Eventos", href: "/content/events", icon: "CalendarDays", requiredAction: "write" },
+  ]},
+  { group: "Opiniones", requiredAction: "moderate_reviews", links: [
+    { label: "Opiniones", href: "/reviews", icon: "ReviewsRoundedIcon", requiredAction: "moderate_reviews" },
+  ]},
+  { group: "Equipo", requiredAction: "members", links: [
+    { label: "Miembros", href: "/team", icon: "GroupIcon", requiredAction: "members" },
+  ]},
+  { group: "Configuración", requiredAction: "settings", links: [
+    { label: "Configuración", href: "/settings", icon: "Settings", requiredAction: "settings" },
+  ]},
+  { group: "Suscripción", requiredAction: "billing", links: [
+    { label: "Planes", href: "/billing/plans", icon: "ChecklistIcon", requiredAction: "billing" },
+  ]},
+  { group: "Notificaciones", requiredAction: "read", links: [
+    { label: "Notificaciones", href: "/notifications", icon: "NotificationsIcon", requiredAction: "read" },
+  ]},
+  { group: "Cuenta y ayuda", requiredAction: "read", links: [
+    { label: "Mi opinión", href: "/account/feedback", icon: "GroupIcon", requiredAction: null, requiresStore: false },
+    { label: "Guía", href: "/help/guide", icon: "BookIcon", requiredAction: "read" },
+    { label: "RouAI Guide", href: "/help/rouai", icon: "BookIcon", requiredAction: "read" },
+  ]},
+];
+
 export const ROUTE_METADATA = [
   {"route":"/catalog/products/new","title":"Nuevo producto","description":"Agrega un producto nuevo al catálogo de tu tienda."},
   {"route":"/catalog/products/","title":"Editar producto","description":"Consulta y edita la información de un producto."},
@@ -272,76 +318,39 @@ export function getRouteMetadata(pathname) {
   ) ?? null;
 }
 
-const ROUTE_GROUPS = {
-  "/": "Inicio",
-  "/catalog/products/new": "Catálogo",
-  "/catalog/products/": "Catálogo",
-  "/catalog/products": "Catálogo",
-  "/catalog/categories/": "Catálogo",
-  "/catalog/categories": "Catálogo",
-  "/products/": "Catálogo",
-  "/products": "Catálogo",
-  "/category/": "Catálogo",
-  "/category": "Catálogo",
-  "/newProduct": "Catálogo",
-  "/inventory/audits": "Inventario",
-  "/inventory/audit": "Inventario",
-  "/sales/orders/": "Ventas",
-  "/sales/orders": "Ventas",
-  "/sales/analytics": "Ventas",
-  "/sales": "Ventas",
-  "/orders/": "Ventas",
-  "/orders": "Ventas",
-  "/analytics": "Ventas",
-  "/ventas": "Ventas",
-  "/marketing/discounts": "Marketing",
-  "/marketing/premium-customers": "Marketing",
-  "/codeDiscount": "Marketing",
-  "/premium-clientes": "Marketing",
-  "/content/blog/new": "Contenido",
-  "/content/blog/": "Contenido",
-  "/content/blog": "Contenido",
-  "/content/events/new": "Contenido",
-  "/content/events/": "Contenido",
-  "/content/events": "Contenido",
-  "/blog/new": "Contenido",
-  "/blog/": "Contenido",
-  "/blog": "Contenido",
-  "/events/new": "Contenido",
-  "/events/": "Contenido",
-  "/events": "Contenido",
-  "/reviews": "Opiniones",
-  "/settings/reviews": "Opiniones",
-  "/team": "Equipo",
-  "/settings": "Configuración",
-  "/configuracion": "Configuración",
-  "/theme": "Configuración",
-  "/social": "Configuración",
-  "/billing/plans": "Suscripción",
-  "/planes": "Suscripción",
-  "/notifications": "Notificaciones",
-  "/settings/notifications": "Notificaciones",
-  "/account/feedback": "Cuenta",
-  "/settings/feedback": "Cuenta",
-  "/mi-opinion": "Cuenta",
-  "/help/guide": "Cuenta y ayuda",
-  "/help/rouai": "Cuenta y ayuda",
-  "/guia": "Cuenta y ayuda",
-  "/rouai-guide": "Cuenta y ayuda",
-  "/legal/privacy": "Cuenta y ayuda",
-  "/legal/terms": "Cuenta y ayuda",
-};
+const NAVIGATION_ROUTE_ITEMS = NAVIGATION_GROUPS.flatMap((section) =>
+  section.links.map((item) => ({
+    ...item,
+    group: section.group,
+    groupRequiredAction: section.requiredAction,
+  })),
+);
+
+function matchesNavigationPath(pathname, href) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function getRouteDefinition(pathname) {
   const metadata = getRouteMetadata(pathname);
-  if (!metadata) return null;
-  const group = Object.entries(ROUTE_GROUPS)
-    .sort(([first], [second]) => second.length - first.length)
-    .find(([route]) =>
-      route.endsWith("/")
-        ? pathname.startsWith(route)
-        : matchesRoute(pathname, route),
-    )?.[1] ?? "Administración";
-  return { ...metadata, group };
+  const navigationRoute = [...NAVIGATION_ROUTE_ITEMS]
+    .sort((first, second) => second.href.length - first.href.length)
+    .find((item) => matchesNavigationPath(pathname, item.href));
+
+  const group =
+    navigationRoute?.group ??
+    (pathname.startsWith("/legal/") ? "Legal" : "Administración");
+  const requiredAction = navigationRoute
+    ? Object.prototype.hasOwnProperty.call(navigationRoute, "requiredAction")
+      ? navigationRoute.requiredAction
+      : navigationRoute.groupRequiredAction
+    : null;
+
+  return {
+    ...metadata,
+    group,
+    requiredAction,
+    requiresStore: navigationRoute?.requiresStore !== false,
+  };
 }
 
