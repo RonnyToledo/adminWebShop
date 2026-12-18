@@ -279,17 +279,6 @@ function safeHref(href) {
     "/help/rouai",
     "/legal/privacy",
     "/legal/terms",
-    "/products",
-    "/newProduct",
-    "/category",
-    "/blog",
-    "/blog/new",
-    "/events",
-    "/events/new",
-    "/orders",
-    "/ventas",
-    "/analytics",
-    "/codeDiscount",
     "/settings",
     "/settings/general",
     "/settings/business",
@@ -298,22 +287,15 @@ function safeHref(href) {
     "/settings/payments",
     "/settings/theme",
     "/settings/social",
-    "/settings/notifications",
-    "/settings/reviews",
-    "/settings/feedback",
     "/settings/legal",
-    "/inventory/audit",
-    "/planes",
     "/team",
-    "/premium-clientes",
     "/notifications",
-    "/guia",
   ]);
   if (knownRoutes.has(path)) return href;
-  return /^\/(catalog\/products|catalog\/categories|products|category)\/[^/]+$/.test(path) ||
-    /^\/(content\/blog|blog)\/[^/]+\/edit$/.test(path) ||
-    /^\/(content\/events|events)\/[^/]+\/edit$/.test(path) ||
-    /^\/(sales\/orders|orders)\/[^/]+$/.test(path)
+  return /^\/(catalog\/products|catalog\/categories)\/[^/]+$/.test(path) ||
+    /^\/content\/blog\/[^/]+\/edit$/.test(path) ||
+    /^\/content\/events\/[^/]+\/edit$/.test(path) ||
+    /^\/sales\/orders\/[^/]+$/.test(path)
     ? href
     : null;
 }
