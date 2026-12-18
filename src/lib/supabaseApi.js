@@ -734,7 +734,7 @@ export async function fetchStoreData(userId) {
   if (error || !storeRow) return { data: null, error };
 
   const store = mapStore(storeRow);
-  const orderViews = await loadOrderViews(supabase, access.context.store_id);
+  const orderViews = await loadOrderViews(supabase, access.context.store_id, { to: 9999 });
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
