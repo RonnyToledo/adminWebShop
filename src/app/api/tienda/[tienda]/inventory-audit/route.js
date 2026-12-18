@@ -116,7 +116,7 @@ export async function PATCH(request, { params }) {
     return json({ message: "Acción de auditoría no válida." }, 400);
   } catch (error) {
     console.error("[PATCH inventory-audit]", error);
-    const status = error?.code === "42501" ? 403 : error?.code === "22023" ? 409 : error?.status ?? 500;
+    const status = error?.code === "42501" ? 403 : ["22023", "23505"].includes(error?.code) ? 409 : error?.message === "Usuario no autenticado" ? 401 : error?.status ?? 500;
     return json({ message: error?.message ?? "No se pudo actualizar la auditoría." }, status);
   }
 }
