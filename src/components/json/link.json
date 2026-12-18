@@ -15,13 +15,13 @@
     "links": [
       {
         "label": "Productos",
-        "href": "/products",
+        "href": "/catalog/products",
         "icon": "Inventory2RoundedIcon",
         "requiredAction": "write"
       },
       {
         "label": "Categorías",
-        "href": "/category",
+        "href": "/catalog/categories",
         "icon": "CategoryRoundedIcon",
         "requiredAction": "write"
       }
@@ -32,7 +32,7 @@
     "links": [
       {
         "label": "Auditoría de inventario",
-        "href": "/inventory/audit",
+        "href": "/inventory/audits",
         "icon": "Inventory2RoundedIcon",
         "requiredAction": "write"
       }
@@ -43,19 +43,19 @@
     "links": [
       {
         "label": "Pedidos",
-        "href": "/orders",
+        "href": "/sales/orders",
         "icon": "ListIcon",
         "requiredAction": "read"
       },
       {
         "label": "Ventas",
-        "href": "/ventas",
+        "href": "/sales",
         "icon": "AddCardIcon",
         "requiredAction": "analytics"
       },
       {
         "label": "Analíticas",
-        "href": "/analytics",
+        "href": "/sales/analytics",
         "icon": "BarChartIcon",
         "requiredAction": "analytics"
       }
@@ -66,14 +66,14 @@
     "links": [
       {
         "label": "Descuentos",
-        "href": "/codeDiscount",
+        "href": "/marketing/discounts",
         "icon": "AttachMoneyRoundedIcon",
         "requiredAction": "write"
       },
       {
         "label": "Clientes premium",
-        "href": "/premium-clientes",
-        "icon": "Users",
+        "href": "/marketing/premium-customers",
+        "icon": "GroupIcon",
         "requiredAction": "write"
       }
     ]
@@ -83,13 +83,13 @@
     "links": [
       {
         "label": "Blog",
-        "href": "/blog",
+        "href": "/content/blog",
         "icon": "BookIcon",
         "requiredAction": "write"
       },
       {
         "label": "Eventos",
-        "href": "/events",
+        "href": "/content/events",
         "icon": "CalendarDays",
         "requiredAction": "write"
       }
@@ -156,19 +156,19 @@
       {
         "label": "Mi opinión",
         "href": "/account/feedback",
-        "icon": "MessageSquareQuote",
+        "icon": "GroupIcon",
         "requiredAction": "read"
       },
       {
         "label": "Guía",
-        "href": "/guia",
+        "href": "/help/guide",
         "icon": "BookIcon",
         "requiredAction": "read"
       },
       {
         "label": "RouAI Guide",
-        "href": "/rouai-guide",
-        "icon": "AppRegistrationRoundedIcon",
+        "href": "/help/rouai",
+        "icon": "GroupIcon",
         "requiredAction": "read"
       }
     ]

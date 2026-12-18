@@ -53,11 +53,11 @@ import { useScrollHide } from "@/hooks/useHeaderBehavior";
 import { useDockMetrics } from "@/hooks/useNavMetrics";
 
 // Rutas que ya tienen un botón directo en la barra: no se repiten en el popover.
-const DIRECT_HREFS = new Set(["/", "/products", "/blog"]);
+const DIRECT_HREFS = new Set(["/", "/catalog/products", "/content/blog"]);
 const HEADER_MENU_HREFS = new Set([
   "/notifications",
   "/settings/notifications",
-  "/planes",
+  "/billing/plans",
   "/team",
 ]);
 
@@ -83,21 +83,21 @@ const NEW_OPTIONS = [
     key: "category",
     label: "Nueva categoría",
     short: "Categoría",
-    href: "/category?new=1",
+    href: "/catalog/categories?new=1",
     icon: FolderTree,
   },
   {
     key: "product",
     label: "Nuevo producto",
     short: "Producto",
-    href: "/newProduct",
+    href: "/catalog/products/new",
     icon: Package,
   },
   {
     key: "post",
     label: "Nuevo post",
     short: "Post",
-    href: "/blog/new",
+    href: "/content/blog/new",
     icon: Newspaper,
   },
 ];
@@ -208,17 +208,17 @@ export default function MobileNav({ ThemeContext }) {
 
   // Opción "Nuevo" que corresponde a la sección actual (se resalta en el abanico)
   const newContext = useMemo(() => {
-    if (pathname === "/products" || pathname.startsWith("/products/"))
+    if (pathname === "/catalog/products" || pathname.startsWith("/catalog/products/"))
       return "product";
-    if (pathname === "/blog" || pathname.startsWith("/blog/")) return "post";
-    if (pathname === "/category" || pathname.startsWith("/category/"))
+    if (pathname === "/content/blog" || pathname.startsWith("/content/blog/")) return "post";
+    if (pathname === "/catalog/categories" || pathname.startsWith("/catalog/categories/"))
       return "category";
     return null;
   }, [pathname]);
 
   const runNewOption = (option) => {
     setFanOpen(false);
-    if (option.key === "category" && pathname === "/category") {
+    if (option.key === "category" && pathname === "/catalog/categories") {
       // La creación de categoría vive en un diálogo de esa página.
       window.dispatchEvent(new CustomEvent("rou:new-category"));
       return;
@@ -239,8 +239,8 @@ export default function MobileNav({ ThemeContext }) {
 
   const isActive = (href) => {
     if (href === "/") return pathname === "/";
-    if (href === "/products") {
-      return pathname === "/newProduct" || pathname.startsWith("/products");
+    if (href === "/catalog/products") {
+      return pathname.startsWith("/catalog/products");
     }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
@@ -357,10 +357,10 @@ export default function MobileNav({ ThemeContext }) {
           {canWrite && (
             <li className="flex-1">
               <NavItem
-                href="/products"
+                href="/catalog/products"
                 label="Productos"
                 icon={Package}
-                active={isActive("/products")}
+                active={isActive("/catalog/products")}
               />
             </li>
           )}
@@ -405,10 +405,10 @@ export default function MobileNav({ ThemeContext }) {
           {canWrite && (
             <li className="flex-1">
               <NavItem
-                href="/blog"
+                href="/content/blog"
                 label="Blog"
                 icon={Newspaper}
-                active={isActive("/blog")}
+                active={isActive("/content/blog")}
               />
             </li>
           )}

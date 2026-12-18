@@ -250,7 +250,6 @@ const ROUTE_GROUPS = {
   "/reviews": "Opiniones", "/settings/reviews": "Opiniones",
   "/team": "Equipo",
   "/settings": "Configuración", "/configuracion": "Configuración",
-  "/billing/plans": "Suscripción", "/account/feedback": "Cuenta",
   "/reviews": "Opiniones", "/notifications": "Notificaciones",
   "/theme": "Configuración", "/social": "Configuración",
   "/planes": "Suscripción",
