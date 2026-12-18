@@ -63,7 +63,12 @@ export default function SettingsShell({ children }) {
     isFeedbackPage ||
     (isNotificationsPage && can(role, "read"));
   const visibleGroups = hasSettingsAccess
-    ? GROUPS
+    ? GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => item.href !== "/settings/reviews" || can(role, "moderate_reviews"),
+        ),
+      }))
     : GROUPS.map((group) => ({
         ...group,
         items: group.items.filter(
