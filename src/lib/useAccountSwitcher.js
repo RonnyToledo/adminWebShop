@@ -47,6 +47,9 @@ function readAccounts() {
     if (JSON.stringify(parsed) !== JSON.stringify(safe)) writeAccounts(safe);
     return safe;
   } catch {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {}
     return [];
   }
 }
@@ -65,7 +68,14 @@ export function useAccountSwitcher() {
     if (!user?.id || !user?.email) return;
 
     setActiveId(user.id);
-    if (!remember) return;
+    if (!remember) {
+      setAccounts((previous) => {
+        const next = previous.filter((item) => item.id !== user.id);
+        writeAccounts(next);
+        return next;
+      });
+      return;
+    }
 
     const account = sanitizeAccount({
       id: user.id,

@@ -120,6 +120,49 @@ function checkPlanStatus(sitio) {
     : "PLAN_VENCIDO";
 }
 
+// Limitador best-effort por instancia. Supabase Auth debe seguir siendo la
+// barrera distribuida principal; esta capa reduce ráfagas dentro de una instancia.
+const RATE_WINDOW_MS = 5 * 60_000;
+const RATE_LIMIT = 10;
+const MAX_RATE_KEYS = 5000;
+const loginAttempts = new Map();
+
+function isLoginRateLimited(request, email) {
+  const ip =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  const key = `${ip}:${email}`;
+  const now = Date.now();
+  const recent = (loginAttempts.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < RATE_WINDOW_MS,
+  );
+
+  if (recent.length >= RATE_LIMIT) {
+    loginAttempts.set(key, recent);
+    return true;
+  }
+
+  recent.push(now);
+  loginAttempts.set(key, recent);
+
+  if (loginAttempts.size > MAX_RATE_KEYS) {
+    for (const [storedKey, timestamps] of loginAttempts) {
+      if (timestamps.every((timestamp) => now - timestamp >= RATE_WINDOW_MS)) {
+        loginAttempts.delete(storedKey);
+      }
+      if (loginAttempts.size <= MAX_RATE_KEYS) break;
+    }
+    while (loginAttempts.size > MAX_RATE_KEYS) {
+      const oldestKey = loginAttempts.keys().next().value;
+      if (!oldestKey) break;
+      loginAttempts.delete(oldestKey);
+    }
+  }
+
+  return false;
+}
+
 // ─── GET: usuario autenticado actual ─────────────────────────────────────────
 export async function GET() {
   try {
@@ -182,7 +225,24 @@ export async function POST(request) {
     const email = String(body.email).trim().toLowerCase();
     const { password } = body;
 
-    const supabase = await makeClient();
+    if (isLoginRateLimited(request, email)) {
+      return NextResponse.json(
+        {
+          error: true,
+          code: "RATE_LIMITED",
+          message: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(RATE_WINDOW_MS / 1000),
+            "Cache-Control": "no-store",
+          },
+        },
+      );
+    }
+
+    const supabase = await createServerSupabase();
 
     // 1. Autenticar
     const { data: authData, error: authError } =
@@ -292,7 +352,7 @@ export async function PUT(request) {
         : {}),
     }).toString();
     const nextPath = next ? `/welcome?${next}` : "/welcome";
-    const supabase = await makeClient();
+    const supabase = await createServerSupabase();
 
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -335,7 +395,7 @@ export async function PUT(request) {
 // ─── DELETE: sign out ─────────────────────────────────────────────────────────
 export async function DELETE() {
   try {
-    const supabase = await makeClient();
+    const supabase = await createServerSupabase();
     const { error } = await supabase.auth.signOut();
 
     if (error) {
