@@ -369,6 +369,7 @@ declare
   v_new_stock numeric;
   v_adjusted integer := 0;
   v_unchanged integer := 0;
+  v_removed integer := 0;
 begin
   select *
     into v_audit
@@ -428,7 +429,7 @@ begin
           difference_at_count = null,
           applied_delta = 0
       where id = v_item.id;
-      v_unchanged := v_unchanged + 1;
+      v_removed := v_removed + 1;
       continue;
     end if;
 
@@ -496,6 +497,7 @@ begin
     'audit_id', p_audit_id,
     'adjusted_variants', v_adjusted,
     'unchanged_variants', v_unchanged,
+    'removed_variants', v_removed,
     'status', 'completed'
   );
 end;
