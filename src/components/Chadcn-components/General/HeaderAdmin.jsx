@@ -396,7 +396,7 @@ export default function HeaderAdmin({
               <DropdownMenuItem
                 onClick={() =>
                   router.push(
-                    `/rouai-guide?from=${encodeURIComponent(pathname)}`,
+                    `/help/rouai?from=${encodeURIComponent(pathname)}`,
                   )
                 }
               >
@@ -413,7 +413,7 @@ export default function HeaderAdmin({
                 )}
               </DropdownMenuItem>
               {can(storeRole, "billing") && (
-                <DropdownMenuItem onClick={() => router.push("/planes")}>
+                <DropdownMenuItem onClick={() => router.push("/billing/plans")}>
                   <CreditCard size={16} />
                   Planes
                 </DropdownMenuItem>
@@ -529,7 +529,7 @@ export default function HeaderAdmin({
                         value={`${product.title} producto`}
                         onSelect={() =>
                           navigateFromSearch(
-                            `/products/${encodeURIComponent(product.productId)}`,
+                            `/catalog/products/${encodeURIComponent(product.productId)}`,
                           )
                         }
                       >
@@ -546,7 +546,7 @@ export default function HeaderAdmin({
                         value={`${category.name} categoría`}
                         onSelect={() =>
                           navigateFromSearch(
-                            `/category/${encodeURIComponent(category.id)}`,
+                            `/catalog/categories/${encodeURIComponent(category.id)}`,
                           )
                         }
                       >
