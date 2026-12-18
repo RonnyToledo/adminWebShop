@@ -249,11 +249,11 @@
     "title": "Domicilios",
     "llave": "Configuración Domicilios",
     "route": "/settings/delivery",
-    "description": "Administra provincias y municipios para definir zonas de entrega y coberturas de envío.",
+    "description": "Administra las zonas de entrega y sus tarifas para definir la cobertura de envío de tu tienda.",
     "steps": [
-      "Agrega una provincia para habilitar entregas",
-      "Añade municipios dentro de cada provincia",
-      "Elimina cualquiera de los niveles si ya no corresponde",
+      "Agrega una zona de entrega",
+      "Define el precio de envío para cada zona",
+      "Reordena o elimina zonas que ya no estén disponibles",
       "Usa estos datos en la tienda para mostrar cobertura disponible"
     ],
     "link": "/settings/delivery",
@@ -314,6 +314,46 @@
     ],
     "link": "/settings/social",
     "buttonText": "Gestionar redes"
+  },
+  {
+    "title": "Opiniones de clientes",
+    "llave": "Settings Reviews",
+    "route": "/settings/reviews",
+    "description": "Modera las opiniones de tienda y producto. La moderación está reservada al propietario titular.",
+    "steps": [
+      "Consulta las opiniones pendientes",
+      "Revisa el contenido y el contexto de cada opinión",
+      "Aprueba o rechaza según las reglas de moderación",
+      "Responde a tus clientes cuando corresponda"
+    ],
+    "link": "/settings/reviews",
+    "buttonText": "Gestionar opiniones"
+  },
+  {
+    "title": "Mi opinión sobre RouMenu",
+    "llave": "Settings Feedback",
+    "route": "/settings/feedback",
+    "description": "Envía o actualiza tu opinión personal sobre la plataforma RouMenu.",
+    "steps": [
+      "Consulta tu valoración actual",
+      "Actualiza la puntuación y el comentario",
+      "Envía la opinión para revisión antes de su publicación"
+    ],
+    "link": "/settings/feedback",
+    "buttonText": "Compartir opinión"
+  },
+  {
+    "title": "Centro legal",
+    "llave": "Settings Legal",
+    "route": "/settings/legal",
+    "description": "Accede a la política de privacidad y a las condiciones de servicio oficiales de RouAdmin.",
+    "steps": [
+      "Abre la política de privacidad para consultar el tratamiento de datos",
+      "Consulta las condiciones de servicio para revisar responsabilidades y reglas de uso",
+      "Los documentos oficiales conservan sus rutas públicas originales"
+    ],
+    "link": "/settings/legal",
+    "buttonText": "Abrir centro legal"
   },
   {
     "title": "Equipo",
