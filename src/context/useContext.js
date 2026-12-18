@@ -17,7 +17,8 @@ import { Toaster } from "sonner";
 import { MessageCircle, X } from "lucide-react";
 import { authService } from "@/lib/supabase";
 import { supabase } from "@/lib/supa";
-import { hasElevatedStoreRole } from "@/lib/permissions";
+import { setSelectedStoreContext } from "@/lib/supabaseApi";
+import StoreSelectionGate from "@/components/Chadcn-components/General/StoreSelectionGate";
 import { useSessionSyncOnVisibility } from "@/hooks/useSessionSync";
 
 export const ThemeContext = createContext();
@@ -61,6 +62,7 @@ const PROTECTED_ROUTES = [
   "/conditions-of-service",
   "/team-of-service",
   "/welcome",
+  "/mi-opinion",
 ];
 
 const SIDEBAR_STORAGE_KEY = "roumenu:sidebar-open";
@@ -125,6 +127,67 @@ export default function MyProvider({
 
   const router = useRouter();
   const pathname = usePathname();
+  const [switchingStore, setSwitchingStore] = useState(false);
+
+  const switchStore = useCallback(
+    async (storeId) => {
+      if (!storeId) return { ok: false, error: "Tienda no indicada." };
+      // Con la puerta de selección abierta hay que persistir la preferencia
+      // aunque sea la tienda preseleccionada por defecto; si no, la puerta
+      // nunca se cerraría.
+      if (
+        storeId === webshop?.selected_store_context?.store_id &&
+        webshop?.needs_store_selection !== true
+      ) {
+        return { ok: true };
+      }
+
+      setSwitchingStore(true);
+      try {
+        const result = await setSelectedStoreContext(storeId);
+        if (!result?.ok) {
+          return result ?? { ok: false, error: "No se pudo cambiar de tienda." };
+        }
+
+        // Evita mostrar datos de la tienda anterior mientras el servidor
+        // vuelve a renderizar el contexto nuevo.
+        setWebshop((previous) => ({
+          ...(previous ?? initialState),
+          // No se conserva ningún dato de la tienda anterior: el servidor
+          // vuelve a cargar el contexto nuevo en el siguiente render.
+          store: { ...initialState.store, UUID: storeId },
+          products: [],
+          code: [],
+          orders: [],
+          events: [],
+          ga: initialState.ga,
+          is_store_owner:
+            result.context.access_source === "owner" &&
+            result.context.store_role === "owner",
+          selected_store_context: result.context,
+          store_role: result.context.store_role,
+          access_source: result.context.access_source,
+          store_active: result.context.store_active,
+          needs_store_selection: false,
+        }));
+
+        router.refresh();
+        return { ok: true, context: result.context };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error?.message ?? "No se pudo cambiar de tienda.",
+        };
+      } finally {
+        setSwitchingStore(false);
+      }
+    },
+    [
+      router,
+      webshop?.selected_store_context?.store_id,
+      webshop?.needs_store_selection,
+    ],
+  );
 
   const isInitialized = useRef(false);
   const isLogin = useRef(false);
@@ -137,13 +200,9 @@ export default function MyProvider({
     data != null &&
     data.store_access_resolved !== false &&
     Object.prototype.hasOwnProperty.call(data, "store_role");
-  const hasStoreAccess = Boolean(data?.store_role);
-  // Onboarding completo = tiene una tienda Y (rol global elevado O rol de
-  // control en la tienda). Antes solo contaba el rol global: las tiendas
-  // creadas por create_sitio sin promoción quedaban en un bucle /welcome.
-  const globalAccess = Boolean(data?.user?.role) && data.user.role !== "user";
-  const storeControl = hasElevatedStoreRole(data?.store_role);
-  const needsOnboarding = !hasStoreAccess || (!globalAccess && !storeControl);
+  const hasStoreAccess =
+    data?.has_store_access ?? Boolean(data?.store_role);
+  const needsOnboarding = accessResolved && !hasStoreAccess;
   const isWelcomeRoute = pathname === "/welcome";
 
   const handleSessionInvalid = useCallback(() => {
@@ -338,8 +397,11 @@ export default function MyProvider({
     <HeaderActionsContext.Provider
       value={{ actions: headerActions, setActions: setHeaderActions }}
     >
-      <ThemeContext.Provider value={{ webshop, setWebshop }}>
+      <ThemeContext.Provider
+        value={{ webshop, setWebshop, switchStore, switchingStore }}
+      >
         <Toaster position="top-center" />
+        <StoreSelectionGate ThemeContext={ThemeContext} />
         {/* Único provider. En columna: header arriba y, debajo, dock + contenido */}
         <SidebarProvider
           open={sidebarOpen}

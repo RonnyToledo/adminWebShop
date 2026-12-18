@@ -59,7 +59,7 @@ function UploadPiece({
 
         <div
           className={`group relative mx-4 mt-3 mb-3 overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/30 hover:bg-muted/50 transition-colors ${
-            square ? "aspect-square" : "aspect-[3/1]"
+            square ? "aspect-square" : "aspect-3/1"
           }`}
         >
           {previewSrc ? (

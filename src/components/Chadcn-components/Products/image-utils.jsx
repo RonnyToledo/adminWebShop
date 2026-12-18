@@ -87,7 +87,7 @@ function ProductImageInner({ src, alt, sizes, className = "object-cover" }) {
     if (local) {
       toast.error("No se pudo mostrar la vista previa", {
         description:
-          "El navegador no pudo leer ese archivo. Probá con otra imagen.",
+          "El navegador no pudo leer ese archivo. Prueba con otra imagen.",
       });
     }
   };
@@ -95,7 +95,7 @@ function ProductImageInner({ src, alt, sizes, className = "object-cover" }) {
   if (failed) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-secondary text-muted-foreground">
-        <ImageOff size={18} />
+        <ImageOff size={18} aria-hidden="true" />
         <span className="text-[11px]">No se pudo cargar</span>
       </div>
     );

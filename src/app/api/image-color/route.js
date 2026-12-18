@@ -16,13 +16,13 @@ export async function POST(req) {
     }
 
     let storedColor = null;
-    let colorAutomatic = false;
+    let color_automatic = false;
 
     if (shop) {
       const supabase = await createRouteSupabase();
       const { data, error } = await supabase
-        .from("public_stores")
-        .select("colorAutomatic,color")
+        .from("stores")
+        .select("color_automatic,color")
         .eq("slug", shop)
         .maybeSingle();
 
@@ -31,10 +31,10 @@ export async function POST(req) {
       }
 
       storedColor = data?.color ?? null;
-      colorAutomatic = !!data?.colorAutomatic;
+      color_automatic = !!data?.color_automatic;
     }
 
-    if (colorAutomatic) {
+    if (color_automatic) {
       const darkColor = await getDarkDominantColor(imageUrl);
       if (darkColor) return NextResponse.json({ darkColor });
     }

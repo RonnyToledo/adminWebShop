@@ -2,7 +2,8 @@
 
 import { ExternalLink, Globe, Loader2 } from "lucide-react";
 import useSWR from "swr";
-import Image from "next/image";
+import { sanitizeBlogHtml } from "@/lib/sanitize-html";
+
 const fetcher = (url) =>
   fetch(url).then((res) => {
     if (!res.ok) throw new Error("Failed to fetch");
@@ -22,7 +23,7 @@ function LinkPreviewCard({ url }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 my-3">
+      <div className="my-3 flex items-center gap-3 rounded-xl border border-border bg-secondary/30 p-3">
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         <span className="text-sm text-muted-foreground">
           Cargando vista previa...
@@ -37,11 +38,11 @@ function LinkPreviewCard({ url }) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 my-3 text-sm text-muted-foreground hover:bg-accent/50 transition-colors no-underline"
+        className="my-3 flex items-center gap-2 rounded-xl border border-border bg-secondary/30 p-3 text-sm text-muted-foreground no-underline transition-colors hover:border-primary/30"
       >
         <Globe className="h-4 w-4 shrink-0" />
         <span className="truncate">{url}</span>
-        <ExternalLink className="h-3.5 w-3.5 shrink-0 ml-auto" />
+        <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0" />
       </a>
     );
   }
@@ -51,49 +52,50 @@ function LinkPreviewCard({ url }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="group flex overflow-hidden rounded-lg border border-border bg-card my-3 hover:border-foreground/20 transition-all no-underline"
+      className="group my-3 flex overflow-hidden rounded-xl border border-border bg-secondary/30 no-underline transition-colors hover:border-primary/30"
     >
       {data.image && (
         <div className="relative block w-24 shrink-0 bg-muted">
-          <Image
-            src={data.image || "/placeholder.svg"}
+          {/* <img> en lugar de next/image: las URLs son externas y arbitrarias */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={data.image}
             alt={data.title || "Link preview"}
             className="h-full w-full object-cover"
-            crossOrigin="anonymous"
             onError={(e) => {
-              e.target.style.display = "none";
+              e.currentTarget.style.display = "none";
             }}
           />
         </div>
       )}
-      <div className="flex flex-1 flex-col justify-center gap-1 p-3 min-w-0">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3">
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-widest text-muted-foreground">
           {data.favicon && (
-            <Image
-              src={data.favicon || "/placeholder.svg"}
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={data.favicon}
               alt=""
               className="h-4 w-4 rounded-sm"
-              crossOrigin="anonymous"
               onError={(e) => {
-                e.target.style.display = "none";
+                e.currentTarget.style.display = "none";
               }}
             />
           )}
           <span className="truncate">{data.siteName}</span>
         </div>
         {data.title && (
-          <p className="text-sm font-semibold text-foreground line-clamp-2 group-hover:text-primary transition-colors">
+          <p className="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
             {data.title}
           </p>
         )}
         {data.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2">
+          <p className="line-clamp-2 text-xs text-muted-foreground">
             {data.description}
           </p>
         )}
       </div>
       <div className="flex items-center pr-3">
-        <ExternalLink className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+        <ExternalLink className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </div>
     </a>
   );
@@ -127,7 +129,6 @@ export function extractLinksFromHTML(html) {
  * (e.g. </p>, </li>, </h1>…). This way the card appears right below the
  * paragraph / list-item / heading that contains the link.
  */
-
 function splitHTMLByLinks(html) {
   const linkRegex =
     /<a\s[^>]*href=["'](https?:\/\/[^"']+)["'][^>]*>[\s\S]*?<\/a>/gi;
@@ -168,8 +169,6 @@ function splitHTMLByLinks(html) {
   return segments;
 }
 
-import { sanitizeBlogHtml } from "@/lib/sanitize-html";
-
 function styledHTML(html) {
   return html.replace(
     /<a\s([^>]*href=["'](?:https?:\/\/[^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi,
@@ -179,20 +178,21 @@ function styledHTML(html) {
 
 export function HTMLPreviewWithLinkPreviews({ html }) {
   const segments = splitHTMLByLinks(sanitizeBlogHtml(html));
-  return;
 
-  {
-    segments.map((segment, i) => (
-      <div key={i}>
-        {/* Render the HTML chunk */}
-        <div
-          className="prose prose-slate dark:prose-invert max-w-none"
-          dangerouslySetInnerHTML={{ __html: styledHTML(segment.html) }}
-        />
+  return (
+    <>
+      {segments.map((segment, i) => (
+        <div key={i}>
+          {/* Render the HTML chunk */}
+          <div
+            className="prose prose-slate max-w-none dark:prose-invert"
+            dangerouslySetInnerHTML={{ __html: styledHTML(segment.html) }}
+          />
 
-        {/* Inline link preview card right after */}
-        {segment.linkUrl && <LinkPreviewCard url={segment.linkUrl} />}
-      </div>
-    ));
-  }
+          {/* Inline link preview card right after */}
+          {segment.linkUrl && <LinkPreviewCard url={segment.linkUrl} />}
+        </div>
+      ))}
+    </>
+  );
 }

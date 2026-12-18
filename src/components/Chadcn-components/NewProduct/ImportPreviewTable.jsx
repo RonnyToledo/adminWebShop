@@ -21,6 +21,9 @@ import {
   resolveCurrencyValue,
 } from "@/lib/catalog-options";
 
+const INPUT_CLASS =
+  "h-8 w-full rounded-lg border border-border bg-background px-2 text-sm tabular-nums outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+
 /**
  * Tabla de preview del catálogo a importar.
  *
@@ -48,11 +51,11 @@ export function ImportPreviewTable({
   );
 
   return (
-    <div className="border border-border rounded-xl overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-border bg-background">
       <div className="max-h-[50vh] overflow-auto">
-        <table className="w-full min-w-[960px] table-fixed text-sm">
-          <thead className="bg-secondary/50 sticky top-0 z-10">
-            <tr className="text-left text-muted-foreground">
+        <table className="w-full min-w-240 table-fixed text-sm">
+          <thead className="sticky top-0 z-10 border-b border-border bg-muted">
+            <tr className="text-left text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
               <th className="px-3 py-2 w-8">
                 <Checkbox
                   aria-label="Seleccionar todas las filas"
@@ -60,7 +63,9 @@ export function ImportPreviewTable({
                   onCheckedChange={(v) => onToggleAll(Boolean(v))}
                 />
               </th>
-              <th className="px-3 py-2 w-8"></th>
+              <th className="w-8 px-3 py-2">
+                <span className="sr-only">Estado</span>
+              </th>
               <th className="px-3 py-2">Producto</th>
               <th className="px-3 py-2 w-28">Precio</th>
               <th className="px-3 py-2 w-24">Stock</th>
@@ -90,8 +95,8 @@ export function ImportPreviewTable({
                 <tr
                   key={row.__row}
                   className={`border-t border-border ${
-                    hasErrors ? "bg-red-50/50" : ""
-                  }`}
+                    hasErrors ? "bg-destructive/5" : ""
+                  } ${row.__selected ? "" : "opacity-60"}`}
                 >
                   <td className="p-2 align-top">
                     <Checkbox
@@ -104,40 +109,54 @@ export function ImportPreviewTable({
                   </td>
                   <td className="p-2 align-top">
                     {hasErrors ? (
-                      <AlertTriangle
-                        size={15}
-                        className="text-red-500"
-                        title={row.errors.join(" ")}
-                      />
+                      <>
+                        <AlertTriangle
+                          size={15}
+                          className="text-destructive"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">
+                          Con errores: {row.errors.join(" ")}
+                        </span>
+                      </>
                     ) : (
-                      <CheckCircle2 size={15} className="text-emerald-500" />
+                      <>
+                        <CheckCircle2
+                          size={15}
+                          className="text-emerald-600"
+                          aria-hidden="true"
+                        />
+                        <span className="sr-only">Listo</span>
+                      </>
                     )}
                   </td>
 
                   <td className="px-3 py-2 align-top">
                     <p className="font-medium text-foreground">
                       {row.title || (
-                        <span className="text-red-500 italic">Sin nombre</span>
+                        <span className="italic text-destructive">
+                          Sin nombre
+                        </span>
                       )}
                     </p>
                     {imageLabel && (
                       <p
                         className={`flex items-center gap-1 text-[11px] mt-0.5 ${
                           row.imageFile || row.imageUrl
-                            ? "text-emerald-600"
+                            ? "text-emerald-700 dark:text-emerald-400"
                             : "text-muted-foreground"
                         }`}
                       >
                         {row.imageFile || row.imageUrl ? (
-                          <CheckCircle2 size={11} />
+                          <CheckCircle2 size={11} aria-hidden="true" />
                         ) : (
-                          <ImageOff size={11} />
+                          <ImageOff size={11} aria-hidden="true" />
                         )}
                         <span className="min-w-0 truncate">{imageLabel}</span>
                       </p>
                     )}
                     {hasErrors && (
-                      <p className="text-[11px] text-red-500 mt-0.5">
+                      <p className="mt-0.5 text-[11px] text-destructive">
                         {row.errors.join(" ")}
                       </p>
                     )}
@@ -156,7 +175,7 @@ export function ImportPreviewTable({
                               : Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                      className={INPUT_CLASS}
                     />
                   </td>
 
@@ -173,7 +192,7 @@ export function ImportPreviewTable({
                               : Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                      className={INPUT_CLASS}
                     />
                   </td>
 
@@ -189,7 +208,7 @@ export function ImportPreviewTable({
                       <SelectTrigger
                         aria-label={`Categoría de ${row.title || "producto"}`}
                         className={`h-8 text-xs ${
-                          missingCategory ? "border-amber-400" : ""
+                          missingCategory ? "border-amber-500" : ""
                         }`}
                       >
                         <SelectValue placeholder="Elegir categoría" />

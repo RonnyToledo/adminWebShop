@@ -41,8 +41,9 @@ export function TagsSection({ tags, onChange }) {
           disabled={!input.trim()}
           className="px-4 h-10 rounded-xl bg-primary text-primary-foreground text-sm font-medium shrink-0 hover:opacity-90 transition-opacity disabled:opacity-40 flex items-center gap-1"
         >
-          <Plus size={13} />
+          <Plus size={13} aria-hidden="true" />
           <span className="hidden sm:inline">Agregar</span>
+          <span className="sr-only sm:hidden">Agregar etiqueta</span>
         </button>
       </div>
 
@@ -53,10 +54,11 @@ export function TagsSection({ tags, onChange }) {
               key={tag}
               type="button"
               onClick={() => remove(tag)}
+              aria-label={`Quitar etiqueta ${tag}`}
               className="inline-flex items-center gap-1.5 text-xs bg-secondary border border-border text-foreground pl-3 pr-2 py-1.5 rounded-full hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive transition-colors group"
             >
               {tag}
-              <X size={11} className="opacity-60 group-hover:opacity-100" />
+              <X size={11} aria-hidden="true" className="opacity-60 group-hover:opacity-100" />
             </button>
           ))}
         </div>
@@ -64,7 +66,7 @@ export function TagsSection({ tags, onChange }) {
 
       {unusedSuggestions.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
             Sugerencias:
           </span>
           {unusedSuggestions.map((s) => (

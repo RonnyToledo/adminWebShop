@@ -2,6 +2,35 @@
 import { can } from "@/lib/permissions";
 
 /**
+ * Rol efectivo de un usuario en una tienda concreta.
+ * La propiedad (stores.editor_id) no se guarda en store_members.
+ */
+export async function getStoreRole(supabase, userId, storeId) {
+  if (!storeId) return { role: null, error: null };
+
+  const { data: ownedStore, error: ownerError } = await supabase
+    .from("stores")
+    .select("id_uuid")
+    .eq("id_uuid", storeId)
+    .eq("editor_id", userId)
+    .maybeSingle();
+
+  if (ownerError) return { role: null, error: ownerError };
+  if (ownedStore) return { role: "owner", error: null };
+
+  const { data: membership, error: membershipError } = await supabase
+    .from("store_members")
+    .select("store_role")
+    .eq("store_id", storeId)
+    .eq("user_id", userId)
+    .eq("active", true)
+    .maybeSingle();
+
+  if (membershipError) return { role: null, error: membershipError };
+  return { role: membership?.store_role ?? null, error: null };
+}
+
+/**
  * Verifica que el usuario sea miembro activo de la(s) tienda(s) indicada(s)
  * con el permiso requerido. Incluye fallback a tiendas legacy (stores.editor_id).
  *

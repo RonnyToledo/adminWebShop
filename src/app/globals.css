@@ -300,3 +300,18 @@
 @utility pb-above-nav {
   padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
 }
+
+@keyframes star-fill {
+  0% {
+    transform: scale(0.65);
+    fill: transparent;
+  }
+
+  60% {
+    transform: scale(1.2);
+  }
+
+  100% {
+    transform: scale(1.1);
+  }
+}

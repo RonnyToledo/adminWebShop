@@ -80,19 +80,9 @@ export async function POST(request) {
       return err("Faltan campos: store_name, store_type, country, provincia");
     }
 
-    // Verificar que el usuario no sea ya owner
-    const { data: existingOwner, error: checkError } = await supabase
-      .from("store_members")
-      .select("store_id")
-      .eq("user_id", user.id)
-      .eq("store_role", "owner")
-      .eq("active", true)
-      .maybeSingle();
-
-    if (checkError) return err(checkError.message, 500);
-    if (existingOwner) {
-      return err("Ya eres owner de una tienda. No puedes solicitar otra.", 403);
-    }
+    // La pluripropiedad está permitida: tener una o más tiendas no impide
+    // solicitar la creación de otra. Solo se evita duplicar una solicitud
+    // pendiente (comprobado más abajo).
 
     // Buscar solicitud pendiente
     const { data: pendingRequest, error: pendingError } = await supabase

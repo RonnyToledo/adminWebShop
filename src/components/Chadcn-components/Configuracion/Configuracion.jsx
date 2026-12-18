@@ -18,9 +18,9 @@ import {
   Clock,
   Coins,
   Settings2,
-  Package,
-  PackageX,
-  Layers,
+  Truck,
+  CalendarDays,
+  Share2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -28,6 +28,7 @@ import {
   WorkbenchHeader,
   WorkbenchMetrics,
 } from "../shared/workbench";
+import { ChangesControl, diffFields } from "../shared/changes";
 import {
   CARD_CLASS,
   CardHeading,
@@ -51,8 +52,15 @@ import { VscSymbolProperty } from "react-icons/vsc";
 import { IoIosCheckmarkCircle, IoIosWarning } from "react-icons/io";
 import { MdContacts } from "react-icons/md";
 import { serializeForComparison } from "@/utils/hasChanges";
+import { STORE_SECTION_FIELDS } from "@/lib/store-section-contract";
 
-export default function Configuracion({ ThemeContext, country, initialData }) {
+export default function Configuracion({
+  ThemeContext,
+  country,
+  initialData,
+  // Ruta de la página "Redes y contacto" (si se indica, se muestra el enlace).
+  redesHref,
+}) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const [newAgregados] = useState({ moneda: "", valor: 0 });
   const [store, setStore] = useState({
@@ -89,6 +97,7 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
 
   useEffect(() => {
     if (webshop?.store) {
+      console.log("Configuracion.jsx: sincronizando store desde webshop.store");
       setStore((previous) => ({
         ...previous,
         ...webshop.store,
@@ -119,6 +128,7 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
       ...m,
       defecto: m.id === id,
     }));
+    console.log("setDefaultById");
     setStore({ ...(store ?? {}), monedas: updated });
   }
 
@@ -128,6 +138,7 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
       m.id === id ? { ...m, valor } : m,
     );
     setStore({ ...(store ?? {}), monedas: updated });
+    console.log("updateValor");
   }
 
   function deleteMoneda(id) {
@@ -164,6 +175,7 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
       normalized = normalized.map((m, i) => ({ ...m, defecto: i === 0 }));
     }
     setStore({ ...(store ?? {}), monedas: normalized });
+    console.log("deleteMoneda");
   }
 
   function handleAddLocal() {
@@ -195,25 +207,35 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
       defecto: m.defecto ? true : i === 0 && !updated.some((x) => x.defecto),
     }));
     setStore({ ...(store ?? {}), monedas: normalized });
+    console.log("handleAddLocal");
+
     setLocalNew({ nombre: "", valor: "" });
   }
 
-  // Métricas derivadas del log para mostrar contexto en la UI
-  const productosActivos =
-    webshop?.products?.filter((p) => p.visible && !p.agotado).length ?? 0;
-  const productosAgotados =
-    webshop?.products?.filter((p) => p.agotado).length ?? 0;
-  const totalCategorias = store?.categoria?.length ?? 0;
   const hasPending = hasPendingChanges(baselineStore, store);
+  const changes = useMemo(
+    () => reviewChanges(baselineStore, store),
+    [baselineStore, store],
+  );
 
   const defaultMonedaName =
     store?.monedas?.find((m) => m.defecto)?.nombre ?? "CUP";
 
+  // Resumen de ESTA pantalla. El conteo de productos y categorías ya vive en
+  // Inicio y en el catálogo, no se repite aquí.
   const resumen = [
-    { label: "Productos activos", value: productosActivos, icon: Package },
-    { label: "Agotados", value: productosAgotados, icon: PackageX },
-    { label: "Categorías", value: totalCategorias, icon: Layers },
     { label: "Monedas", value: store?.monedas?.length ?? 0, icon: Coins },
+    { label: "Zonas de envío", value: store?.envios?.length ?? 0, icon: Truck },
+    {
+      label: "Días abiertos",
+      value: `${openDays(store?.horarios)}/7`,
+      icon: CalendarDays,
+    },
+    {
+      label: "Redes y contacto",
+      value: (store?.redes?.length ?? 0) + (store?.contacto?.length ?? 0),
+      icon: Share2,
+    },
   ];
 
   const operaciones = [
@@ -237,7 +259,10 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
   return (
     <main className="container mx-auto my-8 p-0">
       <FromData
+        section="configuration"
+        fields={STORE_SECTION_FIELDS.configuration}
         store={store}
+        baseline={baselineStore}
         setStore={setStore}
         ThemeContext={ThemeContext}
       >
@@ -265,12 +290,18 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
                 {store?.active ? "Activa" : "Inactiva"}
               </span>
             }
-            actions={<DirtyStatus dirty={hasPending} />}
+            actions={
+              changes.length > 0 ? (
+                <ChangesControl
+                  changes={changes}
+                  onDiscard={() => setStore(baselineStore)}
+                />
+              ) : (
+                <DirtyStatus dirty={hasPending} />
+              )
+            }
             meta={
-              <WorkbenchMetrics
-                label="Resumen de la tienda"
-                items={resumen}
-              />
+              <WorkbenchMetrics label="Resumen de la tienda" items={resumen} />
             }
           />
 
@@ -374,7 +405,7 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
                   />
                   <CardContent>
                     <WeeklySchedule
-                      horario={store?.horarios || []}
+                      horarios={store?.horarios || []}
                       onHorarioChange={(horarios) =>
                         setStore((prev) => ({ ...prev, horarios }))
                       }
@@ -565,74 +596,11 @@ export default function Configuracion({ ThemeContext, country, initialData }) {
             {/* ── 3. Contacto y ubicación ──────────────────────────────────── */}
             <section id="contacto" className="scroll-mt-20 space-y-4">
               <SectionHeading
-                title="Contacto y ubicación"
+                title="Ubicación"
                 description="Cómo te encuentran y te escriben"
                 icon={MdContacts}
               />
               <div className="space-y-4">
-                <Card className={CARD_CLASS}>
-                  <CardHeading
-                    icon={Phone}
-                    title="Información de contacto"
-                    description="Teléfono, correo y redes sociales del negocio"
-                  />
-                  <CardContent className="grid gap-5 md:grid-cols-3">
-                    <div className="space-y-2">
-                      <Label htmlFor="phoneNumber">Teléfono</Label>
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <InputStore
-                          name="phoneNumber"
-                          object={store}
-                          value="cell"
-                          action={setStore}
-                          type="tel"
-                        />
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        Número visible para pedidos y contacto con clientes
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="email">Correo electrónico</Label>
-                      <div className="flex items-center gap-2">
-                        <Mail className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <InputStore
-                          name="email"
-                          object={store}
-                          value="email"
-                          action={setStore}
-                          type="text"
-                        />
-                      </div>
-                    </div>
-
-                    {store?.redes?.length > 0 && (
-                      <div className="space-y-1.5 border-t border-border pt-3 md:border-t-0 md:pt-0">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          Redes configuradas
-                        </p>
-                        {store.redes.map((red) => {
-                          const user = String(red.user ?? "");
-                          return (
-                            <div
-                              key={red.tipo}
-                              className="flex items-center gap-2 text-sm text-foreground"
-                            >
-                              <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-primary" />
-                              <span className="capitalize">{red.tipo}</span>
-                              <span className="truncate text-muted-foreground">
-                                {user.startsWith("@") ? user : `@${user}`}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
                 <ConfiguracionState
                   store={store}
                   setStore={setStore}
@@ -666,6 +634,81 @@ const SECTIONS = [
 ];
 
 // ─── Helpers internos ─────────────────────────────────────────────────────────
+
+const onOff = (value) => (value ? "Activado" : "Desactivado");
+
+const openDays = (rows) =>
+  new Set(
+    (Array.isArray(rows) ? rows : [])
+      .filter((row) => row.open !== false)
+      .map((row) => row.dia),
+  ).size;
+
+// Campos que se muestran en "Revisar cambios" (antes → después).
+const CHANGE_FIELDS = [
+  { key: "carrito", label: "Carrito de compras", format: onOff },
+  { key: "stocks", label: "Control de stock", format: onOff },
+  { key: "local", label: "Recogida en local", format: onOff },
+  {
+    key: "accept_orders_when_closed",
+    label: "Pedidos fuera de horario",
+    format: onOff,
+  },
+  { key: "domicilio", label: "Servicio de delivery", format: onOff },
+  {
+    key: "horarios",
+    label: "Horario semanal",
+    format: (rows) => `${openDays(rows)}/7 días abiertos`,
+  },
+  {
+    key: "monedas",
+    label: "Monedas",
+    format: (list) =>
+      Array.isArray(list) && list.length
+        ? list.map((m) => `${m.nombre} ${m.valor}`).join(" · ")
+        : "—",
+  },
+  { key: "name", label: "Nombre de la tienda" },
+  { key: "parrrafo", label: "Mensaje de bienvenida", format: textState },
+  { key: "history", label: "Historia del negocio", format: textState },
+  { key: "cell", label: "Teléfono" },
+  { key: "email", label: "Correo" },
+  { key: "region", label: "Provincia" },
+  { key: "municipality", label: "Municipio" },
+  { key: "direccion", label: "Dirección", format: textState },
+  {
+    key: "ubicacion",
+    label: "Ubicación en el mapa",
+    format: () => "Actualizada",
+  },
+];
+
+function textState(value) {
+  return value ? "Editado" : "Vacío";
+}
+
+const REVIEW_KEYS = new Set(CHANGE_FIELDS.map((field) => field.key));
+
+// Cambios conocidos + un renglón genérico para lo demás (logo, portada, etc.).
+const reviewChanges = (baseline, store) => {
+  const known = diffFields(baseline, store, CHANGE_FIELDS);
+  const others = Object.keys(baseline ?? {}).filter(
+    (key) =>
+      !REVIEW_KEYS.has(key) &&
+      serializeForComparison(baseline[key]) !==
+        serializeForComparison(store?.[key]),
+  );
+  if (!others.length) return known;
+  return [
+    ...known,
+    {
+      key: "_otros",
+      label: "Imagen y otros datos",
+      from: "Sin cambios",
+      to: `${others.length} ${others.length === 1 ? "campo" : "campos"}`,
+    },
+  ];
+};
 
 const hasPendingChanges = (data, store) => {
   // Comparar solo las claves del baseline (ignorar campos extra que el

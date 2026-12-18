@@ -21,6 +21,11 @@ function hasExpectedApplicationServerKey(subscription, publicKey) {
   );
 }
 
+const BUTTON_BASE =
+  "inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+const BUTTON_OUTLINE = `${BUTTON_BASE} border border-border bg-background text-foreground hover:bg-secondary`;
+const BUTTON_PRIMARY = `${BUTTON_BASE} bg-primary text-primary-foreground hover:bg-primary/90`;
+
 export default function PushNotificationControl({ userId }) {
   const [supported, setSupported] = useState(false);
   const [permission, setPermission] = useState("default");
@@ -194,22 +199,33 @@ export default function PushNotificationControl({ userId }) {
     <div className="flex flex-wrap items-center gap-2">
       {subscription ? (
         <>
+          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span
+              className="size-1.5 rounded-full bg-success"
+              aria-hidden="true"
+            />
+            Push activo en este dispositivo
+          </span>
           <button
             type="button"
             onClick={sendTestNotification}
             disabled={loading || !userId}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50"
+            className={BUTTON_OUTLINE}
           >
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />}
+            {loading ? (
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Bell size={16} aria-hidden="true" />
+            )}
             Enviar prueba
           </button>
           <button
             type="button"
             onClick={disableNotifications}
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary disabled:opacity-50"
+            className={BUTTON_OUTLINE}
           >
-            <BellOff size={16} />
+            <BellOff size={16} aria-hidden="true" />
             Desactivar
           </button>
         </>
@@ -218,9 +234,13 @@ export default function PushNotificationControl({ userId }) {
           type="button"
           onClick={enableNotifications}
           disabled={loading || !userId || permission === "denied"}
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className={BUTTON_PRIMARY}
         >
-          {loading ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />}
+          {loading ? (
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+          ) : (
+            <Bell size={16} aria-hidden="true" />
+          )}
           Activar en este dispositivo
         </button>
       )}

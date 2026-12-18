@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
+import { getStoreRole } from "@/lib/store-membership";
 
 function err(msg, status = 400) {
   return NextResponse.json({ error: true, message: msg }, { status });
@@ -18,16 +19,14 @@ export async function GET(request) {
 
     if (!storeId) return err("store_id requerido");
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", storeId)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      storeId,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self) return err("Sin acceso a esta tienda", 403);
+    if (!selfRole) return err("Sin acceso a esta tienda", 403);
 
     const { data: invites, error } = await supabase
       .from("team_invites")
@@ -64,15 +63,14 @@ export async function DELETE(request) {
     if (invite.status !== "pending")
       return err("Solo se pueden eliminar invitaciones pendientes", 400);
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", invite.store_id)
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      invite.store_id,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self || !["owner", "admin"].includes(self.store_role)) {
+    if (!selfRole || !["owner", "admin"].includes(selfRole)) {
       return err("Sin permisos para eliminar invitaciones", 403);
     }
 
@@ -86,7 +84,7 @@ export async function DELETE(request) {
     await supabase.from("audit_log").insert({
       store_id: invite.store_id,
       user_id: user.id,
-      store_role: self.store_role,
+      store_role: selfRole,
       action: "invite.delete",
       entity: "team_invites",
       entity_id: String(inviteId),
@@ -119,20 +117,18 @@ export async function PATCH(request) {
     if (invite.status !== "pending")
       return err("Solo se pueden editar invitaciones pendientes", 400);
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", invite.store_id)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      invite.store_id,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self || !["owner", "admin"].includes(self.store_role)) {
+    if (!selfRole || !["owner", "admin"].includes(selfRole)) {
       return err("Sin permisos", 403);
     }
 
-    if (self.store_role === "admin" && ["admin"].includes(store_role)) {
+    if (selfRole === "admin" && ["admin"].includes(store_role)) {
       return err("No podés asignar ese rol", 403);
     }
 
@@ -146,7 +142,7 @@ export async function PATCH(request) {
     await supabase.from("audit_log").insert({
       store_id: invite.store_id,
       user_id: user.id,
-      store_role: self.store_role,
+      store_role: selfRole,
       action: "invite.role_change",
       entity: "team_invites",
       entity_id: String(invite_id),

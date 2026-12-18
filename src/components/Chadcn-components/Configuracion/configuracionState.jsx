@@ -1,35 +1,18 @@
 "use client";
-import React, { useState, useEffect, useMemo } from "react";
+
+import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { CARD_CLASS, CardHeading } from "./section-primitives";
 import { Label } from "@/components/ui/label";
 import { SelectStore, InputStore } from "./Input-Store";
 import { MapPinned, MapPin } from "lucide-react";
 import { resolveByCodeOrName } from "@/utils/resolveLocation";
 import LocationPicker from "@/components/map/LocationPicker";
+import { CARD_CLASS, CardHeading } from "./section-primitives";
 
-const getCountryIso = (c) => c?.isoCode ?? c?.countryCode ?? c?.code ?? "";
-const getRegionIso = (s) => s?.isoCode ?? s?.code ?? "";
-const getLabel = (obj) => obj?.name ?? obj?.label ?? "";
-
-const canonicalize = (value) => {
-  const raw = String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .trim()
-    .toLowerCase();
-
-  if (!raw) return "";
-  if (/^\d+$/.test(raw)) return String(Number(raw));
-  return raw;
-};
-
-const matchesLocationValue = (actual, expected) => {
-  const left = canonicalize(actual);
-  const right = canonicalize(expected);
-  return !!left && !!right && left === right;
-};
+const getCountryIso = (country) =>
+  country?.isoCode ?? country?.countryCode ?? country?.code ?? "";
+const getRegionIso = (region) => region?.isoCode ?? region?.code ?? "";
+const getLabel = (object) => object?.name ?? object?.label ?? "";
 
 export default function ConfiguracionState({ store, setStore, country }) {
   const [states, setStates] = useState([]);
@@ -37,72 +20,46 @@ export default function ConfiguracionState({ store, setStore, country }) {
   const [loadingStates, setLoadingStates] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
 
+  const relatedCountry = Array.isArray(store?.regions?.countries)
+    ? store.regions.countries[0]
+    : store?.regions?.countries;
+
   const selectedCountry = useMemo(() => {
-    const relatedCountry = Array.isArray(store?.regions?.countries)
-      ? store.regions.countries[0]
-      : store?.regions?.countries;
     const countryCode =
+      store?.country_code ??
       store?.regions?.country_code ??
       relatedCountry?.code ??
       store?.country;
 
-    return (
-      resolveByCodeOrName(country, countryCode, {
-        getCode: getCountryIso,
-        getName: getLabel,
-      }) ??
-      resolveByCodeOrName(country, store?.country, {
-        getCode: getCountryIso,
-        getName: getLabel,
-      })
-    );
+    return resolveByCodeOrName(country, countryCode, {
+      getCode: getCountryIso,
+      getName: getLabel,
+    });
   }, [
     country,
+    store?.country_code,
     store?.regions?.country_code,
-    store?.regions?.countries,
+    relatedCountry?.code,
     store?.country,
   ]);
 
-  const selectedCountryIso = getCountryIso(selectedCountry); // ya no hardcodees "CU"
-  const relatedCountry = Array.isArray(store?.regions?.countries)
-    ? store.regions.countries[0]
-    : store?.regions?.countries;
+  const selectedCountryIso = getCountryIso(selectedCountry);
   const selectedCountryLabel =
     selectedCountry?.name || relatedCountry?.name || store?.country_name || "";
 
   const regionCode = store?.regions?.region_code ?? store?.region ?? "";
-  const selectedState = useMemo(() => {
-    return (
-      resolveByCodeOrName(states, store?.regions?.region_code, {
+  const selectedState = useMemo(
+    () =>
+      resolveByCodeOrName(states, regionCode, {
         getCode: getRegionIso,
         getName: getLabel,
-      }) ??
-      resolveByCodeOrName(states, store?.region, {
-        getCode: getRegionIso,
-        getName: getLabel,
-      })
-    );
-  }, [states, store?.regions?.region_code, store?.region]);
+      }),
+    [states, regionCode],
+  );
+  const provinceLabel = selectedState?.name || store?.region || "";
 
-  const provinciaLabel = selectedState?.name || store?.region || "";
-
-  // ── NUEVO: auto-sanar el shape viejo (country/region como nombre) ──────────
-  useEffect(() => {
-    if (!selectedCountry || store?.regions?.country_code) return;
-    setStore((prev) => ({
-      ...prev,
-      regions: {
-        ...(prev.regions || {}),
-        country_code: getCountryIso(selectedCountry),
-        // FIX: heredar el region_code legacy (prev.region) cuando regions.region_code
-        // todavía no existe. Antes esto quedaba en "" y rompía el fetch de estados
-        // en el primer render tras un reload (donde solo llega prev.region).
-        region_code: prev.regions?.region_code ?? prev.region ?? "",
-      },
-    }));
-  }, [selectedCountry, store?.regions?.country_code, setStore]);
-
-  // Provincias / estados cuando cambia el país
+  // Cargar provincias es una consulta de lectura: nunca normaliza ni modifica
+  // el store. Así la hidratación geográfica no activa el estado dirty.
   useEffect(() => {
     if (
       !selectedCountryIso ||
@@ -117,61 +74,37 @@ export default function ConfiguracionState({ store, setStore, country }) {
     const controller = new AbortController();
 
     async function fetchStates() {
+      setLoadingStates(true);
+      setCities([]);
       try {
-        setLoadingStates(true);
-
-        const resp = await fetch(
+        const response = await fetch(
           `/api/filter/state?country=${encodeURIComponent(selectedCountryIso)}`,
           { signal: controller.signal },
         );
 
-        if (!resp.ok) {
+        if (!response.ok) {
           setStates([]);
           return;
         }
 
-        const data = await resp.json();
-        const list = Array.isArray(data) ? data : [];
-
-        setStates(list);
-
-        setStore((prev) => {
-          const savedRegionCode =
-            prev.regions?.region_code ?? prev.region ?? "";
-          const match = resolveByCodeOrName(list, savedRegionCode, {
-            getCode: getRegionIso,
-            getName: getLabel,
-          });
-
-          const resolvedCode = match
-            ? getRegionIso(match)
-            : savedRegionCode || "";
-
-          return {
-            ...prev,
-            region: resolvedCode,
-            regions: {
-              ...(prev.regions || {}),
-              country_code: selectedCountryIso,
-              region_code: resolvedCode,
-            },
-            municipio: prev.municipio,
-          };
-        });
-      } catch (err) {
-        if (err?.name !== "AbortError") {
-          console.error("Error fetching states:", err);
+        const data = await response.json();
+        setStates(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (error?.name !== "AbortError") {
+          console.error("Error fetching states:", error);
+          setStates([]);
         }
       } finally {
-        setLoadingStates(false);
+        if (!controller.signal.aborted) setLoadingStates(false);
       }
     }
 
     fetchStates();
     return () => controller.abort();
-  }, [selectedCountry?.name, selectedCountryIso, country, setStore]);
+  }, [selectedCountryIso, country]);
 
-  // Municipios / ciudades cuando cambia la provincia
+  // La carga de municipios tampoco debe asignar automáticamente un municipio
+  // ni borrar el que ya está guardado. Solo cambia el catálogo de opciones.
   useEffect(() => {
     if (
       !selectedCountryIso ||
@@ -183,59 +116,44 @@ export default function ConfiguracionState({ store, setStore, country }) {
       return;
     }
 
+    const stateObject =
+      selectedState ??
+      states.find((item) => String(getRegionIso(item)) === String(regionCode));
+    if (!stateObject) {
+      setCities([]);
+      return;
+    }
+
     const controller = new AbortController();
 
     async function fetchCities() {
+      setLoadingCities(true);
       try {
-        setLoadingCities(true);
-
-        const stateObj = states.find((s) =>
-          matchesLocationValue(getRegionIso(s), regionCode),
-        );
-        if (!stateObj) {
-          setCities([]);
-          setStore((prev) => ({ ...prev, municipio: "" }));
-          return;
-        }
-
         const url = `/api/filter/city?country=${encodeURIComponent(
           selectedCountryIso,
-        )}&state=${encodeURIComponent(getRegionIso(stateObj))}`;
+        )}&state=${encodeURIComponent(getRegionIso(stateObject))}`;
+        const response = await fetch(url, { signal: controller.signal });
 
-        const resp = await fetch(url, { signal: controller.signal });
-        if (!resp.ok) {
+        if (!response.ok) {
           setCities([]);
           return;
         }
 
-        const data = await resp.json();
-        const list = Array.isArray(data) ? data : [];
-
-        setCities(list);
-        setStore((prev) => ({
-          ...prev,
-          municipio: prev.municipio || list[0]?.name || "",
-        }));
-      } catch (err) {
-        if (err?.name !== "AbortError") {
-          console.error("Error fetching cities:", err);
+        const data = await response.json();
+        setCities(Array.isArray(data) ? data : []);
+      } catch (error) {
+        if (error?.name !== "AbortError") {
+          console.error("Error fetching cities:", error);
+          setCities([]);
         }
       } finally {
-        setLoadingCities(false);
+        if (!controller.signal.aborted) setLoadingCities(false);
       }
     }
 
     fetchCities();
     return () => controller.abort();
-  }, [selectedCountryIso, regionCode, states, setStore]);
-
-  const ubicacionActual = [
-    store?.municipio,
-    selectedState?.name,
-    selectedCountry?.name,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  }, [selectedCountryIso, regionCode, selectedState, states]);
 
   return (
     <Card className={CARD_CLASS}>
@@ -243,14 +161,7 @@ export default function ConfiguracionState({ store, setStore, country }) {
         icon={MapPin}
         title="Ubicación"
         description="País, provincia y municipio del negocio"
-      >
-        {ubicacionActual && (
-          <div className="mt-1 flex w-fit items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1 text-xs text-muted-foreground">
-            <MapPinned className="h-3 w-3 shrink-0" />
-            {ubicacionActual}
-          </div>
-        )}
-      </CardHeading>
+      />
 
       <CardContent className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-4">
@@ -259,16 +170,18 @@ export default function ConfiguracionState({ store, setStore, country }) {
             <SelectStore
               array={country}
               onSelectChange={(value) =>
-                setStore((prev) => ({
-                  ...prev,
+                setStore((previous) => ({
+                  ...previous,
+                  country_code: value,
+                  country: value,
                   regions: {
-                    ...(prev.regions || {}),
+                    ...(previous.regions || {}),
                     country_code: value,
                     region_code: "",
                   },
-                    region: "",
-                    municipio: "",
-                  }))
+                  region: "",
+                  municipality: "",
+                }))
               }
               placeholder="Seleccione su país"
               status={selectedCountryLabel}
@@ -282,11 +195,12 @@ export default function ConfiguracionState({ store, setStore, country }) {
             <SelectStore
               array={states}
               onSelectChange={(value) =>
-                setStore((prev) => ({
-                  ...prev,
+                setStore((previous) => ({
+                  ...previous,
+                  country_code: selectedCountryIso,
                   regions: {
-                    ...(prev.regions || {}),
-
+                    ...(previous.regions || {}),
+                    country_code: selectedCountryIso,
                     region_code: value,
                   },
                   region: value,
@@ -294,7 +208,7 @@ export default function ConfiguracionState({ store, setStore, country }) {
                 }))
               }
               placeholder="Seleccione su provincia"
-              status={provinciaLabel}
+              status={provinceLabel}
               value="isoCode"
               show="name"
               loading={loadingStates}
@@ -307,10 +221,10 @@ export default function ConfiguracionState({ store, setStore, country }) {
             <SelectStore
               array={cities}
               onSelectChange={(value) =>
-                setStore((prev) => ({ ...prev, municipio: value }))
+                setStore((previous) => ({ ...previous, municipality: value }))
               }
               placeholder="Seleccione su municipio"
-              status={store?.municipio}
+              status={store?.municipality}
               value="name"
               show="name"
               loading={loadingCities}
@@ -323,7 +237,7 @@ export default function ConfiguracionState({ store, setStore, country }) {
           <div className="space-y-2">
             <Label htmlFor="address">Dirección</Label>
             <div className="flex items-center gap-2">
-              <MapPinned className="w-4 h-4 text-muted-foreground shrink-0" />
+              <MapPinned className="h-4 w-4 shrink-0 text-muted-foreground" />
               <InputStore
                 name="address"
                 object={store}
@@ -338,9 +252,9 @@ export default function ConfiguracionState({ store, setStore, country }) {
         <div className="space-y-2">
           <Label className="block">Ubicación en el mapa</Label>
           <LocationPicker
-            value={store?.ubicacion ?? null}
+            value={store?.ubicacion ?? store?.location ?? null}
             onChange={(ubicacion) =>
-              setStore((prev) => ({ ...prev, ubicacion }))
+              setStore((previous) => ({ ...previous, ubicacion }))
             }
           />
         </div>

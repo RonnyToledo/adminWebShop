@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { createServerSupabase } from "@/lib/supabase-server";
 import { fetchOrderDetailView, fetchOrderViews } from "@/lib/orders-queries";
 import { OrderProducts } from "@/utils/products";
@@ -9,6 +10,14 @@ import {
   mapStore,
   parseJsonValue,
 } from "@/lib/schema-compat";
+import {
+  SELECTED_STORE_COOKIE,
+  SELECTED_STORE_COOKIE_MAX_AGE,
+} from "@/lib/store-context";
+import {
+  loadStoreContexts,
+  resolveStoreAccess,
+} from "@/lib/store-access";
 
 async function getServerSupabase() {
   return createServerSupabase();
@@ -40,72 +49,89 @@ const STORE_FULL_SELECT = `
   blogs(*)
 `;
 
-// Selección determinista de la tienda del usuario. Antes se usaba
-// .maybeSingle() directamente: con más de una tienda (multi-tienda),
-// PostgREST devuelve error "multiple rows" y el panel completo falla.
-// Con order+limit(1) la resolución es estable: la membresía/tienda
-// más reciente gana.
-function latestMembership(supabase, userId) {
-  return supabase
-    .from("store_members")
-    .select("store_role, store_id")
-    .eq("user_id", userId)
-    .eq("active", true)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-}
+// ─────────────────────────────────────────────────────────────────────────────
+// Resolvedor central de accesos multi-tienda (ver lib/store-access.js).
+// ─────────────────────────────────────────────────────────────────────────────
 
-function latestLegacyStore(supabase, userId) {
-  return supabase
-    .from("stores")
-    .select("id_uuid")
-    .eq("editor_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-}
-
-async function getStoreAccess(supabase, userId) {
-  const { data: membership, error: memberError } =
-    await latestMembership(supabase, userId);
-
-  if (memberError) return { membership: null, memberError };
-
-  if (membership) return { membership, memberError: null };
-
-  const { data: legacyStore, error: legacyError } =
-    await latestLegacyStore(supabase, userId);
-
-  if (legacyError) return { membership: null, memberError: legacyError };
-
+function accessResult(access) {
   return {
-    membership: legacyStore
-      ? { store_id: legacyStore.id_uuid, store_role: "owner" }
-      : null,
-    memberError: null,
+    has_store_access: Boolean(access.context),
+    available_store_contexts: access.contexts,
+    selected_store_context: access.context,
+    needs_store_selection: access.needsSelection,
+    store_role: access.context?.store_role ?? null,
+    access_source: access.accessSource ?? null,
+    store_active: access.context?.store_active ?? null,
   };
+}
+
+// Cambia la tienda de trabajo. No se confía en el store_id enviado por el
+// navegador: primero se valida que exista entre los contextos habilitados.
+export async function setSelectedStoreContext(storeId) {
+  const supabase = await getServerSupabase();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return { ok: false, error: "Sesión no válida." };
+  }
+
+  const { contexts, error } = await loadStoreContexts(supabase, user.id);
+  if (error) {
+    return { ok: false, error: "No se pudieron validar tus tiendas." };
+  }
+
+  const context = contexts.find(
+    (item) => item.store_id === String(storeId) && item.access_enabled,
+  );
+
+  if (!context) {
+    return { ok: false, error: "No tienes acceso a esa tienda." };
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(SELECTED_STORE_COOKIE, context.store_id, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: SELECTED_STORE_COOKIE_MAX_AGE,
+  });
+
+  return { ok: true, context, contexts };
 }
 
 export async function fetchStoreShellData(userId) {
   const supabase = await getServerSupabase();
   const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
-    getStoreAccess(supabase, userId),
+    resolveStoreAccess(supabase, userId),
   ]);
 
   if (userError) return { data: null, error: userError };
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) {
-    return { data: { user, store: null, store_role: null }, error: null };
+  if (access.error) return { data: null, error: access.error };
+
+  const selectedContext = access.context;
+
+  if (!selectedContext) {
+    return {
+      data: {
+        user,
+        store: null,
+        ...accessResult(access),
+      },
+      error: null,
+    };
   }
 
   const { data: store, error: storeError } = await supabase
     .from("stores")
     .select(
-      "id_uuid, slug, name, plan_id, plan_expires_at, stock_enabled, marketing, monedas(*)",
+      "id_uuid, slug, name, editor_id, plan_id, plan_expires_at, stock_enabled, marketing, monedas(*)",
     )
-    .eq("id_uuid", access.membership.store_id)
+    .eq("id_uuid", selectedContext.store_id)
     .single();
 
   if (storeError) return { data: null, error: storeError };
@@ -114,7 +140,11 @@ export async function fetchStoreShellData(userId) {
     data: {
       user,
       store: mapStore(store),
-      store_role: access.membership.store_role,
+      ...accessResult(access),
+      // Solo el propietario titular (stores.editor_id) puede moderar opiniones.
+      is_store_owner:
+        selectedContext.access_source === "owner" &&
+        String(store.editor_id ?? "") === String(userId),
     },
     error: null,
   };
@@ -163,16 +193,16 @@ export async function fetchPlanData(userId) {
 
 export async function fetchProductsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await getStoreAccess(supabase, userId);
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) return { data: { store: null }, error: null };
+  const access = await resolveStoreAccess(supabase, userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { store: null }, error: null };
 
   const { data: store, error } = await supabase
     .from("stores")
     .select(
       "id_uuid, slug, categorias:categories(*), Products:products(*, coment:product_comments(*), product_variants(*, quantity_discounts(*)))",
     )
-    .eq("id_uuid", access.membership.store_id)
+    .eq("id_uuid", access.context.store_id)
     .single();
   if (error) return { data: null, error };
 
@@ -199,7 +229,7 @@ export async function fetchProductsData(userId) {
         categoria: categories,
       },
       products,
-      store_role: access.membership.store_role,
+      ...accessResult(access),
     },
     error: null,
   };
@@ -233,17 +263,33 @@ export async function fetchBlogData(userId) {
   };
 }
 
+export async function fetchEventsData(userId) {
+  const shell = await fetchStoreShellData(userId);
+  if (shell.error || !shell.data?.store?.UUID) return shell;
+  const supabase = await getServerSupabase();
+  const { data: events, error } = await supabase
+    .from("events")
+    .select("*")
+    .eq("store_id", shell.data.store.UUID)
+    .order("starts_at", { ascending: true });
+  if (error) return { data: null, error };
+  return {
+    data: { ...shell.data, store: { ...shell.data.store, events: events ?? [] } },
+    error: null,
+  };
+}
+
 export async function fetchAnalyticsData(userId) {
   const supabase = await getServerSupabase();
-  const access = await getStoreAccess(supabase, userId);
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) return { data: { store: null }, error: null };
+  const access = await resolveStoreAccess(supabase, userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { store: null }, error: null };
   const { data: store, error } = await supabase
     .from("stores")
     .select(
       "id_uuid, slug, categorias:categories(*), Products:products(product_id, title, created_at, visitas)",
     )
-    .eq("id_uuid", access.membership.store_id)
+    .eq("id_uuid", access.context.store_id)
     .single();
   if (error) return { data: null, error };
   const mapped = mapStore(store);
@@ -270,7 +316,7 @@ export async function fetchAnalyticsData(userId) {
       },
       products: mapped.Products ?? [],
       ga,
-      store_role: access.membership.store_role,
+      ...accessResult(access),
     },
     error: null,
   };
@@ -278,21 +324,21 @@ export async function fetchAnalyticsData(userId) {
 
 async function fetchStoreDomainData(userId, select) {
   const supabase = await getServerSupabase();
-  const access = await getStoreAccess(supabase, userId);
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) return { data: { store: null }, error: null };
+  const access = await resolveStoreAccess(supabase, userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { store: null }, error: null };
 
   const { data: store, error } = await supabase
     .from("stores")
     .select(select)
-    .eq("id_uuid", access.membership.store_id)
+    .eq("id_uuid", access.context.store_id)
     .single();
   if (error) return { data: null, error };
 
   return {
     data: {
       store: normalizeStoreData(store),
-      store_role: access.membership.store_role,
+      ...accessResult(access),
     },
     error: null,
   };
@@ -304,16 +350,31 @@ function normalizeStoreData(store) {
     ? store.regions.countries[0]
     : store.regions?.countries;
   const mapped = mapStore(store);
-  return {
-    ...mapped,
-    country:
+  const normalized = { ...mapped };
+
+  const hasCountrySource =
+    Object.prototype.hasOwnProperty.call(store, "country_code") ||
+    Object.prototype.hasOwnProperty.call(store, "country") ||
+    Object.prototype.hasOwnProperty.call(store, "regions");
+  if (hasCountrySource) {
+    normalized.country =
       relatedCountry?.code ??
       store.regions?.country_code ??
       store.country ??
-      "",
-    country_name: relatedCountry?.name ?? null,
-    envios: safeJsonParse(mapped.envios, []),
-  };
+      mapped.country ??
+      "";
+    normalized.country_name = relatedCountry?.name ?? mapped.country_name ?? null;
+  }
+
+  if (
+    Object.prototype.hasOwnProperty.call(mapped, "envios") ||
+    Object.prototype.hasOwnProperty.call(store, "shipping_config") ||
+    Object.prototype.hasOwnProperty.call(store, "envios")
+  ) {
+    normalized.envios = safeJsonParse(mapped.envios, []);
+  }
+
+  return normalized;
 }
 
 export async function fetchConfigurationData(userId) {
@@ -460,9 +521,9 @@ export async function fetchDashboardData(userId) {
 
 export async function fetchProductSpecificData(userId, productId) {
   const supabase = await getServerSupabase();
-  const access = await getStoreAccess(supabase, userId);
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) return { data: { store: null }, error: null };
+  const access = await resolveStoreAccess(supabase, userId);
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) return { data: { store: null }, error: null };
 
   const [
     { data: store, error: storeError },
@@ -473,14 +534,14 @@ export async function fetchProductSpecificData(userId, productId) {
       .select(
         "id_uuid, slug, categorias:categories(*), monedas(*), stock_enabled",
       )
-      .eq("id_uuid", access.membership.store_id)
+      .eq("id_uuid", access.context.store_id)
       .single(),
     supabase
       .from("products")
       .select(
         "*, coment:product_comments(*), product_variants(*, quantity_discounts(*))",
       )
-      .eq("store_id", access.membership.store_id)
+      .eq("store_id", access.context.store_id)
       .eq("product_id", productId)
       .single(),
   ]);
@@ -496,7 +557,7 @@ export async function fetchProductSpecificData(userId, productId) {
           caracteristicas: safeJsonParse(product.characteristics, []),
         },
       ],
-      store_role: access.membership.store_role,
+      ...accessResult(access),
     },
     error: null,
   };
@@ -544,11 +605,11 @@ function safeJsonParse(value, fallback = []) {
 
 export async function fetchCategoryData(userId) {
   const supabase = await getServerSupabase();
-  const access = await getStoreAccess(supabase, userId);
+  const access = await resolveStoreAccess(supabase, userId);
 
-  if (access.memberError) return { data: null, error: access.memberError };
-  if (!access.membership) {
-    return { data: { store: null, store_role: null }, error: null };
+  if (access.error) return { data: null, error: access.error };
+  if (!access.context) {
+    return { data: { store: null }, error: null };
   }
 
   const { data: store, error: storeError } = await supabase
@@ -556,7 +617,7 @@ export async function fetchCategoryData(userId) {
     .select(
       "id_uuid, slug, categorias:categories(*), Products:products(category_id)",
     )
-    .eq("id_uuid", access.membership.store_id)
+    .eq("id_uuid", access.context.store_id)
     .single();
 
   if (storeError) return { data: null, error: storeError };
@@ -570,7 +631,7 @@ export async function fetchCategoryData(userId) {
     data: {
       store: { ...mapped, categoria: categories },
       products: mapped.Products ?? [],
-      store_role: access.membership.store_role,
+      ...accessResult(access),
     },
     error: null,
   };
@@ -579,52 +640,20 @@ export async function fetchCategoryData(userId) {
 export async function fetchStoreData(userId) {
   const supabase = await getServerSupabase();
 
-  const [
-    { data: membership, error: memberError },
-    { data: user, error: userError },
-  ] = await Promise.all([
-    latestMembership(supabase, userId),
+  const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
+    resolveStoreAccess(supabase, userId),
   ]);
 
-  if (memberError) return { data: null, error: memberError };
   if (userError) return { data: null, error: userError };
+  if (access.error) return { data: null, error: access.error };
 
-  if (!membership) {
-    const { data: legacyStore, error: legacyError } =
-      await latestLegacyStore(supabase, userId);
-
-    if (legacyError || !legacyStore) {
-      return {
-        data: { user, store: null, store_role: null },
-        error: legacyError,
-      };
-    }
-
-    const { data: storeRow, error: storeError } = await supabase
-      .from("stores")
-      .select(STORE_FULL_SELECT)
-      .eq("id_uuid", legacyStore.id_uuid)
-      .single();
-
-    if (storeError || !storeRow) {
-      return {
-        data: { user, store: null, store_role: null },
-        error: storeError,
-      };
-    }
-
-    const store = mapStore(storeRow);
-    const orderViews = await loadOrderViews(supabase, store.UUID);
-    if (orderViews.error) return { data: null, error: orderViews.error };
-
+  if (!access.context) {
     return {
       data: {
         user,
-        store,
-        orders: orderViews.orders,
-        events: orderViews.orders,
-        store_role: "owner",
+        store: null,
+        ...accessResult(access),
       },
       error: null,
     };
@@ -633,13 +662,13 @@ export async function fetchStoreData(userId) {
   const { data: storeRow, error } = await supabase
     .from("stores")
     .select(STORE_FULL_SELECT)
-    .eq("id_uuid", membership.store_id)
+    .eq("id_uuid", access.context.store_id)
     .single();
 
   if (error || !storeRow) return { data: null, error };
 
   const store = mapStore(storeRow);
-  const orderViews = await loadOrderViews(supabase, membership.store_id);
+  const orderViews = await loadOrderViews(supabase, access.context.store_id);
   if (orderViews.error) return { data: null, error: orderViews.error };
 
   return {
@@ -648,7 +677,10 @@ export async function fetchStoreData(userId) {
       store,
       orders: orderViews.orders,
       events: orderViews.orders,
-      store_role: membership.store_role,
+      ...accessResult(access),
+      is_store_owner:
+        access.context.access_source === "owner" &&
+        String(store.Editor ?? "") === String(userId),
     },
     error: null,
   };
@@ -657,43 +689,25 @@ export async function fetchStoreData(userId) {
 export async function fetchStoreAccessData(userId) {
   const supabase = await getServerSupabase();
 
-  const [
-    { data: membership, error: memberError },
-    { data: user, error: userError },
-  ] = await Promise.all([
-    latestMembership(supabase, userId),
+  const [{ data: user, error: userError }, access] = await Promise.all([
     supabase.from("user").select("*").eq("id", userId).maybeSingle(),
+    resolveStoreAccess(supabase, userId),
   ]);
 
-  if (memberError) return { data: null, error: memberError };
   if (userError) return { data: null, error: userError };
-
-  if (membership) {
-    return {
-      data: {
-        user,
-        store_id: membership.store_id,
-        store_role: membership.store_role,
-      },
-      error: null,
-    };
-  }
-
-  const { data: legacyStore, error: legacyError } =
-    await latestLegacyStore(supabase, userId);
-
-  if (legacyError) {
-    return {
-      data: { user, store_id: null, store_role: null },
-      error: legacyError,
-    };
-  }
+  if (access.error) return { data: null, error: access.error };
 
   return {
     data: {
       user,
-      store_id: legacyStore?.id_uuid ?? null,
-      store_role: legacyStore?.id_uuid ? "owner" : null,
+      contexts: access.contexts,
+      store_id: access.context?.store_id ?? null,
+      store_role: access.context?.store_role ?? null,
+      access_source: access.context?.access_source ?? null,
+      store_active: access.context?.store_active ?? null,
+      membership_active: access.context?.membership_active ?? null,
+      needs_selection: access.needsSelection,
+      has_store_access: Boolean(access.context),
     },
     error: null,
   };

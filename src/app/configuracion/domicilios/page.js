@@ -1,3 +1,4 @@
+//configuracion/domicilios/page.js
 import React from "react";
 import { ThemeContext } from "@/context/useContext";
 import Domicilios from "@/components/Chadcn-components/Configuracion/Domicilios";

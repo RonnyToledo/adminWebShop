@@ -83,7 +83,6 @@ export default function CreateAccount() {
   const [loading, setLoading] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [signupError, setSignupError] = useState("");
   const [requestedPlan, setRequestedPlan] = useState("");
   const [requestedBillingPeriod, setRequestedBillingPeriod] = useState("");
 
@@ -169,15 +168,14 @@ export default function CreateAccount() {
   const handleSignup = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setSignupError("");
     try {
       const data = await performSignup();
       if (data?.session) {
         window.location.assign(nextPath);
       } else if (data?.user?.identities?.length === 0) {
-        setSignupError(
-          "No se pudo iniciar un nuevo registro. Si ya tienes una cuenta, inicia sesión con el método que utilizaste anteriormente.",
-        );
+        toast.error("No se pudo iniciar el registro", {
+          description: "Si ya tienes una cuenta, inicia sesión con el método que utilizaste anteriormente.",
+        });
       } else {
         setStep("verify");
       }
@@ -187,20 +185,21 @@ export default function CreateAccount() {
         JSON.stringify(getSafeAuthErrorDetails(error)),
       );
       if (isTransientAuthError(error)) {
-        setSignupError(
-          "El servicio de autenticación no respondió a tiempo. No podemos confirmar si el registro se completó. Antes de volver a registrarte, intenta iniciar sesión; si tu cuenta quedó pendiente, podrás reenviar el enlace.",
-        );
+        toast.error("Error", {
+          description: "El servicio de autenticación no respondió a tiempo. No podemos confirmar si el registro se completó. Antes de volver a registrarte, intenta iniciar sesión; si tu cuenta quedó pendiente, podrás reenviar el enlace.",
+        });
       } else {
-        setSignupError(
-          error instanceof Error &&
-            (/^(Ingresa|Debes|Las contraseñas|Mínimo|Una letra|Un carácter)/.test(
+        toast.error("Error", {
+          description:
+            error instanceof Error &&
+            (/^(Ingresa|Debes|Las contraseñas|Minimo|Una letra|Un carácter)/.test(
               error.message,
             ) ||
-              error.message ===
-                "El servicio de autenticación no está disponible.")
-            ? error.message
-            : "No se pudo iniciar el registro. Revisa los datos e inténtalo de nuevo.",
-        );
+            error.message ===
+              "El servicio de autenticación no está disponible.")
+              ? error.message
+              : "No se pudo iniciar el registro. Revisa los datos e inténtalo de nuevo.",
+        });
       }
     } finally {
       setLoading(false);
@@ -223,6 +222,7 @@ export default function CreateAccount() {
     <AuthShell
       greeting={step === "form" ? "Bienvenido a RouAdmin" : "Un paso más"}
       title={step === "form" ? "Crear cuenta" : "Verifica tu correo"}
+      showTestimonials={step === "form"}
     >
       {step === "verify" ? (
         <VerifyStep
@@ -373,11 +373,6 @@ export default function CreateAccount() {
               </span>
             </label>
 
-            {signupError && (
-              <p role="alert" className="text-sm text-destructive">
-                {signupError}
-              </p>
-            )}
 
             {/* Submit */}
             <motion.button

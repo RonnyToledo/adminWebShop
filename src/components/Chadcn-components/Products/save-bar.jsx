@@ -10,11 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DockButton,
-  SaveStatusText,
-  StickyActionBar,
-} from "../shared/workbench";
+import { DockButton } from "../shared/workbench";
+import { SavingBar } from "../shared/saving-bar";
 
 // "YYYY-MM-DDTHH:mm" en hora local (lo que espera datetime-local).
 function toLocalInput(date) {
@@ -31,6 +28,8 @@ export function SaveBar({
   onSchedule,
   canSchedule = false,
   scheduledAt,
+  phase,
+  progress,
 }) {
   const [open, setOpen] = useState(false);
   const [dateValue, setDateValue] = useState("");
@@ -51,14 +50,11 @@ export function SaveBar({
 
   return (
     <>
-      <StickyActionBar
-        status={
-          <SaveStatusText
-            dirty={hasChanges}
-            saving={saving}
-            missingFields={missingFields}
-          />
-        }
+      <SavingBar
+        dirty={hasChanges}
+        phase={phase}
+        progress={progress}
+        missingFields={missingFields}
         actions={
           <>
             <DockButton
@@ -71,9 +67,8 @@ export function SaveBar({
             />
             <DockButton
               icon={Check}
-              label={saving ? "Guardando..." : "Guardar producto"}
-              mobileLabel={saving ? "Guardando" : "Guardar"}
-              loading={saving}
+              label="Guardar producto"
+              mobileLabel="Guardar"
               onClick={onSave}
               disabled={saving || !canSave || !hasChanges}
             />
@@ -82,7 +77,7 @@ export function SaveBar({
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md rounded-xl border border-border bg-background p-5 shadow-2xl">
+        <DialogContent className="max-w-md rounded-xl border border-border bg-background p-5">
           <DialogHeader className="text-left">
             <DialogTitle className="text-base">
               Programar publicación
@@ -103,13 +98,13 @@ export function SaveBar({
             value={dateValue}
             min={toLocalInput(new Date(Date.now() + 60000))}
             onChange={(event) => setDateValue(event.target.value)}
-            className="mt-2 min-h-11 w-full rounded-xl border border-border bg-secondary/50 px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <DialogFooter className="mt-2 -mx-5 -mb-5 flex-row justify-end rounded-b-xl border-0 bg-transparent p-0">
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="min-h-11 rounded-xl px-3 text-sm text-muted-foreground hover:bg-accent"
+              className="min-h-11 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Cancelar
             </button>
@@ -117,7 +112,7 @@ export function SaveBar({
               type="button"
               onClick={confirmSchedule}
               disabled={!dateValue || new Date(dateValue) <= new Date()}
-              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-40"
+              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Guardar programación
             </button>

@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Camera } from "lucide-react";
@@ -10,6 +12,8 @@ export function ImageUpload({ onImageSelect, variant = "avatar" }) {
     if (file) {
       onImageSelect(file);
     }
+    // Permite volver a elegir el mismo archivo
+    e.target.value = "";
   };
 
   return (
@@ -25,13 +29,14 @@ export function ImageUpload({ onImageSelect, variant = "avatar" }) {
         type="button"
         variant="ghost"
         size="icon"
-        className={`
-        group relative overflow-hidden rounded-full
-        ${variant === "cover" ? "w-8 h-8 text-white hover:bg-white/20 hover:text-white" : "w-full h-full"}
-      `}
+        className={`group relative overflow-hidden rounded-full ${
+          variant === "cover"
+            ? "h-8 w-8 text-white hover:bg-white/20 hover:text-white"
+            : "h-full w-full"
+        }`}
         onClick={() => inputRef.current?.click()}
       >
-        <Camera className="w-4 h-4" />
+        <Camera className="h-4 w-4" />
         <span className="sr-only">Cambiar imagen</span>
       </Button>
     </>

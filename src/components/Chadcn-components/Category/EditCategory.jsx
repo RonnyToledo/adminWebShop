@@ -1,6 +1,5 @@
 "use client";
 import React, { useContext, useEffect, useState, useRef } from "react";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import ImageUploadDrag from "@/components/component/ImageDND";
 import Image from "next/image";
@@ -8,10 +7,45 @@ import { toast } from "sonner";
 import apiClient from "@/lib/apiClient";
 import { logoAdmin } from "@/utils/image";
 import { Loader2, ImageIcon, ArrowRight, Crown } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
+
+// Crea y libera el blob URL (antes se creaba uno nuevo en cada render).
+function useObjectUrl(file) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return;
+    }
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return url;
+}
+
+function SwitchCard({ title, description, checked, onChange, icon, tone }) {
+  return (
+    <div
+      className={`flex items-center justify-between gap-3 rounded-xl border p-4 ${
+        tone === "premium"
+          ? "border-amber-500/30 bg-amber-500/5"
+          : "border-border bg-secondary/30"
+      }`}
+    >
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+          {icon}
+          {title}
+        </p>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
 
 export default function EditCategory({ ThemeContext, uid, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
@@ -31,6 +65,8 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
   const [downloading, setDownloading] = useState(false);
   const [focused, setFocused] = useState(null);
   const isMobile = useIsMobile();
+  const previewUrl = useObjectUrl(newImage);
+
   useEffect(() => {
     if (!initialData) return;
     setWebshop((previous) => ({
@@ -41,7 +77,10 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
   }, [initialData, setWebshop]);
 
   useEffect(() => {
-    setCategory((webshop?.store?.categoria || []).find((obj) => obj.id == uid));
+    const found = (webshop?.store?.categoria || []).find(
+      (obj) => obj.id == uid,
+    );
+    if (found) setCategory(found);
   }, [uid, webshop?.store?.categoria]);
 
   useEffect(() => {
@@ -79,8 +118,8 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
             ),
           },
         });
+        setNewImage(null);
         router.refresh();
-        form.current?.reset();
       }
     } catch (error) {
       console.error(error);
@@ -98,44 +137,43 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
     focused === id
       ? "border-primary ring-2 ring-primary/10"
       : "border-border hover:border-border/60";
+  const labelClass = (id) =>
+    `block text-[11px] uppercase tracking-[0.12em] font-medium transition-colors duration-200 ${
+      focused === id ? "text-primary" : "text-muted-foreground"
+    }`;
 
   return (
-    <div className="p-6 space-y-6 max-w-2xl mx-auto">
+    <div className="mx-auto max-w-2xl space-y-6 p-6">
       {/* Header */}
       <div>
-        <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
+        <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
           Catálogo
         </p>
-        <h1 className="text-2xl font-normal text-foreground italic">
+        <h1 className="text-2xl font-normal italic text-foreground">
           Editar categoría
         </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">
+        <p className="mt-0.5 text-sm text-muted-foreground">
           {category?.name || "Cargando..."}
         </p>
       </div>
 
       <form onSubmit={handleSubmit} ref={form} className="space-y-5">
         {/* Imagen */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Upload */}
-          <div className="bg-secondary/30 border border-border rounded-xl p-4">
-            <p className="text-[11px] text-muted-foreground uppercase tracking-widest font-medium mb-3 flex items-center gap-1.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-xl border border-border bg-secondary/30 p-4">
+            <p className="mb-3 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
               <ImageIcon size={11} /> Subir nueva imagen
             </p>
             <ImageUploadDrag setImageNew={setNewImage} imageNew={newImage} />
           </div>
 
-          {/* Preview */}
-          <div className="bg-secondary/30 border border-border rounded-xl p-4 flex items-center justify-center">
-            <div className="relative w-28 h-28 rounded-xl overflow-hidden border border-border">
+          <div className="flex items-center justify-center rounded-xl border border-border bg-secondary/30 p-4">
+            <div className="relative h-28 w-28 overflow-hidden rounded-xl border border-border">
               <Image
-                src={
-                  newImage
-                    ? URL.createObjectURL(newImage)
-                    : category?.image || logoAdmin
-                }
+                src={previewUrl || category?.image || logoAdmin}
                 alt={category?.name || "Categoría"}
                 fill
+                unoptimized={Boolean(previewUrl)}
                 className="object-cover"
               />
             </div>
@@ -144,10 +182,7 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
 
         {/* Nombre */}
         <div className="space-y-1.5">
-          <label
-            htmlFor="name"
-            className={`block text-[11px] uppercase tracking-[0.12em] font-medium transition-colors duration-200 ${focused === "name" ? "text-primary" : "text-muted-foreground"}`}
-          >
+          <label htmlFor="name" className={labelClass("name")}>
             Nombre *
           </label>
           <input
@@ -162,18 +197,15 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
           />
         </div>
 
-        {/* Descripción */}
+        {/* Descripción (controlado para que se actualice al cargar la categoría) */}
         <div className="space-y-1.5">
-          <label
-            htmlFor="description"
-            className={`block text-[11px] uppercase tracking-[0.12em] font-medium transition-colors duration-200 ${focused === "desc" ? "text-primary" : "text-muted-foreground"}`}
-          >
+          <label htmlFor="description" className={labelClass("desc")}>
             Descripción
           </label>
           <textarea
             id="description"
             rows={3}
-            defaultValue={category?.description || ""}
+            value={category?.description || ""}
             onChange={(e) =>
               setCategory({ ...category, description: e.target.value })
             }
@@ -185,58 +217,36 @@ export default function EditCategory({ ThemeContext, uid, initialData }) {
         </div>
 
         {/* Switches */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-secondary/30">
-            <div>
-              <p className="text-sm font-medium text-foreground">Subtienda</p>
-              <p className="text-xs text-muted-foreground">
-                Mostrar como tienda separada
-              </p>
-            </div>
-            <Switch
-              checked={!!category?.subtienda}
-              onCheckedChange={(v) =>
-                setCategory({ ...category, subtienda: v })
-              }
-            />
-          </div>
-          <div className="flex items-center justify-between p-4 rounded-xl border border-border bg-secondary/30">
-            <div>
-              <p className="text-sm font-medium text-foreground">Activa</p>
-              <p className="text-xs text-muted-foreground">
-                Visible en el catálogo
-              </p>
-            </div>
-            <Switch
-              checked={!!category?.active}
-              onCheckedChange={(v) => setCategory({ ...category, active: v })}
-            />
-          </div>
-          <div className="flex items-center justify-between p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
-            <div>
-              <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
-                <Crown size={13} className="text-amber-500" /> Premium
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Solo para clientes Premium
-              </p>
-            </div>
-            <Switch
-              checked={!!category?.premium}
-              onCheckedChange={(v) => setCategory({ ...category, premium: v })}
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <SwitchCard
+            title="Subtienda"
+            description="Mostrar como tienda separada"
+            checked={!!category?.subtienda}
+            onChange={(v) => setCategory({ ...category, subtienda: v })}
+          />
+          <SwitchCard
+            title="Activa"
+            description="Visible en el catálogo"
+            checked={!!category?.active}
+            onChange={(v) => setCategory({ ...category, active: v })}
+          />
+          <SwitchCard
+            tone="premium"
+            title="Premium"
+            icon={<Crown size={13} className="text-amber-500" />}
+            description="Solo para clientes Premium"
+            checked={!!category?.premium}
+            onChange={(v) => setCategory({ ...category, premium: v })}
+          />
         </div>
 
         {/* Submit */}
-        <div className="sticky bottom-above-nav flex justify-end md:justify-center p-2 backdrop-blur-lg z-50">
+        <div className="sticky bottom-above-nav z-50 flex justify-end p-2 backdrop-blur-lg md:justify-center">
           <Button
             type="submit"
             disabled={downloading}
-            whileHover={{ scale: downloading ? 1 : 1.02 }}
-            whileTap={{ scale: downloading ? 1 : 0.98 }}
             size={isMobile ? "lg" : "default"}
-            className=" flex items-center justify-center  disabled:opacity-40 disabled:cursor-not-allowed font-medium"
+            className="flex items-center justify-center gap-2 font-medium disabled:cursor-not-allowed disabled:opacity-40"
           >
             {downloading ? (
               <>

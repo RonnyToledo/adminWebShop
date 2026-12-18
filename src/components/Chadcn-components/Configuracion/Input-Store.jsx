@@ -1,4 +1,5 @@
 "use client";
+
 import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -19,35 +20,36 @@ import {
 } from "@/components/ui/popover";
 import { ChevronsUpDown, Loader2 } from "lucide-react";
 
-// `value` ahora es el NOMBRE del campo (key), no su contenido.
-export function InputStore({ name, object, value, action, type }) {
+// `value` identifica la propiedad del objeto, no su contenido.
+export function InputStore({ name, object, value, action, type = "text" }) {
   const current = object?.[value];
+  const inputValue = current ?? "";
+
   return (
     <Input
       id={name}
-      value={type == "number" ? (current ?? 0) : (current ?? "")}
+      value={inputValue}
       type={type}
-      onChange={(e) =>
-        action({
-          ...object,
-          [value]: e.target.value,
-        })
-      }
+      onChange={(event) => {
+        const raw = event.target.value;
+        const nextValue =
+          type === "number" ? (raw === "" ? "" : Number(raw)) : raw;
+
+        // El setter funcional evita escribir sobre una copia antigua del store.
+        action((previous) => ({ ...previous, [value]: nextValue }));
+      }}
     />
   );
 }
 
-export function SwitchStore({ name, object, title, funcion }) {
+export function SwitchStore({ name, title, funcion }) {
   return (
     <Switch
       id={`switch-${title}`}
-      checked={name || false}
-      onCheckedChange={() => {
-        funcion({
-          ...object,
-          [title]: !name,
-        });
-      }}
+      checked={name === true}
+      onCheckedChange={(checked) =>
+        funcion((previous) => ({ ...previous, [title]: checked === true }))
+      }
     />
   );
 }
@@ -64,6 +66,7 @@ export function SelectStore({
   className = "",
 }) {
   const [openCategory, setOpenCategory] = useState(false);
+
   return (
     <Popover open={openCategory} onOpenChange={setOpenCategory}>
       <PopoverTrigger asChild>
@@ -92,17 +95,17 @@ export function SelectStore({
           <CommandList>
             <CommandEmpty>Sin resultados.</CommandEmpty>
             <CommandGroup>
-              {array?.map((obj, ind) => {
-                // value para BUSCAR/mostrar en cmdk = texto legible (show)
-                // selectValue = lo que realmente se guarda (value)
-                const label = typeof obj === "object" ? obj[show] : obj;
-                const selectValue = typeof obj === "object" ? obj[value] : obj;
+              {array?.map((item, index) => {
+                const label = typeof item === "object" ? item[show] : item;
+                const selectedValue =
+                  typeof item === "object" ? item[value] : item;
+
                 return (
                   <CommandItem
-                    key={ind}
-                    value={label}
+                    key={`${String(selectedValue)}-${index}`}
+                    value={String(label ?? "")}
                     onSelect={() => {
-                      onSelectChange(selectValue);
+                      onSelectChange(selectedValue);
                       setOpenCategory(false);
                     }}
                   >

@@ -1,17 +1,17 @@
+/* Basado en los tokens del tema (claro/oscuro) en lugar de colores fijos */
 .inputClass {
-  background-color: white !important;
+  background-color: var(--background) !important;
   width: 100% !important;
-  color: #1e2939 !important;
-  border: none !important;
-  border: 1px solid #e5e7eb !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--border) !important;
 }
+
 .ButtonClass {
-  background-color: white !important;
-  border: none !important;
-  border-bottom: 1px solid #e5e7eb !important;
-  border-top: 1px solid #e5e7eb !important;
-  border-left: 1px solid #e5e7eb !important;
+  background-color: var(--background) !important;
+  border: 1px solid var(--border) !important;
+  border-right: none !important;
 }
+
 .dropdownClass {
-  color: #364153 !important;
+  color: var(--muted-foreground) !important;
 }

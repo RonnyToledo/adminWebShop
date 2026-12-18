@@ -1,43 +1,52 @@
-import React, { useCallback } from "react";
+"use client";
+
+import React, { useCallback, useId, useState } from "react";
 import { DndContext, useDroppable } from "@dnd-kit/core";
 import { toast } from "sonner";
+import { CloudUpload } from "lucide-react";
 
 const MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024;
 
-function selectImage(files, setImageNew) {
-  const file = files[0];
-  if (!file) return;
+function validateImage(file) {
+  if (!file) return false;
   if (!file.type.startsWith("image/")) {
     toast.error("Selecciona un archivo de imagen válido.");
-    return;
+    return false;
   }
   if (file.size > MAX_IMAGE_SIZE_BYTES) {
     toast.error("La imagen debe pesar 10 MB o menos.");
-    return;
+    return false;
   }
-  setImageNew(file);
+  return true;
+}
+
+function selectImage(files, setImageNew) {
+  const file = files[0];
+  if (validateImage(file)) setImageNew(file);
 }
 
 // ─── Zona de drop interna ─────────────────────────────────────────────────────
 function DroppableZone({ children, onFileDrop }) {
   const { setNodeRef } = useDroppable({ id: "image-dropzone" });
+  const [dragging, setDragging] = useState(false);
 
   return (
     <div
       ref={setNodeRef}
-      className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-slate-300 border-dashed rounded-md"
-      style={{
-        border: "2px dashed #ccc",
-        padding: "20px",
-        textAlign: "center",
-        cursor: "pointer",
-      }}
+      className={`rounded-xl border-2 border-dashed px-6 py-5 text-center transition-colors ${
+        dragging
+          ? "border-primary bg-primary/5"
+          : "border-border bg-muted/30 hover:bg-muted/50"
+      }`}
       onDrop={(e) => {
         e.preventDefault();
+        setDragging(false);
         const files = Array.from(e.dataTransfer.files);
         if (files.length) onFileDrop(files);
       }}
       onDragOver={(e) => e.preventDefault()}
+      onDragEnter={() => setDragging(true)}
+      onDragLeave={() => setDragging(false)}
     >
       {children}
     </div>
@@ -46,67 +55,46 @@ function DroppableZone({ children, onFileDrop }) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function ImageUploadDrag({ setImageNew }) {
+  const inputId = useId();
+
   const handleDrop = useCallback(
-    (acceptedFiles) => {
-      selectImage(acceptedFiles, setImageNew);
-    },
+    (acceptedFiles) => selectImage(acceptedFiles, setImageNew),
     [setImageNew],
   );
 
   return (
     <DndContext>
       <DroppableZone onFileDrop={handleDrop}>
-        <div className="space-y-1 text-center">
-          <CloudUploadIcon className="mx-auto h-12 w-12 text-slate-400" />
-          <div className="flex flex-col text-sm text-slate-600 dark:text-slate-400">
+        <div className="space-y-1.5">
+          <span className="mx-auto flex size-10 items-center justify-center rounded-full border border-border bg-background text-muted-foreground">
+            <CloudUpload size={18} strokeWidth={1.5} />
+          </span>
+          <div className="flex flex-col text-sm text-muted-foreground">
             <label
-              className="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500"
-              htmlFor="images"
+              htmlFor={inputId}
+              className="cursor-pointer font-medium text-primary hover:underline focus-within:ring-2 focus-within:ring-ring"
             >
-              <span>Subir archivos</span>
+              <span>Subir archivo</span>
               <input
                 className="sr-only"
-                id="images"
+                id={inputId}
                 name="images"
                 type="file"
+                accept="image/*"
                 onChange={(e) => {
                   selectImage(Array.from(e.target.files ?? []), setImageNew);
                   e.target.value = "";
                 }}
-                accept="image/*"
-                style={{ display: "none" }}
               />
             </label>
-            <p className="pl-1">o arrastrar y soltar</p>
+            <p>o arrastrar y soltar</p>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            PNG, JPG, GIF hasta 10MB
+          <p className="text-[11px] text-muted-foreground">
+            PNG, JPG, GIF hasta 10 MB · Opcional
           </p>
-          <p className="text-xs text-muted-foreground mt-1">*Opcional</p>
         </div>
       </DroppableZone>
     </DndContext>
-  );
-}
-
-function CloudUploadIcon(props) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-      <path d="M12 12v9" />
-      <path d="m16 16-4-4-4 4" />
-    </svg>
   );
 }
 
@@ -133,15 +121,7 @@ export function ImageUploadWithProps({ setImageNew, campo, children }) {
   const handleDrop = useCallback(
     (acceptedFiles) => {
       const file = acceptedFiles[0];
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        toast.error("Selecciona un archivo de imagen válido.");
-        return;
-      }
-      if (file.size > MAX_IMAGE_SIZE_BYTES) {
-        toast.error("La imagen debe pesar 10 MB o menos.");
-        return;
-      }
+      if (!validateImage(file)) return;
       setImageNew((prev) => ({ ...prev, [campo]: file }));
     },
     [setImageNew, campo],

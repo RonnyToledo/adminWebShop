@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva } from "class-variance-authority";
+import { isValidElement } from "react";
 import { cn } from "cn"
 import { asChildProps } from "@/lib/asChild"
 
@@ -48,11 +49,19 @@ function Button({
   children,
   ...props
 }) {
+  const renderProps = asChildProps({ asChild, children, ...props });
+  // Base UI avisa (y pierde semántica) cuando `render` sustituye el <button>
+  // por otro elemento, como un enlace. Indicamos explícitamente el caso.
+  const isNativeButton =
+    !renderProps.render ||
+    (isValidElement(renderProps.render) && renderProps.render.type === "button");
+
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
-      {...asChildProps({ asChild, children, ...props })}
+      nativeButton={isNativeButton}
+      {...renderProps}
     />
   )
 }

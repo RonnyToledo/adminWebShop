@@ -6,13 +6,6 @@ import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import {
   Trash2,
   Plus,
   MapPin,
@@ -55,9 +48,29 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { FromData } from "@/components/globalFunction/fromData";
+import { STORE_SECTION_FIELDS } from "@/lib/store-section-contract";
+
+// ─── Tarjeta de estadística ───────────────────────────────────────────────────
+function Stat({ label, value, icon: Icon }) {
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-border bg-secondary/30 p-4">
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+          {label}
+        </p>
+        <p className="mt-1 text-2xl font-medium tabular-nums text-foreground">
+          {value}
+        </p>
+      </div>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+        <Icon className="size-4" />
+      </span>
+    </div>
+  );
+}
 
 // ─── Item sortable de zona ────────────────────────────────────────────────────
-function SortableZoneItem({ zone, index, onDelete }) {
+function SortableZoneItem({ zone, onDelete }) {
   const {
     attributes,
     listeners,
@@ -76,33 +89,32 @@ function SortableZoneItem({ zone, index, onDelete }) {
     <div
       ref={setNodeRef}
       style={style}
-      className={`flex items-center justify-between p-4 border rounded-xl hover:bg-muted/40 transition-colors ${
-        isDragging ? "opacity-60 shadow-md bg-muted" : ""
+      className={`flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-3 transition-colors hover:border-primary/30 ${
+        isDragging ? "opacity-60 shadow-md" : ""
       }`}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         <div
           {...attributes}
           {...listeners}
-          className="text-muted-foreground hover:text-foreground cursor-grab active:cursor-grabbing"
+          className="cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing"
+          aria-label={`Reordenar ${zone.lugar}`}
         >
           <GripVertical className="h-4 w-4" />
         </div>
-        <div className="flex items-center justify-center w-9 h-9 rounded-full bg-primary/10 shrink-0">
-          <MapPin className="h-4 w-4 text-primary" />
-        </div>
-        <div>
-          <p className="font-medium text-sm text-foreground">{zone.lugar}</p>
-          <p className="text-xs text-muted-foreground">
-            {zone.precio === 0
-              ? "Entrega gratuita"
-              : `${Number(zone.precio).toFixed(2)} CUP`}
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground">
+          <MapPin className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium text-foreground">
+            {zone.lugar}
           </p>
+          <p className="text-xs text-muted-foreground">Zona de entrega</p>
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
-        <span className={`text-sm font-semibold text-foreground`}>
+      <div className="flex shrink-0 items-center gap-2">
+        <span className="text-sm font-medium tabular-nums text-foreground">
           {zone.precio === 0
             ? "Gratis"
             : `${Number(zone.precio).toLocaleString("es-CU")} CUP`}
@@ -112,7 +124,8 @@ function SortableZoneItem({ zone, index, onDelete }) {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              aria-label={`Eliminar ${zone.lugar}`}
+              className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             >
               <Trash2 className="h-4 w-4" />
             </Button>
@@ -129,7 +142,7 @@ function SortableZoneItem({ zone, index, onDelete }) {
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction
                 onClick={() => onDelete(zone.lugar)}
-                className="bg-destructive hover:bg-destructive/90"
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               >
                 Eliminar
               </AlertDialogAction>
@@ -144,7 +157,18 @@ function SortableZoneItem({ zone, index, onDelete }) {
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function Domicilios({ ThemeContext, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
-  const [deliveryZones, setDeliveryZones] = useState([]);
+  const [baselineZones, setBaselineZones] = useState(
+    () => initialData?.store?.envios ?? [],
+  );
+  const [deliveryZones, setDeliveryZones] = useState(() => {
+    const zones = Array.isArray(initialData?.store?.envios)
+      ? initialData.store.envios
+      : [];
+    return zones.map((zone) => ({
+      lugar: String(zone?.lugar ?? ""),
+      precio: Number(zone?.precio ?? 0),
+    }));
+  });
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [formData, setFormData] = useState({ lugar: "", precio: "" });
 
@@ -155,15 +179,20 @@ export default function Domicilios({ ThemeContext, initialData }) {
       ...initialData,
       store: { ...previous.store, ...(initialData.store ?? {}) },
     }));
+    // La carga inicial/revalidación viene del servidor. No sincronizamos desde
+    // webshop.store en cada render: ese objeto puede contener datos de otras
+    // secciones y no debe sobrescribir la edición local de delivery.
+    const zones = Array.isArray(initialData.store?.envios)
+      ? initialData.store.envios
+      : [];
+
+    setDeliveryZones(zones);
+    setBaselineZones(zones);
   }, [initialData, setWebshop]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
-
-  useEffect(() => {
-    setDeliveryZones(webshop?.store?.envios ?? []);
-  }, [webshop.store]);
 
   const precioPromedio =
     deliveryZones.length > 0
@@ -202,7 +231,7 @@ export default function Domicilios({ ThemeContext, initialData }) {
       lugar,
       precio: parseFloat(formData.precio) || 0,
     };
-    setDeliveryZones([...deliveryZones, newZone]);
+    setDeliveryZones((previous) => [...previous, newZone]);
     resetForm();
     setIsAddDialogOpen(false);
   };
@@ -213,23 +242,36 @@ export default function Domicilios({ ThemeContext, initialData }) {
 
   return (
     <FromData
+      section="delivery"
+      fields={STORE_SECTION_FIELDS.delivery}
       ThemeContext={ThemeContext}
-      store={{ ...webshop.store, envios: deliveryZones }}
+      store={{
+        ...webshop.store,
+        envios: deliveryZones,
+      }}
+      baseline={{
+        ...webshop.store,
+        envios: baselineZones,
+      }}
     >
-      <div className="space-y-6 p-4">
+      <div className="mx-auto max-w-5xl space-y-6 p-6">
         {/* Header */}
-        <div className="flex justify-between items-start">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-foreground">
+            <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+              Envíos
+            </p>
+            <h1 className="text-2xl font-normal italic text-foreground">
               Zonas de delivery
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Arrastra para reordenar · El local se activa desde Configuración
             </p>
           </div>
+
           <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-primary hover:bg-primary/90 gap-2">
+              <Button className="gap-2">
                 <Plus className="h-4 w-4" />
                 Agregar zona
               </Button>
@@ -290,99 +332,69 @@ export default function Domicilios({ ThemeContext, initialData }) {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card>
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Total zonas</p>
-                <p className="text-2xl font-bold mt-0.5">
-                  {deliveryZones.length}
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                <MapPin className="h-5 w-5 text-primary" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Precio promedio</p>
-                <p className="text-2xl font-bold mt-0.5">
-                  {precioPromedio.toLocaleString("es-CU", {
-                    maximumFractionDigits: 0,
-                  })}{" "}
-                  CUP
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                <DollarSign className="h-5 w-5 text-foreground" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="p-5 flex items-center justify-between">
-              <div>
-                <p className="text-xs text-muted-foreground">Precio máximo</p>
-                <p className="text-2xl font-bold mt-0.5">
-                  {precioMax.toLocaleString("es-CU")} CUP
-                </p>
-              </div>
-              <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center">
-                <TrendingUp className="h-5 w-5 text-foreground" />
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat
+            label="Total zonas"
+            value={deliveryZones.length}
+            icon={MapPin}
+          />
+          <Stat
+            label="Precio promedio"
+            value={`${precioPromedio.toLocaleString("es-CU", {
+              maximumFractionDigits: 0,
+            })} CUP`}
+            icon={DollarSign}
+          />
+          <Stat
+            label="Precio máximo"
+            value={`${precioMax.toLocaleString("es-CU")} CUP`}
+            icon={TrendingUp}
+          />
         </div>
 
         {/* Lista */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Lista de zonas</CardTitle>
-            <CardDescription>
-              {deliveryZones.length === 0
-                ? "No hay zonas configuradas"
-                : `${deliveryZones.length} zona${deliveryZones.length !== 1 ? "s" : ""} · Arrastra para reordenar`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {deliveryZones.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
-                  <MapPin className="h-6 w-6 text-muted-foreground" />
-                </div>
+        <div className="space-y-2">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+            Lista de zonas
+          </p>
+
+          {deliveryZones.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-4 py-16">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary">
+                <MapPin size={22} className="text-muted-foreground" />
+              </div>
+              <div className="text-center">
                 <p className="font-medium text-foreground">
                   Sin zonas configuradas
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Agrega tu primera zona para comenzar
                 </p>
               </div>
-            ) : (
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                onDragEnd={handleDragEnd}
+            </div>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext
+                items={deliveryZones.map((z) => z.lugar)}
+                strategy={verticalListSortingStrategy}
               >
-                <SortableContext
-                  items={deliveryZones.map((z) => z.lugar)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <div className="space-y-2">
-                    {deliveryZones.map((zone, index) => (
-                      <SortableZoneItem
-                        key={zone.lugar}
-                        zone={zone}
-                        index={index}
-                        onDelete={handleDeleteZone}
-                      />
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-            )}
-          </CardContent>
-        </Card>
+                <div className="space-y-2">
+                  {deliveryZones.map((zone) => (
+                    <SortableZoneItem
+                      key={zone.lugar}
+                      zone={zone}
+                      onDelete={handleDeleteZone}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+          )}
+        </div>
       </div>
     </FromData>
   );

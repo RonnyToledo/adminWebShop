@@ -5,7 +5,6 @@ import { fetchStoreData, fetchStoreShellData } from "@/lib/supabaseApi";
 import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
-import { hasElevatedStoreRole } from "@/lib/permissions";
 import { BannerAdmin } from "../utils/image";
 import { parseJsonValue } from "@/lib/schema-compat";
 import ErrorReporter from "@/components/monitoring/ErrorReporter";
@@ -29,14 +28,17 @@ const LIGHT_ROUTES = [
   "/updatePassword",
   "/conditions-of-service",
   "/teams-of-service",
+  "/mi-opinion",
 ];
 
 const ROUTE_DATA_MIGRATED = [
   "/category",
   "/products",
   "/orders",
+  "/reviews",
   "/codeDiscount",
   "/blog",
+  "/events",
   "/analytics",
   "/configuracion",
   "/theme",
@@ -73,6 +75,21 @@ const ROUTE_METADATA = [
     description: "Edita una publicación del blog de tu tienda.",
   },
   {
+    route: "/events/new",
+    title: "Crear evento",
+    description: "Crea y planifica un evento para tu tienda.",
+  },
+  {
+    route: "/events/",
+    title: "Editar evento",
+    description: "Edita la fecha, el lugar y la portada de un evento.",
+  },
+  {
+    route: "/events",
+    title: "Eventos",
+    description: "Crea y planifica los eventos de tu tienda.",
+  },
+  {
     route: "/category/",
     title: "Editar categoría",
     description: "Consulta y edita la información de una categoría.",
@@ -101,6 +118,12 @@ const ROUTE_METADATA = [
     route: "/orders",
     title: "Pedidos",
     description: "Consulta y administra los pedidos de tu tienda.",
+  },
+  {
+    route: "/reviews",
+    title: "Opiniones",
+    description:
+      "Modera las opiniones de tienda y producto, y responde a tus clientes.",
   },
   {
     route: "/codeDiscount",
@@ -172,6 +195,11 @@ const ROUTE_METADATA = [
     route: "/rouai-guide",
     title: "RouAI Guide",
     description: "Recibe orientación contextual para utilizar RouAdmin.",
+  },
+  {
+    route: "/mi-opinion",
+    title: "Mi opinión sobre RouMenu",
+    description: "Consulta y administra tu opinión personal sobre RouMenu.",
   },
   {
     route: "/welcome",
@@ -256,6 +284,18 @@ export default async function AdminLayout({ children }) {
   }
 
   let data = null;
+  if (userId && pathname === "/mi-opinion") {
+    const metadata = userData.user?.user_metadata ?? {};
+    data = {
+      user: {
+        id: userId,
+        email: userData.email,
+        name: metadata.name ?? metadata.full_name ?? null,
+        image: metadata.avatar_url ?? null,
+      },
+    };
+  }
+
   if (userId && shouldLoadLayoutData(pathname)) {
     data = ROUTE_DATA_MIGRATED.some((route) => matchesRoute(pathname, route))
       ? await initializeData(userId)
@@ -264,14 +304,10 @@ export default async function AdminLayout({ children }) {
         });
 
     if (data?.store_access_resolved) {
-      // Onboarding completado = rol global elevado O rol de tienda con control
-      // (owner/admin/manager) vía store_members o Sitios.Editor legacy. La
-      // función create_sitio no siempre eleva public.user.role; store_role es
-      // la señal fiable de "ya tiene tienda".
-      const globalAccess =
-        Boolean(data.user?.role) && data.user.role !== "user";
-      const hasControl = hasElevatedStoreRole(data.store_role);
-      if (!globalAccess && !hasControl) {
+      // El onboarding termina cuando el usuario tiene al menos un contexto de
+      // acceso habilitado (propiedad o membresía activa). No se usa el rol
+      // global ni se exige un rol de control: los miembros también trabajan.
+      if (data.has_store_access === false) {
         redirect("/welcome");
       }
     }
@@ -327,6 +363,10 @@ async function initializeData(userId) {
         user: data?.user ?? null,
         store: null,
         store_role: null,
+        has_store_access: false,
+        available_store_contexts: data?.available_store_contexts ?? [],
+        selected_store_context: null,
+        needs_store_selection: false,
         store_access_resolved: true,
       };
     }
@@ -334,7 +374,14 @@ async function initializeData(userId) {
     return {
       user: data.user,
       store: data.store,
-      store_role: data.store_role ?? "owner",
+      store_role: data.store_role ?? null,
+      is_store_owner: data.is_store_owner === true,
+      has_store_access: true,
+      available_store_contexts: data.available_store_contexts ?? [],
+      selected_store_context: data.selected_store_context ?? null,
+      needs_store_selection: data.needs_store_selection === true,
+      access_source: data.access_source ?? null,
+      store_active: data.store_active ?? null,
       store_access_resolved: true,
     };
   } catch (error) {
@@ -365,6 +412,10 @@ async function initializeFullData(userId, options = {}) {
         user: data?.user ?? null,
         store: null,
         store_role: null,
+        has_store_access: false,
+        available_store_contexts: data?.available_store_contexts ?? [],
+        selected_store_context: null,
+        needs_store_selection: false,
         store_access_resolved: true,
       };
     }
@@ -404,7 +455,14 @@ async function initializeFullData(userId, options = {}) {
       })),
       events: [...(data.orders ?? store.Events ?? [])],
       code: store.codeDiscount ?? [],
-      store_role: data.store_role ?? "owner",
+      store_role: data.store_role ?? null,
+      is_store_owner: data.is_store_owner === true,
+      has_store_access: true,
+      available_store_contexts: data.available_store_contexts ?? [],
+      selected_store_context: data.selected_store_context ?? null,
+      needs_store_selection: data.needs_store_selection === true,
+      access_source: data.access_source ?? null,
+      store_active: data.store_active ?? null,
       store_access_resolved: true,
     };
   } catch (error) {

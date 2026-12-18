@@ -22,66 +22,74 @@ export function FeatureCard({
   return (
     <Card
       className={cn(
-        "relative overflow-hidden transition-all duration-300 hover:border-primary/40 group",
-        variant === "highlight" &&
-          "border-primary/30 bg-gradient-to-br from-card to-primary/5",
+        "group relative gap-0 overflow-hidden rounded-xl border-border p-0 shadow-none transition-colors duration-200 hover:border-primary/30",
+        variant === "highlight" && "border-primary/30 bg-primary/5",
         variant === "success" && "border-success/30",
         className,
       )}
     >
       {completed && (
-        <div className="absolute top-3 right-3 z-10">
-          <CheckCircle2 className="w-5 h-5 text-success" />
+        <span
+          className="absolute right-3 top-3 z-10"
+          role="img"
+          aria-label="Completado"
+        >
+          <CheckCircle2 className="size-5 text-success" aria-hidden="true" />
+        </span>
+      )}
+
+      {image && (
+        <div className="relative h-32 w-full overflow-hidden bg-secondary">
+          <Image
+            src={image}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 33vw, 100vw"
+            className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+          />
         </div>
       )}
 
       <div className="p-5">
-        {/* Header with icon or badge */}
-        <div className="flex items-start justify-between mb-4">
-          {icon && (
-            <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10">
-              {icon}
-            </div>
-          )}
-          {badge && (
-            <span className="px-2.5 py-1 text-xs font-medium bg-primary/20 text-primary rounded-full">
-              {badge}
-            </span>
-          )}
-        </div>
-
-        {/* Image */}
-        {image && (
-          <div className="relative w-full h-32 mb-4 rounded-lg overflow-hidden bg-secondary">
-            <Image
-              src={image}
-              alt={title}
-              fill
-              sizes="100%"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-            />
+        {(icon || badge) && (
+          <div className="mb-4 flex items-start justify-between gap-3">
+            {icon ? (
+              <div className="flex size-9 items-center justify-center rounded-lg bg-muted text-primary">
+                {icon}
+              </div>
+            ) : (
+              <span />
+            )}
+            {badge && (
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">
+                {badge}
+              </span>
+            )}
           </div>
         )}
 
-        {/* Content */}
-        <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
+        <h3 className="text-base font-semibold tracking-[-0.01em] text-foreground">
+          {title}
+        </h3>
         {description && (
-          <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}
 
-        {/* Action */}
         {actionLabel && actionHref && (
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="group/btn p-0 h-auto text-primary hover:text-primary hover:bg-transparent"
+            className="group/btn mt-4 h-auto p-0 text-primary hover:bg-transparent hover:text-primary/80"
           >
             <Link href={actionHref}>
               {actionLabel}
-              <ArrowRight className="w-4 h-4 ml-1 transition-transform group-hover/btn:translate-x-1" />
+              <ArrowRight
+                className="ml-1 size-4 transition-transform group-hover/btn:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </Link>
           </Button>
         )}

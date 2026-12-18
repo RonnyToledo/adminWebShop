@@ -20,7 +20,7 @@ export function SectionCard({
   const contentId = useId();
 
   return (
-    <div className="rounded-xl border border-border bg-card transition-shadow hover:shadow-sm">
+    <div className="rounded-xl border border-border bg-card shadow-none">
       <button
         type="button"
         onClick={() => setInternalOpen((v) => !v)}
@@ -36,7 +36,7 @@ export function SectionCard({
               : "bg-secondary text-foreground",
           )}
         >
-          <Icon size={15} />
+          <Icon size={15} aria-hidden="true" />
         </div>
 
         <div className="flex-1 min-w-0">
@@ -45,7 +45,7 @@ export function SectionCard({
               {title}
             </h3>
             {badge && (
-              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary uppercase tracking-wide">
+              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-md bg-primary/10 text-primary tabular-nums">
                 {badge}
               </span>
             )}
@@ -65,8 +65,9 @@ export function SectionCard({
 
         <ChevronDown
           size={16}
+          aria-hidden="true"
           className={cn(
-            "text-muted-foreground shrink-0 transition-transform duration-200",
+            "text-muted-foreground shrink-0 transition-transform duration-200 motion-reduce:transition-none",
             open && "rotate-180",
           )}
         />

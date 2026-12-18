@@ -764,10 +764,7 @@ async function runAction(access, action, payload) {
           "RouAI Guide price/stock update failed:",
           variantUpdateError,
         );
-        throw actionError(
-          "No se pudo actualizar precio/inventario.",
-          500,
-        );
+        throw actionError("No se pudo actualizar precio/inventario.", 500);
       }
     }
 
@@ -877,16 +874,16 @@ async function runAction(access, action, payload) {
     if (uploadedStoreImages.length > 0) {
       const { data: colorSettings } = await supabase
         .from("stores")
-        .select("color,colorAutomatic")
+        .select("color,color_automatic")
         .eq("id_uuid", store.UUID)
         .maybeSingle();
 
-      if (colorSettings?.colorAutomatic) {
+      if (colorSettings?.color_automatic) {
         const accentColor = await resolveStoreAccentColor({
           urlPoster: updates.urlPoster ?? store.urlPoster,
           banner: updates.banner ?? store.banner,
           color: colorSettings.color,
-          colorAutomatic: true,
+          color_automatic: true,
         });
         if (accentColor) updates.color = accentColor;
       }

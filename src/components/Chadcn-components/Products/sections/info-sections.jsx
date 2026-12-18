@@ -44,7 +44,7 @@ const PRESETS = [
   { label: "Recomendaciones", icon: "Star" },
   { label: "Advertencias", icon: "AlertTriangle" },
   { label: "Contenido del paquete", icon: "Package" },
-  { label: "Tiempo de preparacion", icon: "Clock" },
+  { label: "Tiempo de preparación", icon: "Clock" },
 ];
 
 const DEFAULT_DESCRIPTION = {
@@ -71,7 +71,7 @@ function normalize(sections) {
 
 function IconFor({ name, size = 14 }) {
   const Comp = ICONS[name] ?? Info;
-  return <Comp size={size} />;
+  return <Comp size={size} aria-hidden="true" />;
 }
 
 export function InfoSectionsEditor({ sections, onChange }) {
@@ -122,6 +122,7 @@ export function InfoSectionsEditor({ sections, onChange }) {
               <button
                 type="button"
                 onClick={() => setOpenId(isOpen ? null : section.id)}
+                aria-expanded={isOpen}
                 className="flex-1 flex items-center gap-2.5 -mx-3 px-3"
               >
                 <span
@@ -140,7 +141,7 @@ export function InfoSectionsEditor({ sections, onChange }) {
                       {section.label}
                     </span>
                     {isLocked && (
-                      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">
+                      <span className="text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                         requerida
                       </span>
                     )}
@@ -154,6 +155,7 @@ export function InfoSectionsEditor({ sections, onChange }) {
                 </div>
                 <ChevronDown
                   size={13}
+                  aria-hidden="true"
                   className={cn(
                     "text-muted-foreground shrink-0 transition-transform",
                     isOpen && "rotate-180",
@@ -170,7 +172,7 @@ export function InfoSectionsEditor({ sections, onChange }) {
                   className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                   aria-label={`Eliminar ${section.label}`}
                 >
-                  <Trash2 size={11} />
+                  <Trash2 size={11} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -204,7 +206,7 @@ export function InfoSectionsEditor({ sections, onChange }) {
                     }
                     placeholder={
                       isLocked
-                        ? "Escribí una descripción atractiva del producto..."
+                        ? "Escribe una descripción atractiva del producto..."
                         : `Contenido de "${section.label}"...`
                     }
                     rows={4}
@@ -225,13 +227,13 @@ export function InfoSectionsEditor({ sections, onChange }) {
               type="button"
               className="w-full flex items-center justify-center gap-1.5 px-3 h-10 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 hover:bg-accent/30 transition-colors"
             >
-              <Plus size={13} />
+              <Plus size={13} aria-hidden="true" />
               Agregar sección
             </button>
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="w-[var(--radix-popover-trigger-width)] p-0 rounded-xl"
+            className="w-(--radix-popover-trigger-width) p-0 rounded-xl"
           >
             <div className="overflow-hidden">
               {availablePresets.map((p) => (

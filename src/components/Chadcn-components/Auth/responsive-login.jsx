@@ -62,7 +62,6 @@ export default function ResponsiveLogin({ user }) {
   const [loading, setLoading] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [loadingCharge] = useState(false);
-  const [authFeedback, setAuthFeedback] = useState(null);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
 
@@ -82,10 +81,8 @@ export default function ResponsiveLogin({ user }) {
 
   useEffect(() => {
     if (searchParams.get("error") === "oauth") {
-      setAuthFeedback({
-        code: "OAUTH_ERROR",
-        message:
-          "No se pudo completar el acceso con Google. Inténtalo de nuevo.",
+      toast.error("No se pudo completar el acceso con Google", {
+        description: "Inténtalo de nuevo.",
       });
     }
   }, [searchParams]);
@@ -102,7 +99,6 @@ export default function ResponsiveLogin({ user }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setAuthFeedback(null);
     try {
       const data = await authService.signIn(email.trim().toLowerCase(), password);
       if (!data.session || !data.user) {
@@ -149,12 +145,30 @@ export default function ResponsiveLogin({ user }) {
         OAUTH_ERROR:
           "No se pudo completar el acceso con Google. Inténtalo de nuevo.",
       };
-      setAuthFeedback({
-        code: err?.code || "BAD_CREDENTIALS",
-        message:
-          messages[err?.code] ||
-          "El correo o la contraseña no son correctos.",
-      });
+      const code = err?.code || "BAD_CREDENTIALS";
+      toast.error(
+        code === "EMAIL_NOT_CONFIRMED"
+          ? "Correo sin confirmar"
+          : "No se pudo iniciar sesión",
+        {
+          description:
+            messages[code] || "El correo o la contraseña no son correctos.",
+          ...(code === "EMAIL_NOT_CONFIRMED"
+            ? {
+                action: {
+                  label:
+                    resendCooldown > 0
+                      ? `Reenviar en ${resendCooldown}s`
+                      : "Reenviar correo",
+                  onClick: () => {
+                    if (resending || resendCooldown > 0) return;
+                    handleResendConfirmation();
+                  },
+                },
+              }
+            : {}),
+        },
+      );
     } finally {
       setLoading(false);
     }
@@ -163,9 +177,8 @@ export default function ResponsiveLogin({ user }) {
   const handleResendConfirmation = async () => {
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
-      setAuthFeedback({
-        code: "EMAIL_NOT_CONFIRMED",
-        message: "Escribe un correo válido para solicitar la confirmación.",
+      toast.error("Correo inválido", {
+        description: "Escribe un correo válido para solicitar la confirmación.",
       });
       return;
     }
@@ -173,15 +186,13 @@ export default function ResponsiveLogin({ user }) {
     const nextPath = getLoginContinuation(searchParams, null, "/welcome");
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setAuthFeedback({
-        code: "AUTH_TEMPORARY_ERROR",
-        message: "No se pudo conectar con el servicio de autenticación.",
+      toast.error("No se pudo conectar con el servicio de autenticación", {
+        description: "No se pudo conectar con el servicio de autenticación.",
       });
       return;
     }
 
     setResending(true);
-    setAuthFeedback(null);
     try {
       const { error } = await supabase.auth.resend({
         type: "signup",
@@ -195,9 +206,8 @@ export default function ResponsiveLogin({ user }) {
         },
       });
       if (error) throw error;
-      setAuthFeedback({
-        code: "RESEND_SENT",
-        message:
+      toast.success("Enlace reenviado", {
+        description:
           "Si hay una cuenta pendiente para este correo, enviaremos un nuevo enlace. Revisa también spam.",
       });
       setResendCooldown(45);
@@ -206,9 +216,8 @@ export default function ResponsiveLogin({ user }) {
         "No se pudo reenviar la confirmación:",
         error?.message || "Unknown error",
       );
-      setAuthFeedback({
-        code: "RESEND_ERROR",
-        message:
+      toast.error("No se pudo reenviar el enlace", {
+        description:
           "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
       });
     } finally {
@@ -236,6 +245,7 @@ export default function ResponsiveLogin({ user }) {
       greeting={isAddMode ? "Añadir otra cuenta" : "Bienvenido de vuelta,"}
       title="Iniciar sesión"
       caption={storeName}
+      showTestimonials
     >
       <form method="post" onSubmit={handleSubmit} className="space-y-5">
         <UnderlineField
@@ -321,33 +331,6 @@ export default function ResponsiveLogin({ user }) {
             ¿Olvidaste tu contraseña?
           </Link>
         </div>
-
-        {authFeedback && (
-          <div
-            role={authFeedback.code === "RESEND_SENT" ? "status" : "alert"}
-            className={`space-y-3 rounded-xl p-3 text-sm leading-5 ${
-              authFeedback.code === "RESEND_SENT"
-                ? "bg-emerald-500/10 text-emerald-800"
-                : "bg-destructive/10 text-destructive"
-            }`}
-          >
-            <p>{authFeedback.message}</p>
-            {authFeedback.code === "EMAIL_NOT_CONFIRMED" && (
-              <button
-                type="button"
-                onClick={handleResendConfirmation}
-                disabled={resending || resendCooldown > 0}
-                className="font-semibold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {resending
-                  ? "Solicitando enlace…"
-                  : resendCooldown > 0
-                    ? `Reenviar en ${resendCooldown}s`
-                    : "Reenviar correo de verificación"}
-              </button>
-            )}
-          </div>
-        )}
 
         {/* Submit */}
         <motion.button

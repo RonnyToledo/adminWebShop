@@ -255,6 +255,8 @@ function safeHref(href) {
     "/category",
     "/blog",
     "/blog/new",
+    "/events",
+    "/events/new",
     "/orders",
     "/ventas",
     "/analytics",
@@ -272,6 +274,7 @@ function safeHref(href) {
   if (knownRoutes.has(path)) return href;
   return /^\/(products|category)\/[^/]+$/.test(path) ||
     /^\/blog\/[^/]+\/edit$/.test(path) ||
+    /^\/events\/[^/]+\/edit$/.test(path) ||
     /^\/orders\/[^/]+$/.test(path)
     ? href
     : null;
@@ -1376,8 +1379,10 @@ export default function RouAIGuide({
         aria-label="Chats"
       >
         <div className="flex items-center justify-between px-2 pb-2 pt-1">
-          <h2 className="text-xs font-semibold text-muted-foreground">Chats</h2>
-          <Badge variant="secondary" className="text-[11px]">
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            Chats
+          </h2>
+          <Badge variant="secondary" className="text-[11px] tabular-nums">
             {conversations.length}/50
           </Badge>
         </div>
@@ -1398,7 +1403,7 @@ export default function RouAIGuide({
                 key={conversation.id}
                 className={`group flex items-center gap-1 rounded-xl ${
                   conversation.id === activeConversationId
-                    ? "bg-primary/10 text-primary"
+                    ? "bg-slate-800 text-white"
                     : "text-foreground hover:bg-muted"
                 }`}
               >
@@ -1422,7 +1427,13 @@ export default function RouAIGuide({
                     <span className="block truncate text-xs font-medium">
                       {conversation.title}
                     </span>
-                    <span className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span
+                      className={`mt-1 flex items-center gap-1 text-[11px] tabular-nums ${
+                        conversation.id === activeConversationId
+                          ? "text-white/70"
+                          : "text-muted-foreground"
+                      }`}
+                    >
                       <Clock3 aria-hidden="true" size={10} />
                       {new Date(conversation.updated_at).toLocaleDateString(
                         "es",
@@ -1438,7 +1449,11 @@ export default function RouAIGuide({
                   title="Eliminar chat"
                   disabled={isSending}
                   onClick={() => setChatToDelete(conversation)}
-                  className="mr-1 size-8 text-muted-foreground opacity-100 hover:bg-destructive/10 hover:text-destructive md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                  className={`mr-1 size-8 opacity-100 hover:bg-destructive/10 hover:text-destructive ${
+                    conversation.id === activeConversationId
+                      ? "text-white/70"
+                      : "text-muted-foreground"
+                  } md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100`}
                 >
                   <Trash2 aria-hidden="true" size={13} />
                 </Button>
@@ -1477,7 +1492,7 @@ export default function RouAIGuide({
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 w-full overflow-hidden bg-background">
       {/* Escritorio */}
-      <aside className="hidden w-48 shrink-0 flex-col border-r bg-muted/30 md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-muted/30 md:flex">
         {historyPanel}
       </aside>
 

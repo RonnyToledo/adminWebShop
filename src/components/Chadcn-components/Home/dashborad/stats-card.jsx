@@ -12,29 +12,45 @@ export function StatsCard({
   icon,
   className,
 }) {
-  const isPositive = change && change > 0;
-  const isNegative = change && change < 0;
+  const isPositive = typeof change === "number" && change > 0;
+  const isNegative = typeof change === "number" && change < 0;
+  const hasChange = change !== undefined && change !== null;
 
   return (
     <Card
       className={cn(
-        "p-5 transition-all duration-300 hover:border-primary/40",
+        "gap-0 rounded-xl border-border p-5 shadow-none transition-colors duration-200 hover:border-primary/30",
         className,
       )}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground mb-1">{title}</p>
-          <p className="text-2xl font-bold text-foreground">{value}</p>
-          {change !== undefined && (
-            <div className="flex items-center gap-1 mt-2">
-              {isPositive && <TrendingUp className="w-3 h-3 text-success" />}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            {title}
+          </p>
+          <p
+            className="mt-1 wrap-break-word text-2xl font-semibold tabular-nums leading-tight tracking-[-0.01em] text-foreground"
+            title={String(value)}
+          >
+            {value}
+          </p>
+          {hasChange && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {isPositive && (
+                <TrendingUp
+                  className="size-3 text-success"
+                  aria-hidden="true"
+                />
+              )}
               {isNegative && (
-                <TrendingDown className="w-3 h-3 text-destructive" />
+                <TrendingDown
+                  className="size-3 text-destructive"
+                  aria-hidden="true"
+                />
               )}
               <span
                 className={cn(
-                  "text-xs font-medium",
+                  "text-xs font-medium tabular-nums",
                   isPositive && "text-success",
                   isNegative && "text-destructive",
                   !isPositive && !isNegative && "text-muted-foreground",
@@ -52,7 +68,7 @@ export function StatsCard({
           )}
         </div>
         {icon && (
-          <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-primary/10">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
             {icon}
           </div>
         )}

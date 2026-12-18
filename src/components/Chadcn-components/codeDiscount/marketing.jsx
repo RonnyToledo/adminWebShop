@@ -144,8 +144,18 @@ export function Marketing({ ThemeContext, initialData }) {
     return () => controller.abort();
   }, [webshop?.store?.UUID, webshop?.store?.marketing]);
 
-  const isExpired = (date, diff = 0) =>
-    new Date(date) < new Date().setDate(new Date().getDate() + diff);
+  const expiryOf = (code) => code?.expiresAt ?? code?.expires_at ?? null;
+  const isExpired = (date, diff = 0) => {
+    const time = date ? new Date(date).getTime() : NaN;
+    if (Number.isNaN(time)) return false; // sin fecha válida no se marca expirado
+    return time < new Date().setDate(new Date().getDate() + diff);
+  };
+  const formatExpiry = (date) => {
+    const parsed = date ? new Date(date) : null;
+    return parsed && !Number.isNaN(parsed.getTime())
+      ? parsed.toLocaleDateString("es-ES")
+      : "Sin fecha";
+  };
 
   const handleAddDiscount = async () => {
     if (addDiscountLock.current) return;
@@ -228,10 +238,10 @@ export function Marketing({ ThemeContext, initialData }) {
   };
 
   const activeCount = (discounts || []).filter(
-    (c) => !isExpired(c.expiresAt, 0),
+    (c) => !isExpired(expiryOf(c), 0),
   ).length;
   const expiringCount = (discounts || []).filter((c) =>
-    isExpired(c.expiresAt, 7),
+    isExpired(expiryOf(c), 7),
   ).length;
   const canSendCampaign = ["owner", "admin"].includes(webshop?.store_role);
   const audienceCount =
@@ -542,8 +552,9 @@ export function Marketing({ ThemeContext, initialData }) {
           ))}
         </div>
 
-        <Card id="email-campaign" className="scroll-mt-20">
-          <CardHeader>
+        <PlanGuard feature="transactional_email">
+          <Card id="email-campaign" className="scroll-mt-20">
+            <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Mail size={17} />
               Correo a clientes
@@ -722,7 +733,8 @@ export function Marketing({ ThemeContext, initialData }) {
               </button>
             </form>
           </CardContent>
-        </Card>
+          </Card>
+        </PlanGuard>
 
         {/* Buscador */}
         <div className="relative max-w-xs">
@@ -779,13 +791,13 @@ export function Marketing({ ThemeContext, initialData }) {
                     <TableCell className="text-sm">{code.discount}%</TableCell>
                     <TableCell>
                       <span
-                        className={`text-sm ${isExpired(code.expiresAt, 0) ? "text-destructive" : "text-muted-foreground"}`}
+                        className={`text-sm ${isExpired(expiryOf(code), 0) ? "text-destructive" : "text-muted-foreground"}`}
                       >
-                        {new Date(code.expiresAt).toLocaleDateString("es-ES")}
+                        {formatExpiry(expiryOf(code))}
                       </span>
                     </TableCell>
                     <TableCell>
-                      {isExpired(code.expiresAt, 0) ? (
+                      {isExpired(expiryOf(code), 0) ? (
                         <Badge variant="destructive">Expirado</Badge>
                       ) : (
                         <Badge className="bg-primary/15 text-primary border-0">

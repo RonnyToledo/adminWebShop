@@ -13,6 +13,9 @@ import { mapProduct } from "@/lib/schema-compat";
 
 const FORCE_PRICE_MODES = new Set(["default", "fixed", "disabled"]);
 
+// Máximo de imágenes adicionales por variante (separadas de la imagen principal).
+const MAX_VARIANT_SECONDARY_IMAGES = 3;
+
 /**
  * Calcula y adjunta el color de énfasis de cada variante a partir de su
  * imagen. En creación se recalcula siempre; en edición solo cuando la imagen
@@ -228,6 +231,37 @@ export async function POST(request) {
       variantUrlMap.has(v.id) ? { ...v, image: variantUrlMap.get(v.id) } : v,
     );
 
+    // Subir imágenes adicionales de variantes (secondary_images)
+    const variantSecondaryImageFiles = data.getAll("variantSecondaryImageFiles");
+    const variantSecondaryImageMeta = parseFormJSON(data, "variantSecondaryImageMeta", []);
+    const variantSecondaryFileMap = new Map(
+      variantSecondaryImageFiles.map((f) => [f.name ?? "", f]),
+    );
+    const secondaryUrlMap = new Map(); // variantId -> [urls]
+    // Secuencial para preservar el orden elegido por el usuario en el meta.
+    for (const { variantId, filename } of variantSecondaryImageMeta) {
+      const file = variantSecondaryFileMap.get(filename);
+      if (!file) continue;
+      const res = await UploadNewImage(file);
+      if (!res?.secure_url) continue;
+      if (!secondaryUrlMap.has(variantId)) secondaryUrlMap.set(variantId, []);
+      secondaryUrlMap.get(variantId).push(res.secure_url);
+      uploadedImages.push(res.secure_url);
+    }
+    variants = variants.map((v) => {
+      const urls = secondaryUrlMap.get(v.id);
+      if (!urls || urls.length === 0) return v;
+      const current = Array.isArray(v.secondary_images)
+        ? v.secondary_images.filter((x) => typeof x === "string" && x.trim() !== "")
+        : [];
+      const next = [...current];
+      for (const url of urls) {
+        if (next.length >= MAX_VARIANT_SECONDARY_IMAGES) break;
+        if (!next.includes(url)) next.push(url);
+      }
+      return { ...v, secondary_images: next.slice(0, MAX_VARIANT_SECONDARY_IMAGES) };
+    });
+
     variants = await withVariantColors(variants);
 
     const combosRaw = data.get("combos");
@@ -319,6 +353,9 @@ export async function POST(request) {
         stock: Number(v.stock) || 0,
         image: v.image ?? null,
         color: v.color ?? null,
+        secondary_images: Array.isArray(v.secondary_images)
+          ? v.secondary_images.slice(0, MAX_VARIANT_SECONDARY_IMAGES)
+          : [],
         default_variant: !!v.default_variant,
         force_price: sanitizeForcePrice(v.force_price),
       }));
@@ -327,7 +364,7 @@ export async function POST(request) {
         .from("product_variants")
         .insert(upsertData)
         .select(
-          "id, label, attributes, price, old_price, stock, image, color, default_variant, force_price",
+          "id, label, attributes, price, old_price, stock, image, color, secondary_images, default_variant, force_price",
         );
 
       if (varErr) {
@@ -607,6 +644,9 @@ async function updateProductsInBatches(supabase, products, batchSize = 10) {
             stock: v.stock ?? 0,
             image: v.image ?? null,
             color: v.color ?? null,
+            secondary_images: Array.isArray(v.secondary_images)
+              ? v.secondary_images.slice(0, MAX_VARIANT_SECONDARY_IMAGES)
+              : [],
             default_variant: !!v.default_variant,
             attributes: v.attributes ?? {},
             updated_at: new Date().toISOString(),

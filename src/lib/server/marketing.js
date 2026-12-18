@@ -7,9 +7,22 @@ import {
 } from "@/lib/marketing-policy";
 import { getAdminClient } from "./supabase-admin";
 
-const MARKETING_PLANS = new Set(["basico", "pro", "anual"]);
 const PAGE_SIZE = 1000;
 const USER_BATCH_SIZE = 500;
+
+async function storeHasPlanFeature(supabase, planId, featureKey) {
+  if (!supabase || !planId) return false;
+
+  const { data, error } = await supabase
+    .from("plan_features")
+    .select("enabled")
+    .eq("plan_id", planId)
+    .eq("feature_key", featureKey)
+    .maybeSingle();
+
+  // Los permisos de plan se verifican en Supabase; si no se pueden leer, no se conceden.
+  return !error && data?.enabled === true;
+}
 
 export async function getAuthorizedMarketingStore(
   supabase,
@@ -48,7 +61,12 @@ export async function getAuthorizedMarketingStore(
   }
 
   if (requireMarketing) {
-    if (!store.marketing || !MARKETING_PLANS.has(store.plan_id)) {
+    const hasTransactionalEmail = await storeHasPlanFeature(
+      supabase,
+      store.plan_id,
+      "transactional_email",
+    );
+    if (!store.marketing || !hasTransactionalEmail) {
       return {
         error:
           "El marketing por correo requiere un plan activo con marketing habilitado.",

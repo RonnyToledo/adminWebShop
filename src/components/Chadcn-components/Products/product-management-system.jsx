@@ -93,6 +93,7 @@ import {
   isMultiVariant,
   getVariantSummary,
 } from "@/utils/variants";
+import { SavingBar, useSaveProgress } from "../shared/saving-bar";
 
 const UNCATEGORIZED_ID = "uncategorized";
 const CONTAINER_PREFIX = "container-"; // namespace para ids droppable de categoría
@@ -304,7 +305,7 @@ function AddCategoryLink() {
             Añade otra sección a tu catálogo
           </span>
         </span>
-        <span className="rounded-full border border-dashed border-border px-2 py-1 text-[10px] font-medium text-muted-foreground">
+        <span className="rounded-full border border-dashed border-border px-2 py-1 text-[11px] font-medium text-muted-foreground">
           Nueva
         </span>
       </div>
@@ -1056,7 +1057,7 @@ const SortableProductItem = React.memo(function SortableProductItem({
         onDelete={() => onSwipeDelete(product)}
         onToggleVisible={() => onToggleStatus(product.productId, "visible")}
         contentClassName={cn(
-          "group flex items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 hover:shadow-sm md:pr-3",
+          "group flex items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 md:pr-3",
           isSelected && "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
         )}
       >
@@ -1117,6 +1118,7 @@ export function ProductManagementSystem({ initialData }) {
   const [openSwipeId, setOpenSwipeId] = useState(null);
   const [pendingDeletes, setPendingDeletes] = useState({});
   const timersRef = useRef({});
+  const { phase, progress, run } = useSaveProgress();
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -1557,10 +1559,7 @@ export function ProductManagementSystem({ initialData }) {
 
   const SaveData = useCallback(async () => {
     setDownloading(true);
-    const modified = obtenerProductosModificados(
-      savedProducts,
-      products,
-    );
+    const modified = obtenerProductosModificados(savedProducts, products);
     if (!modified.length) {
       setDownloading(false);
       toast.info("No hay cambios para guardar");
@@ -1570,9 +1569,12 @@ export function ProductManagementSystem({ initialData }) {
     formData.append("products", JSON.stringify(modified));
     try {
       await toast.promise(
-        apiClient.put(
-          `/api/tienda/${webshop?.store?.sitioweb}/products`,
-          formData,
+        run(({ onUploadProgress }) =>
+          apiClient.put(
+            `/api/tienda/${webshop?.store?.sitioweb}/products`,
+            formData,
+            { onUploadProgress },
+          ),
         ),
         {
           loading: "Guardando cambios...",
@@ -1593,12 +1595,7 @@ export function ProductManagementSystem({ initialData }) {
     } finally {
       setDownloading(false);
     }
-  }, [
-    savedProducts,
-    webshop?.store?.sitioweb,
-    products,
-    setWebshop,
-  ]);
+  }, [savedProducts, products, run, webshop?.store?.sitioweb, setWebshop]);
 
   const dirty = useMemo(
     () => hasPendingChanges(products, savedProducts),
@@ -1684,7 +1681,7 @@ export function ProductManagementSystem({ initialData }) {
 
       {/* ── Barra de selección (solo en modo selección) ──────────────────── */}
       {selectMode && (
-        <Card className="sticky top-16 z-10 border-primary/20 bg-primary/5 shadow-sm backdrop-blur animate-in fade-in slide-in-from-top-2 duration-200">
+        <Card className="sticky top-16 z-10 border-primary/20 bg-primary/5 shadow-none backdrop-blur animate-in fade-in slide-in-from-top-2 duration-200">
           <CardContent className="flex items-center justify-between gap-2 p-2.5 md:px-4">
             <span className="text-sm font-medium text-primary">
               {totalSelected > 0
@@ -1805,7 +1802,7 @@ export function ProductManagementSystem({ initialData }) {
                 key={category.id}
                 categoryId={category.id}
                 className={cn(
-                  "rounded-xl border bg-card shadow-sm transition-all duration-200",
+                  "rounded-xl border bg-card shadow-none transition-colors duration-200",
                   category.isVirtual
                     ? "border-amber-500/50 bg-amber-50/50 dark:bg-amber-950/20"
                     : "border-border",
@@ -1953,14 +1950,15 @@ export function ProductManagementSystem({ initialData }) {
 
       <AddCategoryLink />
 
-      <StickyActionBar
-        status={<SaveStatusText dirty={dirty} saving={downloading} />}
+      <SavingBar
+        dirty={dirty}
+        phase={phase}
+        progress={progress}
         actions={
           <DockButton
             icon={Check}
             iconPosition="end"
-            label={downloading ? "Guardando" : "Guardar"}
-            loading={downloading}
+            label="Guardar"
             onClick={SaveData}
             disabled={downloading || !dirty}
           />

@@ -1,30 +1,36 @@
 "use client";
-import React, { useState, useContext, useEffect } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import React, { useContext, useEffect, useId, useMemo, useState } from "react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Settings,
+  Check,
+  ChevronDown,
+  Eye,
   Grid3X3,
-  Minimize2,
-  Palette,
-  Wand2,
   LayoutGrid,
+  Palette,
+  PanelTop,
   Rows,
   Sparkles,
-  Eye,
-  EyeOff,
+  Square,
+  SquareStack,
 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FromData } from "@/components/globalFunction/fromData";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import PlanGuard from "../Planes/PlanGuard";
 import { cn } from "@/lib/utils";
-import { TbCategoryMinus, TbCategoryPlus } from "react-icons/tb";
+import PlanGuard from "../Planes/PlanGuard";
+import { DirtyStatus, WorkbenchHeader } from "../shared/workbench";
+import { ChangesControl, diffFields } from "../shared/changes";
+import {
+  CARD_CLASS,
+  CardHeading,
+  SettingRow,
+} from "../Configuracion/section-primitives";
+import { STORE_SECTION_FIELDS } from "@/lib/store-section-contract";
+
 /* ─── Defaults ──────────────────────────────────────────────── */
 
 const DEFAULT_COLOR = "oklch(27.8% 0.033 256.848)"; // Grafito
@@ -47,134 +53,122 @@ const DEFAULT_STORE = {
   square: false,
   horizontal: false,
   minimalista: false,
-  colorAutomatic: false,
+  color_automatic: false,
   color: DEFAULT_COLOR,
-  catalogLayout: "classic",
-  view_news: true, // 👈 nuevo
+  catalog_layout: "classic",
+  view_news: true,
 };
 
-/* ─── ThemeSection: wrapper de card reutilizable ───────────────
-   Acepta un `action` opcional (ej. el switch de color automático)
-   que se alinea a la derecha del header en desktop y debajo del
-   título en pantallas muy angostas. */
+const colorLabel = (value) =>
+  colors.find((c) => c.value === (value || DEFAULT_COLOR))?.label ?? "—";
 
-function ThemeSection({
-  icon,
-  iconBg,
-  iconColor,
-  title,
-  description,
-  action,
-  children,
-}) {
-  return (
-    <Card className="overflow-hidden">
-      <CardHeader className="pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className={cn("p-2 rounded-lg shrink-0", iconBg)}>
-              {React.cloneElement(icon, {
-                className: cn("w-5 h-5", iconColor),
-              })}
-            </div>
-            <div className="min-w-0">
-              <CardTitle className="text-base">{title}</CardTitle>
-              <CardDescription>{description}</CardDescription>
-            </div>
-          </div>
-          {action && <div className="shrink-0 sm:pt-0.5">{action}</div>}
-        </div>
-      </CardHeader>
-      <CardContent className="pt-0">{children}</CardContent>
-    </Card>
+/* Campos que se comparan para "Revisar cambios". */
+const CHANGE_FIELDS = [
+  { key: "color_automatic", label: "Color automático" },
+  { key: "color", label: "Color principal", format: colorLabel },
+  {
+    key: "catalog_layout",
+    label: "Diseño de catálogo",
+    format: (v) => (v === "masonry" ? "Mosaico" : "Clásico"),
+  },
+  {
+    key: "minimalista",
+    label: "Estilo de tarjeta",
+    format: (v) => (v ? "Minimalista" : "Detallado"),
+  },
+  {
+    key: "view_news",
+    label: "Novedades",
+    format: (v) => (v ? "Visible" : "Oculta"),
+  },
+  {
+    key: "category_hidden",
+    label: "Barra de categorías",
+    format: (v) => (v ? "Al desplazar" : "Siempre visible"),
+  },
+];
+
+/* La API devuelve snake_case; el componente trabaja con estas claves.
+   El servidor es la fuente de verdad: se prefiere snake_case. */
+function normalizeStore(raw = {}) {
+  const pick = (camel, snake) => raw[snake] ?? raw[camel];
+  const mapped = {
+    catalog_layout: pick("catalog_layout", "catalog_layout"),
+    minimalista: pick("minimalista", "minimalist"),
+    view_news: pick("view_news", "show_news"),
+    category_hidden: pick("category_hidden", "hide_category_bar"),
+    color_automatic: pick("color_automatic", "color_automatic"),
+  };
+  const clean = Object.fromEntries(
+    Object.entries(mapped).filter(([, v]) => v !== undefined && v !== null),
   );
+  return { ...DEFAULT_STORE, ...raw, ...clean };
 }
 
-/* ─── OptionPicker: par de opciones tipo card ──────────────────
-   Genérico respecto al tipo de valor (boolean o string), a
-   diferencia del RadioPair anterior que solo servía para 0/1. */
+/* ─── OptionCards: selección única con RadioGroup de shadcn ─────
+   Teclado (flechas), foco y lector de pantalla vienen de Radix.
+   El estado visual sale de `value`, no de variantes CSS. */
 
-function OptionPicker({ value, onChange, options, columns = 2 }) {
+function OptionCards({ legend, value, onChange, options }) {
+  const groupId = useId();
   return (
-    <div
-      className={cn(
-        "grid gap-2",
-        columns === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
-      )}
+    <RadioGroup
+      value={value}
+      onValueChange={onChange}
+      aria-label={legend}
+      className="grid gap-2 sm:grid-cols-2"
     >
-      {options.map(({ id, val, label, sublabel, icon }) => {
-        const isSelected = value === val;
+      {options.map(({ value: optionValue, label, sublabel, icon: Icon }) => {
+        const selected = value === optionValue;
         return (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onChange(val)}
-            aria-pressed={isSelected}
+          <Label
+            key={optionValue}
+            htmlFor={`${groupId}-${optionValue}`}
             className={cn(
-              "flex items-center gap-3 p-3.5 rounded-xl border text-left transition-all",
-              isSelected
-                ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                : "border-border hover:border-primary/30 hover:bg-secondary/50",
+              "relative flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 font-normal transition-colors",
+              selected
+                ? "border-primary bg-primary/5 ring-1 ring-primary"
+                : "border-border hover:bg-secondary/50",
+              "has-focus-visible:ring-2 has-focus-visible:ring-ring",
             )}
           >
-            {icon && (
-              <div
+            <RadioGroupItem
+              id={`${groupId}-${optionValue}`}
+              value={optionValue}
+              className="sr-only"
+            />
+            {Icon && (
+              <span
                 className={cn(
-                  "shrink-0 grid place-items-center w-9 h-9 rounded-lg",
-                  isSelected
+                  "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors",
+                  selected
                     ? "bg-primary/15 text-primary"
                     : "bg-secondary text-muted-foreground",
                 )}
               >
-                {icon}
-              </div>
+                <Icon className="size-4" aria-hidden="true" />
+              </span>
             )}
-            <div className="min-w-0">
-              <p
-                className={cn(
-                  "text-sm font-medium leading-none",
-                  isSelected && "text-primary",
-                )}
-              >
+            <span className="min-w-0">
+              <span className="block text-sm font-medium leading-none">
                 {label}
-              </p>
+              </span>
               {sublabel && (
-                <p className="text-xs text-muted-foreground mt-1 leading-snug">
+                <span className="mt-1 block text-xs leading-snug text-muted-foreground">
                   {sublabel}
-                </p>
+                </span>
               )}
-            </div>
-          </button>
+            </span>
+            {selected && (
+              <Check
+                className="ml-auto size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+            )}
+          </Label>
         );
       })}
-    </div>
-  );
-}
-
-/* ─── ToggleSwitch: switch minimalista para colorAutomatic ─────
-   No depende de un componente Switch de shadcn (que puede no
-   estar instalado); es un botón accesible con role="switch". */
-
-function ToggleSwitch({ checked, onChange, label }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors",
-        checked ? "bg-primary" : "bg-secondary border border-border",
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform",
-          checked ? "translate-x-5" : "translate-x-1",
-        )}
-      />
-    </button>
+    </RadioGroup>
   );
 }
 
@@ -185,8 +179,10 @@ export default function Theme({ ThemeContext, initialData }) {
   if (!context) throw new Error("Theme must be used within ThemeProvider");
   const { webshop, setWebshop } = context;
 
-  const [store, setStore] = useState({ ...DEFAULT_STORE, ...webshop.store });
+  const [store, setStore] = useState(() => normalizeStore(webshop.store));
+  const [previewOpen, setPreviewOpen] = useState(false);
 
+  // Mete en el contexto la tienda completa que llega del servidor.
   useEffect(() => {
     if (!initialData) return;
     setWebshop((previous) => ({
@@ -196,375 +192,316 @@ export default function Theme({ ThemeContext, initialData }) {
     }));
   }, [initialData, setWebshop]);
 
+  // Re-sincroniza el estado local cuando cambia la tienda guardada.
   useEffect(() => {
-    setStore({ ...DEFAULT_STORE, ...webshop.store });
+    setStore(normalizeStore(webshop.store));
   }, [webshop.store]);
 
-  // grid y horizontal son mutuamente excluyentes. Antes esto se
-  // resolvía con dos useEffect encadenados que también se disparaban
-  // al sincronizar con webshop.store (re-renders de más si el dato
-  // llegaba inconsistente). Ahora se resuelve directo en el
-  // onChange del OptionPicker de "Distribución", como un radio real.
+  // Estado guardado: sirve para contar, revisar y descartar cambios.
+  const baseline = useMemo(
+    () => normalizeStore(webshop.store),
+    [webshop.store],
+  );
+  const changes = useMemo(
+    () => diffFields(baseline, store, CHANGE_FIELDS),
+    [baseline, store],
+  );
 
+  const update = (patch) => setStore((prev) => ({ ...prev, ...patch }));
+
+  const auto = !!store?.color_automatic;
   const effectiveColor = store?.color || DEFAULT_COLOR;
-  const selectedColor = colors.find((c) => c.value === effectiveColor);
-  const isMasonry = store?.catalogLayout === "masonry";
+  const layout = store?.catalog_layout === "masonry" ? "masonry" : "classic";
+  const cardStyle = store?.minimalista ? "minimal" : "detailed";
+  // category_hidden = la barra NO está fija: aparece al desplazar.
+  const categoryBar = store?.category_hidden ? "onScroll" : "always";
+  const config_mode = store?.order_config?.mode ? "quick" : "detailed";
 
   return (
     <PlanGuard feature="theme">
-      <main className="container mx-auto my-6 px-4 sm:px-6 lg:px-8 space-y-5">
-        <FromData store={store} ThemeContext={ThemeContext}>
-          {/* Header */}
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Settings className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-semibold text-foreground">
-                Apariencia
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Personaliza cómo se ve tu tienda para los clientes
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* Columna izquierda — controles */}
-            <div className="lg:col-span-2 space-y-4">
-              {/* Color */}
-              <ThemeSection
-                icon={<Palette />}
-                iconBg="bg-primary/10"
-                iconColor="text-primary"
-                title="Color principal"
-                description={
-                  store?.colorAutomatic
-                    ? "Se detecta automáticamente según tus productos"
-                    : `Define el color de botones, badges y acentos${
-                        selectedColor ? ` · ${selectedColor.label}` : ""
-                      }`
-                }
-                action={
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      Automático
-                    </span>
-                    <ToggleSwitch
-                      checked={!!store?.colorAutomatic}
-                      onChange={(v) =>
-                        setStore({ ...store, colorAutomatic: v })
-                      }
-                      label="Detectar color automáticamente"
-                    />
-                  </div>
-                }
-              >
-                <div
-                  className={cn(
-                    "transition-opacity",
-                    store?.colorAutomatic && "opacity-40 pointer-events-none",
-                  )}
-                >
-                  {store?.colorAutomatic && (
-                    <div className="flex items-center gap-2 mb-3 text-xs text-muted-foreground bg-secondary/60 rounded-lg px-3 py-2">
-                      <Wand2 className="w-3.5 h-3.5 shrink-0" />
-                      Tomamos el color dominante de las fotos de tus productos.
-                      Desactivá esto para elegir uno manualmente.
-                    </div>
-                  )}
-                  {/* Contenedor relativo para el fade de scroll */}
-                  <div className="relative">
-                    <ScrollArea className="w-full pb-3">
-                      <div className="flex gap-3 p-1">
-                        {colors.map((c) => {
-                          const isSelected = c.value === effectiveColor;
-                          return (
-                            <button
-                              key={c.value}
-                              type="button"
-                              title={c.label}
-                              disabled={store?.colorAutomatic}
-                              onClick={() =>
-                                setStore({ ...store, color: c.value })
-                              }
-                              className={cn(
-                                "shrink-0 flex flex-col items-center gap-1.5 p-1.5 rounded-xl border-2 transition-all",
-                                isSelected
-                                  ? "border-foreground scale-105"
-                                  : "border-transparent hover:border-border",
-                              )}
-                            >
-                              <div
-                                className="w-10 h-10 rounded-lg"
-                                style={{ backgroundColor: c.value }}
-                              />
-                              <span className="text-[11px] text-muted-foreground w-12 text-center leading-tight">
-                                {c.label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <ScrollBar orientation="horizontal" />
-                    </ScrollArea>
-                    {/* Fade a la derecha: señal visual de que hay más
-                        swatches, sin depender de que se note el scrollbar */}
-                    <div
-                      className="pointer-events-none absolute right-0 top-0 bottom-3 w-8 bg-linear-to-l from-card to-transparent sm:hidden"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </div>
-              </ThemeSection>
-
-              {/* Diseño de catálogo */}
-              <ThemeSection
-                icon={<LayoutGrid />}
-                iconBg="bg-sky-100"
-                iconColor="text-sky-600"
-                title="Diseño de catálogo"
-                description="Cómo se organizan los productos en la página principal"
-              >
-                <OptionPicker
-                  value={store?.catalogLayout || "classic"}
-                  onChange={(v) => setStore({ ...store, catalogLayout: v })}
-                  options={[
-                    {
-                      id: "layout-classic",
-                      val: "classic",
-                      label: "Clásico",
-                      sublabel: "Agrupado por categoría",
-                      icon: <Rows className="w-4 h-4" />,
-                    },
-                    {
-                      id: "layout-masonry",
-                      val: "masonry",
-                      label: "Mosaico",
-                      sublabel: "Grid continuo, sin cortes",
-                      icon: <Grid3X3 className="w-4 h-4" />,
-                    },
-                  ]}
+      <main className="container mx-auto my-6 space-y-6 px-4 sm:px-6 lg:px-8">
+        <FromData
+          section="theme"
+          fields={STORE_SECTION_FIELDS.theme}
+          store={store}
+          baseline={baseline}
+          setStore={setStore}
+          ThemeContext={ThemeContext}
+        >
+          <WorkbenchHeader
+            eyebrow="Tienda"
+            title="Apariencia"
+            description="Personaliza cómo ve tu tienda un cliente."
+            actions={
+              changes.length > 0 ? (
+                <ChangesControl
+                  changes={changes}
+                  onDiscard={() => setStore(baseline)}
                 />
-              </ThemeSection>
+              ) : (
+                <DirtyStatus dirty={false} />
+              )
+            }
+          />
 
-              {/* Estilo */}
-              <ThemeSection
-                icon={<Minimize2 />}
-                iconBg="bg-rose-100"
-                iconColor="text-rose-600"
-                title="Estilo de tarjeta"
-                description="Nivel de detalle visible en cada producto"
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+            {/* Vista previa en móvil: plegable, arriba de los controles. */}
+            <div className="lg:hidden">
+              <Button
+                type="button"
+                variant="outline"
+                aria-expanded={previewOpen}
+                aria-controls="theme-preview-mobile"
+                onClick={() => setPreviewOpen((open) => !open)}
+                className="h-11 w-full justify-between rounded-xl px-4 font-medium"
               >
-                <OptionPicker
-                  value={!!store?.minimalista}
-                  onChange={(v) => setStore({ ...store, minimalista: v })}
-                  options={[
-                    {
-                      id: "style-detail",
-                      val: false,
-                      label: "Detallado",
-                      sublabel: "Precio, botón y descripción",
-                    },
-                    {
-                      id: "style-minimal",
-                      val: true,
-                      label: "Minimalista",
-                      sublabel: "Solo nombre y precio",
-                    },
-                  ]}
-                />
-              </ThemeSection>
-              {/* Novedades */}
-              <ThemeSection
-                icon={store?.view_news ? <Eye /> : <EyeOff />}
-                iconBg={store?.view_news ? "bg-amber-100" : "bg-secondary"}
-                iconColor={
-                  store?.view_news ? "text-amber-600" : "text-muted-foreground"
-                }
-                title="Sección de novedades"
-                description={
-                  store?.view_news
-                    ? "Carrusel de marcas o categorías destacadas, arriba del catálogo"
-                    : "Oculta — el catálogo arranca directo, sin el carrusel superior"
-                }
-                action={
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      {store?.view_news ? "Visible" : "Oculta"}
-                    </span>
-                    <ToggleSwitch
-                      checked={!!store?.view_news}
-                      onChange={(v) => setStore({ ...store, view_news: v })}
-                      label="Mostrar sección de novedades"
-                    />
-                  </div>
-                }
-              >
-                <div
-                  className={cn(
-                    "flex items-center gap-2 text-xs text-muted-foreground bg-secondary/60 rounded-lg px-3 py-2 transition-opacity",
-                    !store?.view_news && "opacity-60",
-                  )}
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  {store?.view_news
-                    ? "Se muestra un carrusel horizontal debajo del banner de bienvenida."
-                    : "Activá esto si querés destacar marcas o categorías arriba del catálogo."}
-                </div>
-              </ThemeSection>
-              <ThemeSection
-                icon={
-                  store?.category_hidden ? (
-                    <TbCategoryPlus />
-                  ) : (
-                    <TbCategoryMinus />
-                  )
-                }
-                iconBg={
-                  store?.category_hidden ? "bg-amber-100" : "bg-secondary"
-                }
-                iconColor={
-                  store?.category_hidden
-                    ? "text-amber-600"
-                    : "text-muted-foreground"
-                }
-                title="Panel de Categorias"
-                description={
-                  store?.category_hidden
-                    ? "La barra de Cateogorias aparece automaticamente"
-                    : "La barra de categorias siempre esta visible"
-                }
-                action={
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">
-                      {store?.category_hidden ? "Visible" : "Automatica"}
-                    </span>
-                    <ToggleSwitch
-                      checked={!!store?.category_hidden}
-                      onChange={(v) =>
-                        setStore({ ...store, category_hidden: v })
-                      }
-                      label="Mostrar panel de categorías"
-                    />
-                  </div>
-                }
-              >
-                <div
-                  className={cn(
-                    "flex items-center gap-2 text-xs text-muted-foreground bg-secondary/60 rounded-lg px-3 py-2 transition-opacity",
-                    !store?.category_hidden && "opacity-60",
-                  )}
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  {store?.category_hidden
-                    ? "Al descativar la barra siempre estara visible en el inicio"
-                    : "Al activar la barra solo aparecera cuando se haga scroll sobre los productos"}
-                </div>
-              </ThemeSection>
-            </div>
-
-            {/* Columna derecha — preview */}
-            <div className="lg:col-span-1">
-              <Card className="lg:sticky lg:top-8">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className="w-3 h-3 rounded-full shrink-0"
-                      style={{ backgroundColor: effectiveColor }}
-                    />
-                    <CardTitle className="text-base">Vista previa</CardTitle>
-                  </div>
-                  <CardDescription>
-                    Así verán tu tienda los clientes
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {/* Banner simulado */}
-                  <div
-                    className="w-full h-14 rounded-lg opacity-20"
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-3 rounded-full transition-colors duration-300 motion-reduce:transition-none"
                     style={{ backgroundColor: effectiveColor }}
                   />
-                  {/* Novedades simulado */}
-                  {store?.view_news && (
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Sparkles
-                          className="w-3 h-3"
-                          style={{ color: effectiveColor }}
+                  Vista previa
+                </span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                    previewOpen && "rotate-180",
+                  )}
+                />
+              </Button>
+              <div
+                id="theme-preview-mobile"
+                hidden={!previewOpen}
+                className="mt-3"
+              >
+                <ThemePreview
+                  color={effectiveColor}
+                  layout={layout}
+                  minimalista={!!store?.minimalista}
+                  viewNews={!!store?.view_news}
+                  categoryHidden={!!store?.category_hidden}
+                />
+              </div>
+            </div>
+
+            {/* Controles */}
+            <div className="min-w-0 space-y-4 lg:col-span-2">
+              <Card className={CARD_CLASS}>
+                <CardHeading
+                  icon={Palette}
+                  title="Color principal"
+                  description="Botones, badges y acentos de tu tienda"
+                />
+                <CardContent className="space-y-4">
+                  <SettingRow
+                    htmlFor="switch-color_automatic"
+                    label="Detectar automáticamente"
+                    description="Usamos el color dominante de las fotos de tus productos."
+                    control={
+                      <Switch
+                        id="switch-color_automatic"
+                        checked={auto}
+                        onCheckedChange={(v) => update({ color_automatic: v })}
+                      />
+                    }
+                  />
+                  <RadioGroup
+                    value={effectiveColor}
+                    onValueChange={(v) => update({ color: v })}
+                    disabled={auto}
+                    aria-label="Color principal"
+                    className={cn(
+                      "grid grid-cols-5 gap-x-2 gap-y-4 transition-opacity duration-200 sm:grid-cols-10",
+                      auto && "opacity-40",
+                    )}
+                  >
+                    {colors.map((c) => (
+                      <Label
+                        key={c.value}
+                        htmlFor={`color-${c.label}`}
+                        className={cn(
+                          "flex flex-col items-center gap-1.5 font-normal",
+                          auto ? "cursor-not-allowed" : "cursor-pointer",
+                        )}
+                      >
+                        <RadioGroupItem
+                          id={`color-${c.label}`}
+                          value={c.value}
+                          aria-label={c.label}
+                          style={{ backgroundColor: c.value }}
+                          className="size-9 rounded-full border-0 shadow-none ring-offset-2 ring-offset-card transition duration-200 hover:scale-105 data-[state=checked]:scale-105 data-[state=checked]:ring-2 data-[state=checked]:ring-foreground motion-reduce:transition-none [&_svg]:hidden"
                         />
-                        <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide">
-                          Novedades
+                        <span className="text-center text-[11px] leading-tight text-muted-foreground">
+                          {c.label}
                         </span>
-                      </div>
-                      <div className="flex gap-2">
-                        {Array.from({ length: 4 }).map((_, i) => (
-                          <Skeleton
-                            key={i}
-                            className="w-9 h-9 rounded-full shrink-0"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {store?.category_hidden && (
-                    <div className="space-y-1.5 border-b p-1">
-                      <div className="flex gap-2 overflow-hidden">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Skeleton
-                            key={i}
-                            className="w-16 h-4 rounded-lg shrink-0"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {isMasonry ? (
-                    <MasonryPreview
-                      color={effectiveColor}
-                      minimalista={store?.minimalista}
-                    />
-                  ) : (
-                    <ClassicPreview
-                      color={effectiveColor}
-                      minimalista={store?.minimalista}
-                    />
-                  )}
-
-                  {/* Resumen de config activa */}
-                  <div className="pt-2 border-t space-y-1">
-                    {[
-                      {
-                        label: "Color",
-                        val: store?.colorAutomatic
-                          ? "Automático"
-                          : selectedColor?.label || "—",
-                      },
-                      {
-                        label: "Catálogo",
-                        val: isMasonry ? "Mosaico" : "Clásico",
-                      },
-
-                      {
-                        label: "Estilo",
-                        val: store?.minimalista ? "Minimalista" : "Detallado",
-                      },
-                      {
-                        label: "Novedades",
-                        val: store?.view_news ? "Visible" : "Oculta",
-                      },
-                    ].map(({ label, val }) => (
-                      <div key={label} className="flex justify-between text-xs">
-                        <span className="text-muted-foreground">{label}</span>
-                        <span className="font-medium text-foreground">
-                          {val}
-                        </span>
-                      </div>
+                      </Label>
                     ))}
+                  </RadioGroup>
+                </CardContent>
+              </Card>
+
+              <Card className={CARD_CLASS}>
+                <CardHeading
+                  icon={LayoutGrid}
+                  title="Catálogo"
+                  description="Cómo se organizan y se ven los productos"
+                />
+                <CardContent className="space-y-5">
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Diseño
+                    </p>
+                    <OptionCards
+                      legend="Diseño de catálogo"
+                      value={layout}
+                      onChange={(v) => update({ catalog_layout: v })}
+                      options={[
+                        {
+                          value: "classic",
+                          label: "Clásico",
+                          sublabel: "Agrupado por categoría",
+                          icon: Rows,
+                        },
+                        {
+                          value: "masonry",
+                          label: "Mosaico",
+                          sublabel: "Grid continuo, sin cortes",
+                          icon: Grid3X3,
+                        },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Tarjeta de producto
+                    </p>
+                    <OptionCards
+                      legend="Estilo de tarjeta"
+                      value={cardStyle}
+                      onChange={(v) => update({ minimalista: v === "minimal" })}
+                      options={[
+                        {
+                          value: "detailed",
+                          label: "Detallado",
+                          sublabel: "Precio, botón y descripción",
+                          icon: SquareStack,
+                        },
+                        {
+                          value: "minimal",
+                          label: "Minimalista",
+                          sublabel: "Solo nombre y precio",
+                          icon: Square,
+                        },
+                      ]}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className={CARD_CLASS}>
+                <CardHeading
+                  icon={Eye}
+                  title="Secciones"
+                  description="Qué bloques aparecen en el inicio de tu tienda"
+                />
+                <CardContent className="space-y-4">
+                  <SettingRow
+                    htmlFor="switch-view_news"
+                    label="Novedades"
+                    description="Carrusel de marcas o categorías destacadas, debajo del banner de bienvenida."
+                    control={
+                      <Switch
+                        id="switch-view_news"
+                        checked={!!store?.view_news}
+                        onCheckedChange={(v) => update({ view_news: v })}
+                      />
+                    }
+                  />
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Barra de categorías
+                    </p>
+                    <OptionCards
+                      legend="Barra de categorías"
+                      value={categoryBar}
+                      onChange={(v) =>
+                        update({ category_hidden: v === "onScroll" })
+                      }
+                      options={[
+                        {
+                          value: "always",
+                          label: "Siempre visible",
+                          sublabel: "La barra no se oculta",
+                          icon: PanelTop,
+                        },
+                        {
+                          value: "onScroll",
+                          label: "Al desplazar",
+                          sublabel:
+                            "Aparece al hacer scroll sobre los productos",
+                          icon: Sparkles,
+                        },
+                      ]}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className={CARD_CLASS}>
+                <CardHeading
+                  icon={Eye}
+                  title="Carrito"
+                  description="Configuracion extra del carrito"
+                />
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Interaccion del carrito
+                    </p>
+                    <OptionCards
+                      legend="Barra de categorías"
+                      value={config_mode}
+                      onChange={(v) =>
+                        update({ order_config: { ...order_config, mode: v } })
+                      }
+                      options={[
+                        {
+                          value: "quick",
+                          label: "Compra rapida",
+                          sublabel:
+                            "EL usuario solo tiene q verificar el estado del pedido antes de enviar",
+                          icon: PanelTop,
+                        },
+                        {
+                          value: "detailed",
+                          label: "Detallado",
+                          sublabel:
+                            "Se le pide al cliente informacion acerca del pedido y delivery",
+                          icon: Sparkles,
+                        },
+                      ]}
+                    />
                   </div>
                 </CardContent>
               </Card>
             </div>
+
+            {/* Vista previa en escritorio: columna fija. */}
+            <aside
+              className="hidden lg:col-span-1 lg:block"
+              aria-label="Vista previa de la tienda"
+            >
+              <div className="lg:sticky lg:top-8">
+                <ThemePreview
+                  color={effectiveColor}
+                  layout={layout}
+                  minimalista={!!store?.minimalista}
+                  viewNews={!!store?.view_news}
+                  categoryHidden={!!store?.category_hidden}
+                />
+              </div>
+            </aside>
           </div>
         </FromData>
       </main>
@@ -572,30 +509,80 @@ export default function Theme({ ThemeContext, initialData }) {
   );
 }
 
-/* ─── Previews ──────────────────────────────────────────────── */
+/* ─── Vista previa ──────────────────────────────────────────── */
+
+function ThemePreview({
+  color,
+  layout,
+  minimalista,
+  viewNews,
+  categoryHidden,
+}) {
+  return (
+    <Card className={CARD_CLASS}>
+      <CardHeading
+        icon={Eye}
+        title="Vista previa"
+        description="Así verán tu tienda los clientes"
+      />
+      <CardContent className="space-y-4" aria-hidden="true">
+        <div
+          className="h-14 w-full rounded-lg opacity-20 transition-colors duration-300 motion-reduce:transition-none"
+          style={{ backgroundColor: color }}
+        />
+        {viewNews && (
+          <div className="animate-in fade-in space-y-1.5 duration-300">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="size-3" style={{ color }} />
+              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                Novedades
+              </span>
+            </div>
+            <div className="flex gap-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="size-9 shrink-0 rounded-full" />
+              ))}
+            </div>
+          </div>
+        )}
+        {categoryHidden && (
+          <div className="animate-in fade-in space-y-1.5 border-b p-1 duration-300">
+            <div className="flex gap-2 overflow-hidden">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-4 w-16 shrink-0 rounded-lg" />
+              ))}
+            </div>
+          </div>
+        )}
+        {layout === "masonry" ? (
+          <MasonryPreview color={color} minimalista={minimalista} />
+        ) : (
+          <ClassicPreview color={color} minimalista={minimalista} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 function ClassicPreview({ color, minimalista }) {
   return (
-    <div className={cn("grid gap-2", "grid-cols-2")}>
+    <div className="grid grid-cols-2 gap-2">
       {Array.from({ length: 4 }).map((_, i) => (
         <div
           key={i}
-          className={cn(
-            "grid bg-background rounded-lg border p-2 gap-2",
-            "grid-cols-1",
-          )}
+          className="grid grid-cols-1 gap-2 rounded-lg border bg-background p-2"
         >
-          <Skeleton className={cn("w-full rounded-md", "aspect-4/3")} />
+          <Skeleton className="aspect-4/3 w-full rounded-md" />
           <div className="space-y-1.5">
-            <Skeleton className="w-full h-3 rounded" />
-            <Skeleton className="w-2/3 h-2.5 rounded" />
+            <Skeleton className="h-3 w-full rounded" />
+            <Skeleton className="h-2.5 w-2/3 rounded" />
             {!minimalista && (
               <>
-                <Skeleton className="w-1/2 h-2.5 rounded" />
-                <div className="flex justify-between items-center pt-1">
-                  <Skeleton className="w-1/3 h-3 rounded" />
+                <Skeleton className="h-2.5 w-1/2 rounded" />
+                <div className="flex items-center justify-between pt-1">
+                  <Skeleton className="h-3 w-1/3 rounded" />
                   <div
-                    className="w-6 h-4 rounded"
+                    className="h-4 w-6 rounded"
                     style={{ backgroundColor: color, opacity: 0.7 }}
                   />
                 </div>
@@ -603,7 +590,7 @@ function ClassicPreview({ color, minimalista }) {
             )}
             {minimalista && (
               <div
-                className="w-1/3 h-3 rounded mt-1"
+                className="mt-1 h-3 w-1/3 rounded"
                 style={{ backgroundColor: color, opacity: 0.5 }}
               />
             )}
@@ -625,22 +612,22 @@ function MasonryPreview({ color, minimalista }) {
   return (
     <div className="flex gap-2">
       {[0, 1].map((col) => (
-        <div key={col} className="flex-1 flex flex-col gap-2">
+        <div key={col} className="flex flex-1 flex-col gap-2">
           {[col, col + 2].map((i) => (
             <div
               key={i}
-              className="relative rounded-lg overflow-hidden border bg-background"
+              className="relative overflow-hidden rounded-lg border bg-background"
             >
               <Skeleton className={cn("w-full", heights[i])} />
               <div className="absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-black/60 to-transparent" />
-              <span className="absolute bottom-1 right-1 text-[8px] px-1.5 py-0.5 rounded-full text-white/90 bg-black/40">
+              <span className="absolute bottom-1 right-1 rounded-full bg-black/40 px-1.5 py-0.5 text-[8px] text-white/90">
                 Categoría
               </span>
               {!minimalista && (
-                <div className="p-1.5 space-y-1">
-                  <Skeleton className="w-full h-2 rounded" />
+                <div className="space-y-1 p-1.5">
+                  <Skeleton className="h-2 w-full rounded" />
                   <div
-                    className="w-1/3 h-2 rounded"
+                    className="h-2 w-1/3 rounded"
                     style={{ backgroundColor: color, opacity: 0.5 }}
                   />
                 </div>

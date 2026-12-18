@@ -1,7 +1,9 @@
 "use client";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { ThemeContext } from "@/context/useContext";
-import { usePlan, PLAN_CONFIG } from "@/hooks/usePlan";
+import { mapPlanFeatures, usePlan, PLAN_CONFIG } from "@/hooks/usePlan";
+import { FeatureLocked } from "@/components/Chadcn-components/Planes/PlanGuard";
+import { getSupabaseClient } from "@/lib/supabase";
 import {
   Check,
   Crown,
@@ -17,11 +19,11 @@ import axios from "axios";
 
 // ─── Icono por plan ───────────────────────────────────────────────────────────
 const PLAN_ICON = {
-  trial: <Clock size={16} />,
-  starter: <Zap size={16} />,
-  growth: <Zap size={16} />,
-  pro: <Crown size={16} />,
-  business: <Crown size={16} />,
+  trial: <Clock size={16} aria-hidden="true" />,
+  starter: <Zap size={16} aria-hidden="true" />,
+  growth: <Zap size={16} aria-hidden="true" />,
+  pro: <Crown size={16} aria-hidden="true" />,
+  business: <Crown size={16} aria-hidden="true" />,
 };
 
 function formatUsd(amount) {
@@ -54,35 +56,97 @@ function PlanCard({
 
   const features = [
     {
+      key: "productos",
       label: `${isUnlimited ? "Ilimitados" : config.max_productos} productos`,
       active: true,
     },
-    { label: "Marketing y descuentos", active: config.marketing },
-    { label: "Control de stock", active: config.stocks },
-    { label: "Envíos a domicilio", active: config.domicilio },
-    { label: "Carrito y pedidos", active: config.carrito ?? true },
-    { label: "Estadísticas básicas", active: config.analytics_basic },
-    { label: "Estadísticas avanzadas", active: config.analitycs },
-    { label: "Personalización básica", active: config.theme_basic },
-    { label: "Personalización avanzada", active: config.theme },
-    { label: "Soporte prioritario", active: config.soporte_prioritario },
-    { label: "RouAI Sales", active: planId !== "trial" },
-    { label: "RouAI Guide", active: planId !== "trial" },
+    {
+      key: "marketing",
+      label: "Marketing y descuentos",
+      active: config.marketing,
+      planMinimo: "growth",
+    },
+    {
+      key: "stocks",
+      label: "Control de stock",
+      active: config.stocks,
+      planMinimo: "pro",
+    },
+    {
+      key: "domicilio",
+      label: "Envíos a domicilio",
+      active: config.domicilio,
+      planMinimo: "pro",
+    },
+    {
+      key: "carrito",
+      label: "Carrito y pedidos",
+      active: config.carrito ?? true,
+      planMinimo: "starter",
+    },
+    {
+      key: "analytics_basic",
+      label: "Estadísticas básicas",
+      active: config.analytics_basic,
+      planMinimo: "starter",
+    },
+    {
+      key: "analitycs",
+      label: "Estadísticas avanzadas",
+      active: config.analitycs,
+      planMinimo: "pro",
+    },
+    {
+      key: "theme_basic",
+      label: "Personalización básica",
+      active: config.theme_basic,
+      planMinimo: "starter",
+    },
+    {
+      key: "theme",
+      label: "Personalización avanzada",
+      active: config.theme,
+      planMinimo: "growth",
+    },
+    {
+      key: "soporte_prioritario",
+      label: "Soporte prioritario",
+      active: config.soporte_prioritario,
+      planMinimo: "pro",
+    },
+    {
+      key: "rouai_sales",
+      label: "RouAI Sales",
+      active: config.rouai_sales,
+      planMinimo: "growth",
+    },
+    {
+      key: "rouai_guide",
+      label: "RouAI Guide",
+      active: config.rouai_guide,
+      planMinimo: "growth",
+    },
+    {
+      key: "rouai_guide_pro",
+      label: "RouAI Guide Pro",
+      active: config.rouai_guide_pro,
+      planMinimo: "pro",
+    },
   ];
 
   return (
     <motion.div
       whileHover={{ y: -2 }}
       transition={{ duration: 0.2 }}
-      className={`relative flex flex-col rounded-2xl border p-6 gap-4 transition-all ${
+      className={`relative flex flex-col rounded-xl border p-5 gap-4 transition-[border-color,background-color] ${
         isCurrent
-          ? "border-primary bg-primary/5 shadow-sm"
+          ? "border-primary bg-primary/5"
           : "border-border bg-background hover:border-primary/30"
       }`}
     >
       {/* Badge actual */}
       {isCurrent && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-medium bg-primary text-primary-foreground px-3 py-0.5 rounded-full">
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[11px] font-medium bg-primary text-primary-foreground px-3 py-0.5 rounded-full whitespace-nowrap">
           Plan actual
         </span>
       )}
@@ -118,34 +182,36 @@ function PlanCard({
 
       {/* Features */}
       <ul className="space-y-2 flex-1">
-        {features.map(({ label, active }) => (
-          <li key={label} className="flex items-center gap-2">
-            <div
-              className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                active
-                  ? "bg-primary/15 text-primary"
-                  : "bg-secondary text-muted-foreground/40"
-              }`}
-            >
-              <Check size={10} />
-            </div>
-            <span
-              className={`text-xs ${active ? "text-foreground" : "text-muted-foreground/50 line-through"}`}
-            >
-              {label}
-            </span>
-          </li>
-        ))}
+        {features.map(({ key, label, active, planMinimo }) =>
+          active ? (
+            <li key={key} className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 bg-primary/15 text-primary">
+                <Check size={10} aria-hidden="true" />
+              </div>
+              <span className="text-xs text-foreground">{label}</span>
+            </li>
+          ) : (
+            <li key={key} className="w-full">
+              <FeatureLocked
+                compact
+                titulo={label}
+                descripcion={`Esta función no está incluida en ${config.nombre}.`}
+                planMinimo={planMinimo ?? "pro"}
+              />
+            </li>
+          ),
+        )}
       </ul>
 
       {/* Botón — solo en modo admin */}
       {adminMode && !isCurrent && (
         <button
+          type="button"
           onClick={() => onActivar(sitioUUID, planId, planPeriod)}
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 text-xs py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 font-medium"
+          className="w-full flex items-center justify-center gap-2 text-xs py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-40 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {loading ? <Loader2 size={13} className="animate-spin" /> : null}
+          {loading ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : null}
           Activar {config.nombre}
         </button>
       )}
@@ -185,7 +251,7 @@ function VistaUsuario({
                 : "bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-950/20 dark:border-amber-800 dark:text-amber-400"
             }`}
           >
-            <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+            <AlertTriangle size={15} className="shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-sm">
               {vencido
                 ? "Tu plan ha vencido. Contacta al soporte para renovarlo."
@@ -197,7 +263,7 @@ function VistaUsuario({
 
       {/* Plan actual */}
       <div
-        className={`flex items-center justify-between px-5 py-4 rounded-2xl border ${config.bg} border-border`}
+        className={`flex items-center justify-between px-5 py-4 rounded-xl border ${config.bg} border-border`}
       >
         <div className="flex items-center gap-3">
           <div
@@ -206,10 +272,10 @@ function VistaUsuario({
             {PLAN_ICON[plan]}
           </div>
           <div>
-            <p className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
+            <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]">
               Plan activo
             </p>
-            <p className={`text-lg font-medium ${config.color}`}>
+            <p className={`text-lg font-semibold tracking-[-0.01em] ${config.color}`}>
               {config.nombre}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -232,7 +298,7 @@ function VistaUsuario({
         )}
         {diasRestantes !== null && (
           <div className="text-right">
-            <p className="text-2xl font-medium text-foreground tabular-nums">
+            <p className="text-2xl font-semibold text-foreground tabular-nums">
               {diasRestantes}
             </p>
             <p className="text-[11px] text-muted-foreground">días restantes</p>
@@ -243,7 +309,7 @@ function VistaUsuario({
       {/* Uso de productos */}
       <div className="bg-background border border-border rounded-xl p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
+          <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]">
             Productos
           </p>
           <p className="text-sm font-medium text-foreground tabular-nums">
@@ -253,7 +319,14 @@ function VistaUsuario({
           </p>
         </div>
         {config.max_productos !== -1 && (
-          <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
+          <div
+            role="progressbar"
+            aria-label="Uso de productos"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(usoPct)}
+            className="h-1.5 bg-secondary rounded-full overflow-hidden"
+          >
             <motion.div
               initial={{ width: 0 }}
               animate={{ width: `${usoPct}%` }}
@@ -264,7 +337,7 @@ function VistaUsuario({
         )}
         {!puedeAgregarProducto && (
           <div className="flex items-center gap-1.5 text-xs text-destructive">
-            <Lock size={11} />
+            <Lock size={11} aria-hidden="true" />
             Límite de productos alcanzado — contacta al soporte para ampliar
           </div>
         )}
@@ -272,7 +345,7 @@ function VistaUsuario({
 
       {/* Features del plan actual */}
       <div className="bg-background border border-border rounded-xl p-5 space-y-3">
-        <p className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
+        <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]">
           Incluido en tu plan
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -296,7 +369,7 @@ function VistaUsuario({
                     : "bg-secondary text-muted-foreground/40"
                 }`}
               >
-                <Check size={10} />
+                <Check size={10} aria-hidden="true" />
               </div>
               <span
                 className={`text-xs ${active ? "text-foreground" : "text-muted-foreground/50"}`}
@@ -328,6 +401,10 @@ function VistaAdmin({
   );
   const [prices, setPrices] = useState([]);
   const [pricesError, setPricesError] = useState("");
+  const [planFeatures, setPlanFeatures] = useState(null);
+  const [planLimits, setPlanLimits] = useState(null);
+  const [planCatalogError, setPlanCatalogError] = useState("");
+  const [planCatalogSource, setPlanCatalogSource] = useState("loading");
 
   useEffect(() => {
     setBillingPeriod(currentBillingPeriod === "yearly" ? "yearly" : "monthly");
@@ -353,6 +430,84 @@ function VistaAdmin({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadPlanCatalog() {
+      setPlanCatalogSource("loading");
+      setPlanCatalogError("");
+
+      try {
+        const supabase = getSupabaseClient();
+        if (!supabase) throw new Error("Supabase no está disponible.");
+
+        const [featuresResult, limitsResult] = await Promise.all([
+          supabase
+            .from("plan_features")
+            .select("plan_id, feature_key, enabled, level")
+            .order("plan_id")
+            .order("feature_key"),
+          supabase
+            .from("plan_limits")
+            .select("plan_id, limit_key, limit_value")
+            .eq("limit_key", "products"),
+        ]);
+
+        if (!active) return;
+        if (featuresResult.error) throw featuresResult.error;
+        if (limitsResult.error) throw limitsResult.error;
+
+        setPlanFeatures(featuresResult.data ?? []);
+        setPlanLimits(limitsResult.data ?? []);
+        setPlanCatalogSource("supabase");
+      } catch (error) {
+        if (!active) return;
+        setPlanFeatures([]);
+        setPlanLimits([]);
+        setPlanCatalogSource("error");
+        setPlanCatalogError(
+          error?.message ?? "No se pudieron cargar plan_features.",
+        );
+      }
+    }
+
+    loadPlanCatalog();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const mergedPlanConfigs = useMemo(() => {
+    const featuresByPlan = new Map();
+    for (const row of planFeatures ?? []) {
+      if (!row?.plan_id || !row?.feature_key) continue;
+      const rows = featuresByPlan.get(row.plan_id) ?? [];
+      rows.push(row);
+      featuresByPlan.set(row.plan_id, rows);
+    }
+
+    const limitsByPlan = new Map();
+    for (const row of planLimits ?? []) {
+      if (!row?.plan_id || row?.limit_value == null) continue;
+      const value = Number(row.limit_value);
+      if (Number.isFinite(value)) limitsByPlan.set(row.plan_id, value);
+    }
+
+    const measuredFeatures = planFeatures === null ? null : planFeatures;
+    return Object.fromEntries(
+      Object.entries(PLAN_CONFIG).map(([planId, baseConfig]) => [
+        planId,
+        {
+          ...baseConfig,
+          ...(measuredFeatures
+            ? mapPlanFeatures(featuresByPlan.get(planId) ?? [])
+            : {}),
+          max_productos: limitsByPlan.get(planId) ?? baseConfig.max_productos,
+        },
+      ]),
+    );
+  }, [planFeatures, planLimits]);
 
   const activarPlan = async (uuid, planId, planPeriod) => {
     setLoading(true);
@@ -386,12 +541,12 @@ function VistaAdmin({
           {pricesError}
         </p>
       )}
-      <label className="block space-y-1.5 text-xs text-muted-foreground">
+      <label className="block space-y-1.5 text-xs font-medium text-muted-foreground">
         <span>Periodicidad para planes comerciales</span>
         <select
           value={billingPeriod}
           onChange={(event) => setBillingPeriod(event.target.value)}
-          className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground sm:max-w-xs"
+          className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:max-w-xs"
         >
           <option value="monthly">Mensual</option>
           <option value="yearly">Anual · pago único</option>
@@ -400,10 +555,14 @@ function VistaAdmin({
 
       {/* Notas opcionales */}
       <div className="space-y-1.5">
-        <label className="text-[11px] text-muted-foreground uppercase tracking-[0.12em]">
+        <label
+          htmlFor="plan-nota"
+          className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]"
+        >
           Nota interna (opcional)
         </label>
         <textarea
+          id="plan-nota"
           rows={2}
           value={notas}
           onChange={(e) => setNotas(e.target.value)}
@@ -413,8 +572,25 @@ function VistaAdmin({
       </div>
 
       {/* Cards de planes */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {Object.entries(PLAN_CONFIG).map(([planId, config]) => (
+      <p
+        className="text-[11px] text-muted-foreground"
+        data-plan-catalog-source={planCatalogSource}
+      >
+        Funciones por plan:{" "}
+        {planCatalogSource === "supabase"
+          ? "Supabase plan_features + plan_limits"
+          : planCatalogSource === "error"
+            ? "no se pudo verificar Supabase"
+            : "comprobando Supabase…"}
+      </p>
+      {planCatalogError && (
+        <p role="alert" className="text-sm text-destructive">
+          No se pudieron cargar las limitaciones de Supabase:{" "}
+          {planCatalogError}
+        </p>
+      )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {Object.entries(mergedPlanConfigs).map(([planId, config]) => (
           <PlanCard
             key={planId}
             planId={planId}
@@ -456,13 +632,13 @@ export default function PlanesPage({
   }, [initialData, setWebshop]);
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl mx-auto">
+    <div className="p-4 sm:p-6 space-y-6 max-w-3xl mx-auto">
       {/* Header */}
       <div>
-        <p className="text-[11px] text-primary uppercase tracking-[0.18em] font-medium mb-1">
+        <p className="text-[11px] text-muted-foreground uppercase tracking-[0.08em] font-medium mb-1">
           {adminMode ? "Gestión" : "Cuenta"}
         </p>
-        <h1 className="text-2xl font-normal text-foreground italic">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">
           {adminMode ? "Gestionar plan" : "Mi plan"}
         </h1>
         {adminMode && sitioUUID && (

@@ -72,7 +72,7 @@ export function CombosSection({
                   className="w-7 h-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                   aria-label={`Quitar ${p.title}`}
                 >
-                  <X size={12} />
+                  <X size={12} aria-hidden="true" />
                 </button>
               </div>
             );
@@ -86,10 +86,12 @@ export function CombosSection({
             <Search
               size={13}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
             />
             <Input
               className="h-10 pl-9 rounded-xl text-sm"
-              placeholder="Buscar producto para sugerir..."
+              placeholder="Buscar producto para sugerir…"
+              aria-label="Buscar producto para sugerir"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -122,7 +124,7 @@ export function CombosSection({
                           ${variant?.price.toLocaleString("es-CU")}
                         </p>
                       </div>
-                      <Plus size={13} className="text-primary shrink-0" />
+                      <Plus size={13} aria-hidden="true" className="text-primary shrink-0" />
                     </button>
                   );
                 })

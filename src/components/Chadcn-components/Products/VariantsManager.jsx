@@ -34,6 +34,7 @@ import { ThemeContext } from "@/context/useContext";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProductImage, useObjectUrl, validateImageFile } from "./image-utils";
+import { VariantSecondaryImages } from "./variant-secondary-images";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -139,6 +140,7 @@ export function makeDefaultVariant(
     stock,
     image: null,
     images: [],
+    secondary_images: [],
     visible: true,
     agotado: false,
     default_variant: true,
@@ -172,6 +174,7 @@ function CollapsibleSection({
       <button
         type="button"
         onClick={() => setOpen((x) => !x)}
+        aria-expanded={open}
         className="w-full flex items-center justify-between px-4 py-3 hover:bg-accent/30 transition-colors text-left"
       >
         <div className="flex items-center gap-2">
@@ -268,7 +271,7 @@ function ColorValueInput({ onAdd }) {
 
 function ValuePill({ label, hex, onRemove }) {
   return (
-    <span className="group inline-flex items-center gap-2 h-10 pl-3 pr-2 rounded-xl border border-border bg-card hover:border-primary/50 hover:bg-accent/40 transition-all shadow-sm">
+    <span className="group inline-flex items-center gap-2 h-10 pl-3 pr-2 rounded-xl border border-border bg-card hover:border-primary/50 hover:bg-accent/40 transition-colors">
       {hex && (
         <span
           className="w-5 h-5 rounded-md border border-border/60 shadow-sm shrink-0"
@@ -295,7 +298,7 @@ function AddPill({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border-2 border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-accent/40 transition-colors"
+      className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-dashed border-border text-muted-foreground hover:text-primary hover:border-primary/50 hover:bg-accent/40 transition-colors"
     >
       <Plus size={14} />
       <span className="text-xs font-medium">Agregar</span>
@@ -334,7 +337,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
                 e.stopPropagation();
                 fileRef.current?.click();
               }}
-              className="text-[11px] font-medium px-2.5 h-7 rounded-md bg-background/95 text-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1"
+              className="text-[11px] font-medium px-2.5 h-7 rounded-md bg-background/95 text-foreground opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex items-center gap-1"
             >
               <Upload size={11} /> Cambiar
             </button>
@@ -345,13 +348,13 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
                 onRemove();
               }}
               aria-label="Quitar imagen"
-              className="w-7 h-7 rounded-md bg-destructive text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+              className="w-7 h-7 rounded-md bg-destructive text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex items-center justify-center"
             >
               <Trash2 size={11} />
             </button>
           </div>
           {previewUrl && (
-            <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
+            <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-600 text-white">
               Sin guardar
             </span>
           )}
@@ -367,7 +370,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
           }}
           onDragLeave={() => setIsDragging(false)}
           className={cn(
-            "aspect-square w-full rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
+            "aspect-square w-full rounded-xl border border-dashed flex flex-col items-center justify-center gap-2 px-4 text-center transition-colors",
             isDragging
               ? "border-primary bg-primary/5"
               : "border-border bg-secondary/30 hover:bg-accent/40 hover:border-primary/40",
@@ -383,7 +386,7 @@ function ImageUploader({ currentImage, localBlob, onFileSelect, onRemove }) {
             Subir imagen
           </p>
           <p className="text-[11px] text-muted-foreground leading-tight">
-            Arrastrá o hacé clic
+            Arrastra o haz clic
             <br />
             <span className="text-muted-foreground/70">
               Opcional · PNG, JPG hasta 10MB
@@ -506,7 +509,7 @@ function VariantPriceFields({ v, onUpdate, stockMode = "number" }) {
       {margin && (
         <div className="flex items-center gap-1.5 text-xs text-foreground bg-accent/40 border border-accent rounded-lg px-3 py-2">
           <Info size={11} className="shrink-0 text-primary" />
-          Margen: <span className="font-semibold">{margin.m}%</span> · ganás $
+          Margen: <span className="font-semibold">{margin.m}%</span> · ganas $
           {margin.gain} por unidad
           {Number(v.embalaje) > 0 && (
             <span className="text-muted-foreground ml-1">(c/embalaje)</span>
@@ -591,7 +594,7 @@ function QuantityDiscounts({ variantId, productId, discounts = [], onChange }) {
                 {["Mín.", "Máx.", "Tipo", "Valor", ""].map((h, i) => (
                   <span
                     key={i}
-                    className="text-[11px] uppercase tracking-wide text-muted-foreground"
+                    className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground"
                   >
                     {h}
                   </span>
@@ -725,7 +728,7 @@ function ForcePriceRow({ moneda, config, onChange }) {
       </div>
       {invalid && (
         <p className="text-[11px] text-destructive pl-[72px]">
-          Ingresá un precio mayor que 0
+          Ingresa un precio mayor que 0
         </p>
       )}
     </div>
@@ -797,7 +800,7 @@ function ForcePriceSection({
       {open && (
         <div className="pt-1 space-y-2 border-t border-border/60">
           <p className="text-[11px] text-muted-foreground bg-secondary/40 rounded-lg px-3 py-2">
-            Por defecto, cada moneda se calcula con su tasa general. Podés fijar
+            Por defecto, cada moneda se calcula con su tasa general. Puedes fijar
             el precio final de esta variante en una moneda o desactivar la
             venta.
           </p>
@@ -844,7 +847,7 @@ function VariantRow({
   const stockBadge = !v.visible
     ? { label: "oculta", cls: "bg-secondary text-muted-foreground" }
     : totalStock === 0 || v.agotado
-      ? { label: "sin stock", cls: "bg-amber-100 text-amber-700" }
+      ? { label: "sin stock", cls: "bg-amber-500/15 text-amber-700 dark:text-amber-300" }
       : { label: "activa", cls: "bg-primary/10 text-primary" };
 
   const handleFileSelect = (file) => {
@@ -874,6 +877,15 @@ function VariantRow({
       <div
         className="flex items-center justify-between px-3 py-2.5 cursor-pointer hover:bg-accent/30 transition-colors"
         onClick={() => setExpanded((x) => !x)}
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setExpanded((x) => !x);
+          }
+        }}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Thumbnail / dot de color */}
@@ -917,13 +929,13 @@ function VariantRow({
               {localBlob && (
                 <>
                   <span className="text-muted-foreground/40 text-xs">·</span>
-                  <span className="text-[11px] text-amber-600">foto ↑</span>
+                  <span className="text-[11px] text-amber-700 dark:text-amber-400">foto sin guardar</span>
                 </>
               )}
               {normalizedImage && !localBlob && (
                 <>
                   <span className="text-muted-foreground/40 text-xs">·</span>
-                  <span className="text-[11px] text-primary">📷</span>
+                  <span className="text-[11px] text-primary">con foto</span>
                 </>
               )}
             </div>
@@ -960,6 +972,31 @@ function VariantRow({
               v={v}
               onUpdate={onUpdate}
               stockMode={stockMode}
+            />
+          </div>
+
+          {/* Fotos adicionales (máx. 3) */}
+          <div className="border-t border-border/60 pt-2">
+            <VariantSecondaryImages
+              images={v.secondary_images ?? []}
+              pending={v._secondaryFiles ?? []}
+              onChange={(imgs, pending) => {
+                const removed = (v.secondary_images ?? []).filter(
+                  (url) => !imgs.includes(url),
+                );
+                onUpdate(v.id, {
+                  secondary_images: imgs,
+                  _secondaryFiles: pending,
+                  _secondaryDelete: [
+                    ...new Set([...(v._secondaryDelete ?? []), ...removed]),
+                  ],
+                });
+              }}
+              allowFiles
+              onAddUrl={(url) =>
+                onUpdate(v.id, {
+                  secondary_images: [...(v.secondary_images ?? []), url],
+                })}
             />
           </div>
 
@@ -1051,23 +1088,21 @@ function AttributeEditor({
   return (
     <div
       className={cn(
-        "relative border-2 rounded-xl overflow-hidden transition-all",
-        type === "color"
-          ? "border-purple-200 bg-gradient-to-br from-purple-50/40 to-transparent"
-          : "border-border bg-gradient-to-br from-accent/20 to-transparent",
+        "relative border rounded-xl overflow-hidden bg-card transition-colors",
+        type === "color" ? "border-primary/30" : "border-border",
       )}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border/60">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-base font-bold capitalize text-foreground tracking-tight">
+          <span className="text-base font-semibold capitalize text-foreground tracking-[-0.01em]">
             {attrKey}
           </span>
           <span
             className={cn(
               "inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
               type === "color"
-                ? "bg-purple-100 text-purple-700"
+                ? "bg-secondary text-foreground"
                 : "bg-primary/10 text-primary",
             )}
           >
@@ -1129,7 +1164,7 @@ function AttributeEditor({
         <div className="flex flex-wrap gap-2">
           {values.length === 0 && !showInlineAdd && (
             <span className="text-xs text-muted-foreground italic flex items-center h-10">
-              Sin valores aún · agregá el primero ↓
+              Sin valores aún · agrega el primero
             </span>
           )}
           {values.map((val, idx) =>
@@ -1161,7 +1196,7 @@ function AttributeEditor({
         {/* Quick adds desde preset */}
         {type === "text" && values.length === 0 && preset && (
           <div className="flex flex-wrap gap-1.5 pt-1">
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground self-center mr-1">
+            <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground self-center mr-1">
               Sugerencias:
             </span>
             {preset.values.map((pv) => (
@@ -1360,6 +1395,7 @@ export default function VariantsManager({
         stock: inh?.stock ?? 1,
         image: inh?.image ?? null,
         images: inh?.images ?? [],
+        secondary_images: inh?.secondary_images ?? [],
         visible: true,
         agotado: false,
         default_variant: false,
@@ -1535,7 +1571,7 @@ export default function VariantsManager({
         )}
 
         {/* Toggle para activar variantes múltiples */}
-        <div className="relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3.5 border-2 border-dashed border-primary/30 rounded-xl bg-gradient-to-br from-primary/5 to-transparent">
+        <div className="relative overflow-hidden flex items-center justify-between gap-3 px-4 py-3.5 border border-dashed border-primary/30 rounded-xl bg-primary/5">
           <div className="flex items-start gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
               <Layers size={16} />
@@ -1545,7 +1581,7 @@ export default function VariantsManager({
                 ¿Tiene colores, tallas u otras opciones?
               </p>
               <p className="text-xs text-muted-foreground">
-                Activá para gestionar cada combinación por separado
+                Activa para gestionar cada combinación por separado
               </p>
             </div>
           </div>
@@ -1613,7 +1649,7 @@ export default function VariantsManager({
                     : "text-muted-foreground mb-1"
                 }
               />
-              <p className="text-lg font-bold text-foreground leading-none">
+              <p className="text-lg font-semibold tabular-nums text-foreground leading-none">
                 {val}
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">{label}</p>
@@ -1634,7 +1670,7 @@ export default function VariantsManager({
         accent={
           Object.keys(attrMap).length > 0
             ? "bg-primary/15 text-primary"
-            : "bg-amber-100 text-amber-700"
+              : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
         }
         defaultOpen={Object.keys(attrMap).length === 0}
       >
@@ -1701,7 +1737,7 @@ export default function VariantsManager({
             </div>
             {unusedSuggestions.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
-                <span className="text-[11px] uppercase tracking-wider text-muted-foreground self-center mr-1">
+                <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground self-center mr-1">
                   Sugerencias:
                 </span>
                 {unusedSuggestions.map((s) => (
@@ -1721,7 +1757,7 @@ export default function VariantsManager({
           <button
             type="button"
             onClick={() => setShowAttrInput(true)}
-            className="w-full flex items-center justify-center gap-2 text-sm text-muted-foreground border-2 border-dashed border-border rounded-xl py-3 hover:border-primary/40 hover:text-primary hover:bg-accent/30 transition-colors font-medium"
+            className="w-full flex items-center justify-center gap-2 text-sm text-muted-foreground border border-dashed border-border rounded-xl py-3 hover:border-primary/40 hover:text-primary hover:bg-accent/30 transition-colors font-medium"
           >
             <Plus size={14} /> Agregar opción
           </button>
@@ -1741,7 +1777,7 @@ export default function VariantsManager({
             {/* Divisor explicativo */}
             <div className="flex items-center gap-2 pb-1">
               <div className="h-px flex-1 bg-border" />
-              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 Variantes secundarias
               </span>
               <div className="h-px flex-1 bg-border" />
@@ -1777,6 +1813,7 @@ export default function VariantsManager({
                     stock: 0,
                     image: null,
                     images: [],
+                    secondary_images: [],
                     visible: true,
                     agotado: false,
                     default_variant: false,

@@ -1,9 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getServerUser } from "@/lib/server-auth";
-import { hasElevatedStoreRole } from "@/lib/permissions";
 import { fetchStoreAccessData } from "@/lib/supabaseApi";
-import { createServerSupabase } from "@/lib/supabase-server";
 import WelcomeComponent from "@/components/Chadcn-components/Welcome/welcome-component";
 import MembershipsComponent from "@/components/Chadcn-components/Welcome/memberships-component";
 import { CrearClienteComponent } from "@/components/Chadcn-components/Welcome/crear-cliente";
@@ -39,16 +37,13 @@ export default async function page({ searchParams }) {
         : "monthly"
     : null;
 
-  // Los usuarios con el onboarding completado vuelven al dashboard.
-  // Onboarding completo = rol global elevado (manager/admin) O rol de tienda
-  // con control (owner/admin/manager) vía store_members o Sitios.Editor legacy.
-  // La función create_sitio desplegada no eleva siempre public.user.role, así
-  // que store_role es la señal fiable de "ya tiene tienda".
-  if (
-    data?.store_role &&
-    (hasElevatedStoreRole(data.store_role) ||
-      (data?.user?.role && data.user.role !== "user"))
-  ) {
+  const contexts = data?.contexts ?? [];
+  const enabledContexts = contexts.filter((context) => context.access_enabled);
+
+  // Cualquier contexto habilitado (propiedad o membresía activa) permite
+  // entrar al panel. La selección de tienda se resuelve después; si hay
+  // varias, el selector (o la puerta de selección) se encarga.
+  if (enabledContexts.length > 0) {
     redirect("/");
   }
 
@@ -78,24 +73,24 @@ export default async function page({ searchParams }) {
     );
   }
 
-  // Si tiene membresías activas, mostrar la interfaz de membresías
-  if (data?.store_role) {
-    // Obtener todas las membresías activas
-    const supabase = await createServerSupabase();
-    const { data: memberships } = await supabase
-      .from("store_members")
-      .select(
-        `id, store_role, store_id, created_at, active,
-         store:store_id(UUID, name)`,
-      )
-      .eq("user_id", userData.userId)
-      .eq("active", true)
-      .order("created_at", { ascending: false });
+  // Sin accesos habilitados: pueden quedar membresías inactivas como
+  // historial. Se muestran, pero no conceden acceso.
+  if (contexts.length > 0) {
+    const memberships = contexts.map((context) => ({
+      id: context.store_id,
+      store_id: context.store_id,
+      store_role: context.store_role,
+      access_source: context.access_source,
+      created_at: context.created_at,
+      active: context.membership_active === true,
+      access_enabled: context.access_enabled === true,
+      store: { UUID: context.store_id, name: context.store_name },
+    }));
 
     return (
       <MembershipsComponent
         user={data?.user ?? null}
-        memberships={memberships ?? []}
+        memberships={memberships}
       />
     );
   }

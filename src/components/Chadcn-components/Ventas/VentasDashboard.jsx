@@ -332,7 +332,7 @@ function AfiliadoRow({ a, max, index, currency }) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium truncate max-w-[120px]">
+          <span className="text-xs font-medium truncate max-w-30">
             {a.code}
           </span>
           <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -381,7 +381,7 @@ function ProductoRow({ p, max, currency }) {
   return (
     <div className="mb-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs truncate max-w-[200px]">{p.title}</span>
+        <span className="text-xs truncate max-w-50">{p.title}</span>
         <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">
           {p.cant} ud
         </span>
@@ -522,12 +522,12 @@ function TxTable({ compras, currency }) {
                       </div>
                     </div>
                   </td>
-                  <td className="py-2 px-2 border-b border-border max-w-[180px]">
+                  <td className="py-2 px-2 border-b border-border max-w-45">
                     <div className="flex flex-wrap gap-1">
                       {(c.pedido ?? []).map((p, pi) => (
                         <span
                           key={pi}
-                          className="text-[11px] bg-muted text-muted-foreground rounded px-1.5 py-0.5 whitespace-nowrap max-w-[130px] truncate inline-block"
+                          className="text-[11px] bg-muted text-muted-foreground rounded px-1.5 py-0.5 whitespace-nowrap max-w-32.5 truncate inline-block"
                         >
                           {p.title.split(" ").slice(0, 3).join(" ")} ×
                           {p.Cant ?? 1}
@@ -628,7 +628,10 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
     () => buildCodigos(filteredPurchases, webshop?.code ?? []),
     [filteredPurchases, webshop?.code],
   );
-  const pagos = useMemo(() => buildPagos(filteredPurchases), [filteredPurchases]);
+  const pagos = useMemo(
+    () => buildPagos(filteredPurchases),
+    [filteredPurchases],
+  );
   const entregas = useMemo(
     () => buildEntregas(filteredPurchases),
     [filteredPurchases],
@@ -751,9 +754,7 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
           <KpiCard
             label="Crecimiento"
             value={
-              growth != null
-                ? (growth >= 0 ? "+" : "") + growth + "%"
-                : "—"
+              growth != null ? (growth >= 0 ? "+" : "") + growth + "%" : "—"
             }
             sub={`vs mes anterior · ${currency}`}
             trend={growth}
@@ -902,7 +903,9 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
             {codigos.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4">Sin datos</p>
             ) : (
-              codigos.map((c) =>               <CodigoRow key={c.code} c={c} currency={currency} />)
+              codigos.map((c) => (
+                <CodigoRow key={c.code} c={c} currency={currency} />
+              ))
             )}
           </Card>
         </div>
@@ -931,7 +934,7 @@ export default function VentasDashboard({ ThemeContext, initialData }) {
             <CardHeader title="Funnel de conversión" sub="Visitas → ventas" />
             {funnelData.map((f) => (
               <div key={f.label} className="flex items-center gap-3 mb-3">
-                <span className="text-xs text-muted-foreground min-w-[100px] shrink-0">
+                <span className="text-xs text-muted-foreground min-w-25 shrink-0">
                   {f.label}
                 </span>
                 <div

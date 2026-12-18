@@ -148,6 +148,8 @@ export function QuickEssentials({
   onStockChange,
   onPriceCompraChange,
   onEmbajajeChange,
+  secondaryImages = [],
+  onSecondaryImagesChange,
 }) {
   const fileRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -160,6 +162,8 @@ export function QuickEssentials({
   const [urlValue, setUrlValue] = useState("");
   const [isFetchingUrl, setIsFetchingUrl] = useState(false);
   const [urlError, setUrlError] = useState(null);
+
+  const [secondaryUrlValue, setSecondaryUrlValue] = useState("");
 
   const { webshop } = useContext(ThemeContext);
 
@@ -273,11 +277,11 @@ export function QuickEssentials({
   };
 
   return (
-    <section className="bg-card border border-border rounded-xl p-4 sm:p-6 shadow-sm">
+    <section className="bg-card border border-border rounded-xl p-4 sm:p-6 shadow-none">
       <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-primary text-primary-foreground">
-            <Camera size={13} />
+            <Camera size={13} aria-hidden="true" />
           </span>
           <div>
             <h2 className="text-sm sm:text-[15px] font-semibold text-foreground leading-tight">
@@ -288,7 +292,7 @@ export function QuickEssentials({
             </p>
           </div>
         </div>
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground hidden sm:block">
+        <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground hidden sm:block">
           Paso 1
         </span>
       </div>
@@ -306,7 +310,7 @@ export function QuickEssentials({
                 )}
               </div>
               <p className="text-[13px] font-medium text-foreground">
-                Pegá la URL de la imagen
+                Pega la URL de la imagen
               </p>
               <Input
                 autoFocus
@@ -369,21 +373,21 @@ export function QuickEssentials({
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
-                  className="text-[11px] font-medium px-2.5 h-7 rounded-md bg-background/95 text-foreground opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1"
+                  className="text-[11px] font-medium px-2.5 h-7 rounded-md bg-background/95 text-foreground opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex items-center gap-1"
                 >
-                  <Upload size={11} /> Cambiar
+                  <Upload size={11} aria-hidden="true" /> Cambiar
                 </button>
                 <button
                   type="button"
                   onClick={handleRemoveImage}
                   aria-label="Quitar imagen"
-                  className="w-7 h-7 rounded-md bg-destructive text-white opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                  className="w-7 h-7 rounded-md bg-destructive text-white opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity flex items-center justify-center"
                 >
-                  <Trash2 size={11} />
+                  <Trash2 size={11} aria-hidden="true" />
                 </button>
               </div>
               {previewUrl && (
-                <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                <span className="absolute top-2 left-2 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-600 text-white">
                   Sin guardar
                 </span>
               )}
@@ -417,7 +421,7 @@ export function QuickEssentials({
                 Subir imagen
               </p>
               <p className="text-[11px] text-muted-foreground leading-tight">
-                Arrastrá o hacé clic
+                Arrastra o haz clic
                 <br />
                 <span className="text-muted-foreground/70">
                   Opcional · PNG, JPG hasta 10MB
@@ -433,7 +437,8 @@ export function QuickEssentials({
               onClick={openUrlMode}
               className="mt-2 w-full flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
             >
-              <Link2 size={11} />O pegar una URL de imagen
+              <Link2 size={11} aria-hidden="true" />
+              O pegar una URL de imagen
             </button>
           )}
 
@@ -447,6 +452,85 @@ export function QuickEssentials({
               e.target.value = "";
             }}
           />
+
+          {typeof onSecondaryImagesChange === "function" && (
+            <div className="mt-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                  Fotos adicionales
+                </p>
+                <span className="text-[11px] text-muted-foreground">
+                  {secondaryImages.length}
+                </span>
+              </div>
+
+              {secondaryImages.length > 0 && (
+                <div className="grid grid-cols-4 gap-2">
+                  {secondaryImages.map((img, index) => (
+                    <div
+                      key={`${img}-${index}`}
+                      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-secondary"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={img}
+                        alt={`Foto adicional ${index + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSecondaryImagesChange(
+                            secondaryImages.filter((_, i) => i !== index),
+                          )
+                        }
+                        className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-md bg-black/60 text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                        aria-label={`Quitar foto ${index + 1}`}
+                        title="Quitar"
+                      >
+                        <X size={10} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <Input
+                  value={secondaryUrlValue}
+                  onChange={(e) => setSecondaryUrlValue(e.target.value)}
+                  placeholder="URL de imagen adicional"
+                  aria-label="URL de imagen adicional"
+                  className="h-9 rounded-lg text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = secondaryUrlValue.trim();
+                    if (!url) return;
+                    if (secondaryImages.length >= 3) {
+                      toast.info("Máximo 3 fotos adicionales");
+                      return;
+                    }
+                    if (secondaryImages.includes(url)) {
+                      toast.info("Esa imagen ya fue agregada");
+                      return;
+                    }
+                    onSecondaryImagesChange([...secondaryImages, url]);
+                    setSecondaryUrlValue("");
+                  }}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 text-xs font-medium text-foreground hover:bg-accent"
+                >
+                  <Plus size={12} aria-hidden="true" />
+                  Agregar
+                </button>
+              </div>
+              <p className="text-[11px] leading-tight text-muted-foreground">
+                Hasta 3 fotos adicionales por variante. Se muestran en la tienda
+                como galería.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Datos */}
@@ -455,7 +539,7 @@ export function QuickEssentials({
             <div className="flex items-center justify-between mb-1.5">
               <label
                 htmlFor="qe-title"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]"
               >
                 Nombre del producto
                 <span className="text-destructive ml-0.5">*</span>
@@ -476,7 +560,7 @@ export function QuickEssentials({
           <div>
             <label
               htmlFor="qe-category"
-              className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+              className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
             >
               Categoría
               <span className="text-destructive ml-0.5">*</span>
@@ -489,7 +573,7 @@ export function QuickEssentials({
                   onValueChange={onCategoryChange}
                 >
                   <SelectTrigger id="qe-category" className="h-11 rounded-xl">
-                    <SelectValue placeholder="Seleccioná una categoría" />
+                    <SelectValue placeholder="Selecciona una categoría" />
                   </SelectTrigger>
                   <SelectContent>
                     {categories.map((cat, index) => (
@@ -510,7 +594,7 @@ export function QuickEssentials({
                     aria-label="Crear nueva categoría"
                     title="Crear nueva"
                   >
-                    <Plus size={14} />
+                    <Plus size={14} aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -553,9 +637,9 @@ export function QuickEssentials({
                   }
                 >
                   {isCreatingCategory ? (
-                    <Loader2 size={14} className="animate-spin" />
+                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
                   ) : (
-                    <Check size={14} />
+                    <Check size={14} aria-hidden="true" />
                   )}
                 </button>
                 <button
@@ -566,8 +650,9 @@ export function QuickEssentials({
                     setNewCategoryName("");
                   }}
                   className="w-11 h-11 rounded-xl border border-border flex items-center justify-center text-muted-foreground hover:bg-accent transition-colors shrink-0"
+                  aria-label="Cancelar nueva categoría"
                 >
-                  <X size={14} />
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -578,7 +663,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-price"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Precio
                 <span className="text-destructive ml-0.5">*</span>
@@ -600,7 +685,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-stock"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Stock
                 <span className="text-destructive ml-0.5">*</span>
@@ -634,7 +719,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-currency"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Moneda
               </label>
@@ -646,7 +731,7 @@ export function QuickEssentials({
                 }
               >
                 <SelectTrigger id="qe-currency" className="h-11 rounded-xl">
-                  <SelectValue placeholder="Seleccioná una moneda" />
+                  <SelectValue placeholder="Selecciona una moneda" />
                 </SelectTrigger>
                 <SelectContent>
                   {currencies.map((c, index) => (
@@ -665,7 +750,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-price-compra"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Precio de Compra
                 <span className="text-destructive ml-0.5">*</span>
@@ -684,7 +769,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-embalaje"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Embalaje
               </label>
@@ -702,7 +787,7 @@ export function QuickEssentials({
             <div>
               <label
                 htmlFor="qe-old-price"
-                className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider mb-1.5 block"
+                className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em] mb-1.5 block"
               >
                 Precio Antiguo
               </label>
@@ -719,11 +804,11 @@ export function QuickEssentials({
                 />
               </div>
               {oldPriceInvalid ? (
-                <p className="mt-1 text-[11px] text-amber-600 leading-tight">
+                <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400 leading-tight">
                   Debería ser mayor que el precio actual
                 </p>
               ) : (
-                <p className="mt-1 text-[11px] text-muted-foreground/70 leading-tight">
+                <p className="mt-1 text-[11px] text-muted-foreground leading-tight">
                   Opcional · para mostrar el descuento
                 </p>
               )}

@@ -8,7 +8,7 @@ export function ModeToggle({ mode, onChange }) {
     <div
       role="tablist"
       aria-label="Modo de edición"
-      className="inline-flex items-center p-1 rounded-full bg-secondary border border-border"
+      className="inline-flex items-center gap-0.5 rounded-xl border border-border bg-muted p-1"
     >
       <button
         type="button"
@@ -16,13 +16,13 @@ export function ModeToggle({ mode, onChange }) {
         aria-selected={mode === "rapido"}
         onClick={() => onChange("rapido")}
         className={cn(
-          "flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-medium transition-all",
+          "flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           mode === "rapido"
-            ? "bg-background text-foreground shadow-sm"
+            ? "bg-background text-foreground shadow-xs"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <Zap size={12} />
+        <Zap size={12} aria-hidden="true" />
         Rápido
       </button>
       <button
@@ -31,13 +31,13 @@ export function ModeToggle({ mode, onChange }) {
         aria-selected={mode === "detallado"}
         onClick={() => onChange("detallado")}
         className={cn(
-          "flex items-center gap-1.5 px-3 h-8 rounded-full text-xs font-medium transition-all",
+          "flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           mode === "detallado"
-            ? "bg-background text-foreground shadow-sm"
+            ? "bg-background text-foreground shadow-xs"
             : "text-muted-foreground hover:text-foreground",
         )}
       >
-        <SlidersHorizontal size={12} />
+        <SlidersHorizontal size={12} aria-hidden="true" />
         Detallado
       </button>
     </div>

@@ -2,21 +2,14 @@ import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { requireStoreAccess } from "@/lib/store-membership";
 import { mapDiscountCode } from "@/lib/schema-compat";
+import { resolveStoreAccess } from "@/lib/store-access";
 
+// Tienda por defecto cuando la petición no indica una: el mismo contexto
+// seleccionado que usa el panel (cookie validada contra la RPC), nunca "la
+// primera membresía" ni "la más reciente".
 async function activeStoreForUser(supabase, userId) {
-  const { data: memberships } = await supabase
-    .from("store_members")
-    .select("store_id")
-    .eq("user_id", userId)
-    .eq("active", true);
-  if (memberships?.length) return memberships[0].store_id;
-
-  const { data: legacy } = await supabase
-    .from("stores")
-    .select("id_uuid")
-    .eq("editor_id", userId)
-    .maybeSingle();
-  return legacy?.id_uuid ?? null;
+  const access = await resolveStoreAccess(supabase, userId);
+  return access.context?.store_id ?? null;
 }
 
 export async function GET(request) {

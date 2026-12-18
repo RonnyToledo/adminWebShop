@@ -1,11 +1,9 @@
 "use client";
 
-import { Card } from "@/components/ui/card"
-import { ArrowRight, ExternalLink } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { Card } from "@/components/ui/card";
+import { ArrowRight, ExternalLink } from "lucide-react";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
-
-
 
 export function QuickActionCard({
   title,
@@ -18,48 +16,59 @@ export function QuickActionCard({
   const card = (
     <Card
       className={cn(
-        "p-4 transition-all duration-300 group",
-        actionHref && "hover:border-primary/40 hover:bg-secondary/50",
-        className
+        "group gap-0 rounded-xl border-border p-3.5 shadow-none transition-colors duration-200",
+        actionHref && "hover:border-primary/30 hover:bg-secondary/50",
+        className,
       )}
     >
       <div className="flex items-center gap-3">
         {icon && (
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 shrink-0">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-primary">
             {icon}
           </div>
         )}
-        <div className="flex-1 min-w-0">
-          <h4 className="text-sm font-medium text-foreground truncate">{title}</h4>
+        <div className="min-w-0 flex-1">
+          <h4 className="truncate text-sm font-medium text-foreground">
+            {title}
+          </h4>
           {actionHref && external && (
-            <p className="text-xs text-muted-foreground truncate mt-0.5">{actionHref}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {actionHref}
+            </p>
           )}
         </div>
-        <div className="flex items-center shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {actionLabel && (
-            <span className="text-xs text-primary mr-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <span className="hidden text-xs text-primary opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 sm:inline">
               {actionLabel}
             </span>
           )}
-          {external ? (
-            <ExternalLink className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
-          ) : (
-            <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-          )}
+          {actionHref &&
+            (external ? (
+              <ExternalLink
+                className="size-4 text-muted-foreground transition-colors group-hover:text-primary"
+                aria-hidden="true"
+              />
+            ) : (
+              <ArrowRight
+                className="size-4 text-muted-foreground transition-[color,transform] group-hover:translate-x-0.5 group-hover:text-primary motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            ))}
         </div>
       </div>
     </Card>
-  )
+  );
 
   if (!actionHref) return card;
 
   const linkClass =
-    "block cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "block cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
   return external ? (
     <a
       href={actionHref}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className={linkClass}
     >
       {card}

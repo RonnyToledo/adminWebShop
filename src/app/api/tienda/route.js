@@ -83,7 +83,7 @@ const datos = {
   domicilio: true,
   variable: "t",
   envios: "[]",
-  municipio: "",
+  municipality: "",
   stock: false, // ← FIX: agregado default explícito (antes no existía en `datos`)
   tipo: "",
   login: true,
@@ -107,7 +107,10 @@ export async function POST(request) {
     }
     if (account?.owner_aproved !== true) {
       return NextResponse.json(
-        { message: "La creación de la tienda requiere aprobación del propietario." },
+        {
+          message:
+            "La creación de la tienda requiere aprobación del propietario.",
+        },
         { status: 403 },
       );
     }
@@ -116,8 +119,8 @@ export async function POST(request) {
 
     const name = data.get("name") || datos.name;
     const country = data.get("country") || datos.country; // ISO code del país
-    const region = data.get("region") || datos.region; // ISO code (regions.region_code)
-    const municipio = data.get("municipio") || datos.municipio; // nombre libre
+    const region = data.get("region_code") || datos.region_code; // ISO code (regions.region_code)
+    const municipality = data.get("municipality") || datos.municipality; // nombre libre
     const editor = data.get("user") || datos.Editor;
     const email = data.get("email") || datos.email || "";
 
@@ -146,7 +149,7 @@ export async function POST(request) {
       _name: name,
       _country: country,
       _region: region,
-      _municipio: municipio,
+      _municipio: municipality,
       _editor: editor,
       _email: email,
       _stocks: stocks,

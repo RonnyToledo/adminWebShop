@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import React, { useState } from "react";
 import { ArrowRight, Coffee, Lock, Mail } from "lucide-react";
 import Link from "next/link";
@@ -10,13 +11,11 @@ export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setLoading(true);
     setMessage("");
-    setError("");
     try {
       const supabase = getSupabaseClient();
       if (!supabase) throw new Error("Supabase no está disponible.");
@@ -39,9 +38,9 @@ export default function ForgotPassword() {
         "No se pudo solicitar la recuperación:",
         resetError?.message || "Unknown error",
       );
-      setError(
-        "No se pudo solicitar el enlace ahora. Comprueba tu conexión e inténtalo de nuevo.",
-      );
+      toast.error("Error", {
+  description: "No se pudo solicitar el enlace ahora. Comprueba tu conexión e inténtalo de nuevo.",
+});
     } finally {
       setLoading(false);
     }
@@ -90,12 +89,7 @@ export default function ForgotPassword() {
             />
           </div>
 
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          {message && (
+                    {message && (
             <p role="status" className="text-sm text-emerald-700">
               {message}
             </p>

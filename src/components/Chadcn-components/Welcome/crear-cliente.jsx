@@ -39,8 +39,8 @@ import style from "./style.module.css";
 const formSchema = z.object({
   name: z.string().min(1, "El nombre del negocio es requerido"),
   country: z.string().min(1, "El país es requerido"), // ISO code
-  region: z.string().min(1, "La provincia/región es requerida"), // ISO code -> regions.region_code
-  municipio: z.string().min(1, "El municipio es requerido"), // nombre libre
+  region_code: z.string().min(1, "La provincia/región es requerida"), // ISO code -> regions.region_code
+  municipality: z.string().min(1, "El municipio es requerido"), // nombre libre
   stock: z.boolean(),
   moneda_default: z.enum(["USD", "EURO", "MLC", "CUP"]),
   email: z.string().email("Email inválido"),
@@ -51,8 +51,8 @@ const stepSchemas = [
   z.object({ name: z.string().min(1, "El nombre del negocio es requerido") }),
   z.object({
     country: z.string().min(1, "El país es requerido"),
-    region: z.string().min(1, "La provincia/región es requerida"),
-    municipio: z.string().min(1, "El municipio es requerido"),
+    region_code: z.string().min(1, "La provincia/región es requerida"),
+    municipality: z.string().min(1, "El municipio es requerido"),
   }),
   z.object({
     moneda_default: z
@@ -142,7 +142,7 @@ export function CrearClienteComponent({
       : [{ name: "Cuba", isoCode: "CU" }];
 
   const [states, setStates] = useState([]);
-  const [municipios, setMunicipios] = useState([]);
+  const [municipalitys, setMunicipalitys] = useState([]);
   const [loadingStates, setLoadingStates] = useState(false);
   const [loadingCities, setLoadingCities] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -176,8 +176,8 @@ export function CrearClienteComponent({
     defaultValues: {
       name: "",
       country: defaultCountryIso,
-      region: "",
-      municipio: "",
+      region_code: "",
+      municipality: "",
       moneda_default: "CUP",
       email: user?.email || "",
       cell: "",
@@ -205,7 +205,10 @@ export function CrearClienteComponent({
       })
       .catch((error) => {
         if (!active) return;
-        console.error("[welcome] No se pudo comprobar la elegibilidad del trial:", error);
+        console.error(
+          "[welcome] No se pudo comprobar la elegibilidad del trial:",
+          error,
+        );
         setTrialStatusError(
           "No se pudo comprobar si tu cuenta puede solicitar la prueba gratuita.",
         );
@@ -317,7 +320,7 @@ export function CrearClienteComponent({
   const fetchCities = useCallback(
     async (iso, regionIso, signal) => {
       if (!iso || !regionIso) {
-        setMunicipios([]);
+        setMunicipalitys([]);
         return;
       }
       setLoadingCities(true);
@@ -327,15 +330,15 @@ export function CrearClienteComponent({
           { signal },
         );
         if (!res.ok) {
-          setMunicipios([]);
+          setMunicipalitys([]);
           return;
         }
         const names = normalizeCities(await res.json());
-        setMunicipios(names);
-        if (!form.getValues("municipio") && names.length > 0)
-          form.setValue("municipio", names[0]);
+        setMunicipalitys(names);
+        if (!form.getValues("municipality") && names.length > 0)
+          form.setValue("municipality", names[0]);
       } catch (e) {
-        if (e.name !== "AbortError") setMunicipios([]);
+        if (e.name !== "AbortError") setMunicipalitys([]);
       } finally {
         setLoadingCities(false);
       }
@@ -360,7 +363,7 @@ export function CrearClienteComponent({
   useEffect(() => {
     const ctrl = new AbortController();
     fetchStates(selectedCountryIso, ctrl.signal);
-    setMunicipios([]);
+    setMunicipalitys([]);
     setStates([]);
     return () => ctrl.abort();
   }, [selectedCountryIso, fetchStates, form]);
@@ -383,8 +386,8 @@ export function CrearClienteComponent({
     fd.append("user", user?.id || user?.user?.id || "");
     fd.append("name", values.name);
     fd.append("country", values.country); // ISO code del país
-    fd.append("region", values.region); // ISO code de la región (regions.region_code)
-    fd.append("municipio", values.municipio);
+    fd.append("region_code", values.region_code); // ISO code de la región (regions.region_code)
+    fd.append("municipality", values.municipality);
     fd.append("moneda_default", values.moneda_default);
     fd.append("email", values.email);
     fd.append("cell", values.cell);
@@ -504,8 +507,8 @@ export function CrearClienteComponent({
                       field.onChange(iso); // guardamos el ISO code directo
                       setSelectedCountryIso(iso);
                       form.setValue("region", "");
-                      form.setValue("municipio", "");
-                      setMunicipios([]);
+                      form.setValue("municipality", "");
+                      setMunicipalitys([]);
                       setStates([]);
                     }}
                     value={selectedCountryIso}
@@ -544,7 +547,7 @@ export function CrearClienteComponent({
                   <Select
                     onValueChange={(v) => {
                       field.onChange(v); // isoCode de la región
-                      form.setValue("municipio", "");
+                      form.setValue("municipality", "");
                     }}
                     value={field.value}
                     disabled={loadingStates || states.length === 0}
@@ -575,10 +578,10 @@ export function CrearClienteComponent({
             {/* Municipio */}
             <FormField
               control={form.control}
-              name="municipio"
+              name="municipality"
               render={({ field, fieldState }) => (
                 <FieldInput
-                  id="municipio"
+                  id="municipality"
                   label="Ciudad / Municipio / Localidad"
                   focused={focused}
                   setFocused={setFocused}
@@ -587,11 +590,11 @@ export function CrearClienteComponent({
                   <Select
                     onValueChange={field.onChange}
                     value={field.value}
-                    disabled={loadingCities || municipios.length === 0}
+                    disabled={loadingCities || municipalitys.length === 0}
                   >
                     <SelectTrigger
                       className={`${baseInput} h-auto`}
-                      onFocus={() => setFocused("municipio")}
+                      onFocus={() => setFocused("municipality")}
                       onBlur={() => setFocused(null)}
                     >
                       <SelectValue
@@ -603,7 +606,7 @@ export function CrearClienteComponent({
                       />
                     </SelectTrigger>
                     <SelectContent>
-                      {municipios.map((m, i) => (
+                      {municipalitys.map((m, i) => (
                         <SelectItem key={i} value={m}>
                           {m}
                         </SelectItem>
@@ -825,7 +828,8 @@ export function CrearClienteComponent({
           )}
           {planSaveError && (
             <p role="alert" className="mb-3 text-sm text-destructive">
-              No se pudo guardar el plan seleccionado en tu cuenta. Contacta al administrador antes de continuar.
+              No se pudo guardar el plan seleccionado en tu cuenta. Contacta al
+              administrador antes de continuar.
             </p>
           )}
           <h2 className="text-[36px] font-normal leading-[1.15] text-foreground italic m-0">
@@ -960,7 +964,7 @@ export function CrearClienteComponent({
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: slideDir * -24 }}
                   transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                  className="min-h-[240px]"
+                  className="min-h-60"
                 >
                   {renderStep()}
                 </motion.div>
@@ -997,8 +1001,8 @@ export function CrearClienteComponent({
                     </p>
                   ) : trialStatusError ? (
                     <p role="alert" className="text-sm text-destructive">
-                      {trialStatusError} Puedes crear la tienda sin la prueba
-                      y contactar al administrador para continuar.
+                      {trialStatusError} Puedes crear la tienda sin la prueba y
+                      contactar al administrador para continuar.
                     </p>
                   ) : (
                     <p className="text-sm text-muted-foreground" role="status">

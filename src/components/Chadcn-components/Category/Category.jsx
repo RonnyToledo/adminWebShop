@@ -297,7 +297,9 @@ export default function Category({ ThemeContext, initialData }) {
         ? [
             {
               id: "save-categories",
-              label: downloading ? "Guardando categorías..." : "Guardar cambios",
+              label: downloading
+                ? "Guardando categorías..."
+                : "Guardar cambios",
               icon: Save,
               disabled: downloading,
               onSelect: () => form.current?.requestSubmit(),
@@ -329,79 +331,77 @@ export default function Category({ ThemeContext, initialData }) {
 
         <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Nueva categoría</DialogTitle>
-                <DialogDescription>
-                  Crea una nueva categoría para organizar tus productos.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
-                    Nombre
-                  </Label>
-                  <Input
-                    value={newCat.name || ""}
-                    onChange={(e) =>
-                      setNewCat({ ...newCat, name: e.target.value })
-                    }
-                    placeholder="Ej: Bebidas"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
-                    Descripción (opcional)
-                  </Label>
-                  <Textarea
-                    value={newCat.description || ""}
-                    onChange={(e) =>
-                      setNewCat({ ...newCat, description: e.target.value })
-                    }
-                    placeholder="Describe brevemente..."
-                    rows={2}
-                  />
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-secondary/30">
-                  <Label className="text-sm">Subtienda</Label>
-                  <Switch
-                    checked={!!newCat.subtienda}
-                    onCheckedChange={(v) =>
-                      setNewCat({ ...newCat, subtienda: v })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
-                  <div>
-                    <Label className="text-sm flex items-center gap-1.5">
-                      <Crown size={13} className="text-amber-500" /> Premium
-                    </Label>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Solo visible para clientes Premium
-                    </p>
-                  </div>
-                  <Switch
-                    checked={!!newCat.premium}
-                    onCheckedChange={(v) =>
-                      setNewCat({ ...newCat, premium: v })
-                    }
-                  />
-                </div>
+            <DialogHeader>
+              <DialogTitle>Nueva categoría</DialogTitle>
+              <DialogDescription>
+                Crea una nueva categoría para organizar tus productos.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
+                  Nombre
+                </Label>
+                <Input
+                  value={newCat.name || ""}
+                  onChange={(e) =>
+                    setNewCat({ ...newCat, name: e.target.value })
+                  }
+                  placeholder="Ej: Bebidas"
+                />
               </div>
-              <DialogFooter>
-                <button
-                  onClick={() => setIsAddDialogOpen(false)}
-                  className="text-sm px-4 py-2 rounded-xl border border-border text-foreground hover:bg-secondary/60 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={addCategory}
-                  disabled={add || downloading || deleting}
-                  className="text-sm px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {add ? "Creando..." : "Crear"}
-                </button>
-              </DialogFooter>
+              <div className="space-y-1.5">
+                <Label className="text-[11px] text-muted-foreground uppercase tracking-widest">
+                  Descripción (opcional)
+                </Label>
+                <Textarea
+                  value={newCat.description || ""}
+                  onChange={(e) =>
+                    setNewCat({ ...newCat, description: e.target.value })
+                  }
+                  placeholder="Describe brevemente..."
+                  rows={2}
+                />
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-secondary/30">
+                <Label className="text-sm">Subtienda</Label>
+                <Switch
+                  checked={!!newCat.subtienda}
+                  onCheckedChange={(v) =>
+                    setNewCat({ ...newCat, subtienda: v })
+                  }
+                />
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-xl border border-amber-500/30 bg-amber-500/5">
+                <div>
+                  <Label className="text-sm flex items-center gap-1.5">
+                    <Crown size={13} className="text-amber-500" /> Premium
+                  </Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Solo visible para clientes Premium
+                  </p>
+                </div>
+                <Switch
+                  checked={!!newCat.premium}
+                  onCheckedChange={(v) => setNewCat({ ...newCat, premium: v })}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <button
+                onClick={() => setIsAddDialogOpen(false)}
+                className="text-sm px-4 py-2 rounded-xl border border-border text-foreground hover:bg-secondary/60 transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={addCategory}
+                disabled={add || downloading || deleting}
+                className="text-sm px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {add ? "Creando..." : "Crear"}
+              </button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
@@ -451,7 +451,6 @@ export default function Category({ ThemeContext, initialData }) {
               </AnimatePresence>
             </div>
           </SortableContext>
-
         </form>
       </DndContext>
 
@@ -459,7 +458,7 @@ export default function Category({ ThemeContext, initialData }) {
         type="button"
         onClick={() => setIsAddDialogOpen(true)}
         aria-label="Crear nueva categoría"
-        className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/30 bg-primary/[0.025] px-4 py-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="group flex w-full items-center gap-3 rounded-xl border border-dashed border-primary/30 bg-primary/2.5 px-4 py-3 text-left transition-colors hover:border-primary/60 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary">
           <Plus className="size-4 transition-transform duration-200 group-hover:rotate-90" />

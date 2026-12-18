@@ -35,6 +35,12 @@
         "href": "/blog",
         "icon": "BookIcon",
         "requiredAction": "write"
+      },
+      {
+        "label": "Eventos",
+        "href": "/events",
+        "icon": "CalendarDays",
+        "requiredAction": "write"
       }
     ]
   },
@@ -65,6 +71,17 @@
         "href": "/ventas",
         "icon": "AddCardIcon",
         "requiredAction": "analytics"
+      }
+    ]
+  },
+  {
+    "group": "Opiniones",
+    "links": [
+      {
+        "label": "Opiniones",
+        "href": "/reviews",
+        "icon": "ReviewsRoundedIcon",
+        "requiredAction": "moderate_reviews"
       }
     ]
   },

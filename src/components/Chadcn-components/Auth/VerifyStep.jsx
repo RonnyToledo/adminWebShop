@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Mail } from "lucide-react";
@@ -10,7 +11,6 @@ export default function VerifyStep({ email, nextPath, onBack }) {
   const [loading, setLoading] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
 
   useEffect(() => {
     if (cooldown <= 0) return undefined;
@@ -24,12 +24,13 @@ export default function VerifyStep({ email, nextPath, onBack }) {
   const resend = async () => {
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setError("No se pudo conectar con el servicio de autenticación.");
+      toast.error("Error", {
+        description: "No se pudo conectar con el servicio de autenticación.",
+      });
       return;
     }
 
     setLoading(true);
-    setError("");
     setNotice("");
     try {
       const { error: resendError } = await supabase.auth.resend({
@@ -54,9 +55,9 @@ export default function VerifyStep({ email, nextPath, onBack }) {
         "No se pudo reenviar la verificación:",
         resendError?.message || "Unknown error",
       );
-      setError(
-        "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
-      );
+      toast.error("Error", {
+  description: "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
+});
     } finally {
       setLoading(false);
     }
@@ -89,12 +90,7 @@ export default function VerifyStep({ email, nextPath, onBack }) {
           {notice}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-sm leading-5 text-destructive">
-          {error}
-        </p>
-      )}
-
+      
       <button
         type="button"
         onClick={resend}

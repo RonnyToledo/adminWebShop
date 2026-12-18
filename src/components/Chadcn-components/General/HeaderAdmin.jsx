@@ -12,14 +12,11 @@ import {
   CreditCard,
   Users,
   UserRound,
+  MessageSquareQuote,
 } from "lucide-react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/lib/supa";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
 import { HeaderActionsContext } from "@/context/useContext";
@@ -53,7 +50,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollHide } from "@/hooks/useHeaderBehavior";
 import { useHeaderMetrics } from "@/hooks/useNavMetrics";
 import { useAccountSwitcher } from "@/lib/useAccountSwitcher";
-import { CgMoreVertical } from "react-icons/cg";
+import StoreSwitcher from "@/components/Chadcn-components/General/StoreSwitcher";
+import { cn } from "@/lib/utils";
 // ─── Generador de títulos dinámicos ──────────────────────────────────────────
 function getDynamicTitle(pathname, webshop) {
   const hour = new Date().getHours();
@@ -70,6 +68,8 @@ function getDynamicTitle(pathname, webshop) {
     return { name: "Detalle del pedido", group: "Ventas y análisis" };
   if (/^\/analytics\/new$/.test(pathname))
     return { name: "Nuevo reporte", group: "Ventas y análisis" };
+  if (/^\/events\/[^/]+\/edit$/.test(pathname))
+    return { name: "Editar evento", group: "Contenido" };
 
   const titles = {
     "/": { name: `${greeting}${name ? ", " + name : ""} 👋`, group: "Inicio" },
@@ -78,6 +78,8 @@ function getDynamicTitle(pathname, webshop) {
     "/category": { name: "Categorías", group: "Catálogo" },
     "/blog": { name: "Blog", group: "Contenido" },
     "/blog/new": { name: "Crear entrada del blog", group: "Contenido" },
+    "/events": { name: "Eventos", group: "Contenido" },
+    "/events/new": { name: "Crear evento", group: "Contenido" },
     "/orders": { name: "Pedidos", group: "Ventas y análisis" },
     "/ventas": { name: "Ventas", group: "Ventas y análisis" },
     "/analytics": { name: "Analíticas", group: "Ventas y análisis" },
@@ -92,6 +94,7 @@ function getDynamicTitle(pathname, webshop) {
     "/planes": { name: "Planes", group: "Configuración" },
     "/team": { name: "Equipo", group: "Equipo" },
     "/teams-of-service": { name: "Miembros", group: "Equipo" },
+    "/mi-opinion": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
     "/rouai-guide": { name: "RouAI Guide", group: "Ayuda" },
   };
 
@@ -146,6 +149,7 @@ export default function HeaderAdmin({
   const pathname = usePathname();
   const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
+  const canModerateReviews = webshop?.is_store_owner === true;
   const isMobile = useIsMobile();
   const isHidden = useScrollHide();
   const title = useMemo(
@@ -162,15 +166,23 @@ export default function HeaderAdmin({
       navLinks
         .map((section) => {
           const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
-          if (!can(storeRole, requiredAction)) return null;
+          if (
+            requiredAction === "moderate_reviews"
+              ? !canModerateReviews
+              : !can(storeRole, requiredAction)
+          ) {
+            return null;
+          }
           const links = section.links.filter(
             (item) =>
-              !item.requiredAction || can(storeRole, item.requiredAction),
+              item.requiredAction === "moderate_reviews"
+                ? canModerateReviews
+                : !item.requiredAction || can(storeRole, item.requiredAction),
           );
           return links.length ? { ...section, links } : null;
         })
         .filter(Boolean),
-    [storeRole],
+    [canModerateReviews, storeRole],
   );
   const navigateFromSearch = (href) => {
     setSearchOpen(false);
@@ -322,7 +334,7 @@ export default function HeaderAdmin({
           className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-300 motion-reduce:animate-none"
         >
           {/* Izquierda: migas + título (el título se anima al cambiar de ruta) */}
-          <p className="flex items-center gap-1 text-[11px] font-medium leading-none text-slate-400">
+          <p className="flex items-center gap-1 text-[11px] font-medium uppercase leading-none tracking-[0.08em] text-slate-400">
             <span>RouAdmin</span>
             <span aria-hidden="true">/</span>
             <span className="truncate text-slate-500">{title.group}</span>
@@ -330,6 +342,9 @@ export default function HeaderAdmin({
           <h1 className="mt-1 truncate text-sm font-semibold leading-tight text-slate-900">
             {title.name}
           </h1>
+        </div>
+        <div className="ml-2 shrink-0">
+          <StoreSwitcher ThemeContext={ThemeContext} />
         </div>
       </div>
 
@@ -340,8 +355,8 @@ export default function HeaderAdmin({
           className="relative h-10 flex-1 justify-start gap-2 rounded-xl border border-slate-200 bg-white/70 text-sm font-normal text-slate-500 transition-colors duration-150 hover:bg-white hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-400"
           onClick={() => setSearchOpen(true)}
         >
-          <Search size={16} strokeWidth={1.9} />
-          Buscar una sección...
+          <Search size={16} strokeWidth={1.9} aria-hidden="true" />
+          Buscar secciones, productos…
           <kbd
             aria-hidden="true"
             className="absolute right-2.5 rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500"
@@ -356,11 +371,11 @@ export default function HeaderAdmin({
         <Button
           variant="ghost"
           size="icon"
-          className={cn_md_hidden(ICON_BUTTON)}
+          className={cn(ICON_BUTTON, "md:hidden")}
           onClick={() => setSearchOpen(true)}
           aria-label="Buscar"
         >
-          <Search size={18} strokeWidth={1.9} />
+          <Search size={18} strokeWidth={1.9} aria-hidden="true" />
         </Button>
 
         <DropdownMenu>
@@ -370,15 +385,19 @@ export default function HeaderAdmin({
                 ? `Abrir acciones, ${notificaciones.count} notificaciones sin leer`
                 : "Abrir acciones"
             }
-            variant="ghost"
-            size="icon"
-            className="relative inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white/70 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-white hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+            className="relative flex h-11 shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white/70 pl-1 pr-2 text-slate-500 transition-[background-color,color,transform] duration-150 hover:bg-white hover:text-slate-900 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none data-[state=open]:bg-white data-[state=open]:text-slate-900"
           >
-            <ChevronDown size={15} strokeWidth={2} />
+            <Avatar className="size-8">
+              <AvatarImage src={accountImage} alt="" />
+              <AvatarFallback className="bg-slate-100 text-slate-500">
+                <UserRound className="size-4" aria-hidden="true" />
+              </AvatarFallback>
+            </Avatar>
+            <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
             {notificaciones.unread && (
               <span
                 aria-hidden="true"
-                className="absolute -right-1 -top-1 size-2.5 rounded-full bg-destructive ring-2 ring-white shadow-sm"
+                className="absolute -right-1 -top-1 size-2.5 rounded-full bg-destructive ring-2 ring-slate-50"
               />
             )}
           </DropdownMenuTrigger>
@@ -442,6 +461,12 @@ export default function HeaderAdmin({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
+              {webshop?.user?.id && (
+                <DropdownMenuItem onClick={() => router.push("/mi-opinion")}>
+                  <MessageSquareQuote size={16} />
+                  <span>Mi opinión sobre RouMenu</span>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onClick={() => setAccountsOpen(true)}
                 className={webshop?.user?.id ? "gap-3 py-2" : undefined}
@@ -449,10 +474,7 @@ export default function HeaderAdmin({
                 {webshop?.user?.id ? (
                   <>
                     <Avatar className="size-8">
-                      <AvatarImage
-                        src={accountImage}
-                        alt=""
-                      />
+                      <AvatarImage src={accountImage} alt="" />
                       <AvatarFallback>
                         <UserRound className="size-4" />
                       </AvatarFallback>
@@ -586,9 +608,4 @@ export default function HeaderAdmin({
       </CommandDialog>
     </header>
   );
-}
-
-// El botón de búsqueda móvil se oculta desde md (ahí aparece el campo ancho)
-function cn_md_hidden(base) {
-  return `${base} md:hidden`;
 }

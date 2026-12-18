@@ -18,18 +18,18 @@ export function pickStoreAccentImage({ urlPoster, banner }) {
 /**
  * Resuelve el color de énfasis de la tienda respetando la configuración
  * de /theme:
- * - colorAutomatic = false → se conserva el color manual.
- * - colorAutomatic = true  → se extrae del póster (o del banner si no hay).
+ * - color_automatic = false → se conserva el color manual.
+ * - color_automatic = true  → se extrae del póster (o del banner si no hay).
  */
 export async function resolveStoreAccentColor({
   urlPoster,
   banner,
   color,
-  colorAutomatic,
+  color_automatic,
 }) {
   const manualColor = cleanUrl(color) || null;
 
-  if (!colorAutomatic) return manualColor;
+  if (!color_automatic) return manualColor;
 
   const imageUrl = pickStoreAccentImage({ urlPoster, banner });
   if (!imageUrl) return manualColor;

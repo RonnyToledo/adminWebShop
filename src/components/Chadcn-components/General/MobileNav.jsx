@@ -38,7 +38,7 @@ import {
   Users,
   ReceiptText,
   MoreHorizontal,
-  ChevronDown,
+  CalendarDays,
 } from "lucide-react";
 import navLinks from "@/components/json/link.json";
 import { can, NAV_PERMISSIONS } from "@/lib/permissions";
@@ -47,7 +47,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { signOutClient } from "@/lib/signOutClient";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollHide } from "@/hooks/useHeaderBehavior";
@@ -66,6 +65,7 @@ const LINK_ICONS = {
   Inventory2RoundedIcon: Package,
   CategoryRoundedIcon: FolderTree,
   BookIcon: Newspaper,
+  CalendarDays,
   AttachMoneyRoundedIcon: BadgePercent,
   BarChartIcon: BarChart3,
   ListIcon: ClipboardList,
@@ -121,6 +121,7 @@ export default function MobileNav({ ThemeContext }) {
   const pathname = usePathname();
   const router = useRouter();
   const storeRole = webshop?.store_role ?? "owner";
+  const canModerateReviews = webshop?.is_store_owner === true;
   const canWrite = can(storeRole, "write");
   const isMobile = useIsMobile();
   const [fanOpen, setFanOpen] = useState(false);
@@ -185,15 +186,23 @@ export default function MobileNav({ ThemeContext }) {
     () =>
       navLinks.flatMap((section) => {
         const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
-        if (!can(storeRole, requiredAction)) return [];
+        if (
+          requiredAction === "moderate_reviews"
+            ? !canModerateReviews
+            : !can(storeRole, requiredAction)
+        ) {
+          return [];
+        }
         return section.links.filter(
           (item) =>
             !DIRECT_HREFS.has(item.href) &&
             !HEADER_MENU_HREFS.has(item.href.split("?")[0]) &&
-            (!item.requiredAction || can(storeRole, item.requiredAction)),
+            (item.requiredAction === "moderate_reviews"
+              ? canModerateReviews
+              : !item.requiredAction || can(storeRole, item.requiredAction)),
         );
       }),
-    [storeRole],
+    [canModerateReviews, storeRole],
   );
 
   // Opción "Nuevo" que corresponde a la sección actual (se resalta en el abanico)
@@ -249,7 +258,7 @@ export default function MobileNav({ ThemeContext }) {
         tabIndex={-1}
         onClick={closeAll}
         className={cn(
-          "fixed block inset-0 z-40 bg-slate-900/25 backdrop-blur-md transition-opacity  duration-300 motion-reduce:transition-none lg:hidden",
+          "fixed block inset-0 z-40 bg-slate-900/25 backdrop-blur-md transition-opacity duration-300 motion-reduce:transition-none lg:hidden",
           overlayOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -308,7 +317,7 @@ export default function MobileNav({ ThemeContext }) {
                       : "border-white/80 bg-white/85 text-slate-700",
                   )}
                 >
-                  <Icon size={21} strokeWidth={1.9} />
+                  <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
                   <span
                     style={{
                       opacity: fanOpen ? 1 : 0,
@@ -332,7 +341,7 @@ export default function MobileNav({ ThemeContext }) {
         }}
         ref={refDock}
         aria-label="Navegación principal"
-        className="nav-motion sticky inset-x-0 bottom-0 z-50 border-t border-slate-200/70 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden s h-16"
+        className="nav-motion sticky inset-x-0 bottom-0 z-50 border-t border-slate-200/70 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden h-16"
       >
         <ul className="mx-auto flex max-w-lg items-stretch px-1 pb-1.5">
           <li className="flex-1">
@@ -426,11 +435,6 @@ export default function MobileNav({ ThemeContext }) {
                           : "text-slate-500",
                       )}
                     />
-                    <ChevronDown
-                      size={10}
-                      strokeWidth={2.2}
-                      className="absolute bottom-0 right-1 text-slate-500"
-                    />
                   </NavPill>
                   <span>Más</span>
                 </button>
@@ -445,7 +449,10 @@ export default function MobileNav({ ThemeContext }) {
               >
                 {/* Árbol de navegación en cuadrícula */}
                 {/* Todos los enlaces en una sola cuadrícula */}
-                <div className="max-h-[min(58dvh,26rem)] overflow-y-auto overscroll-contain px-3 pb-1 pt-3">
+                <div className="max-h-[min(58dvh,26rem)] overflow-y-auto overscroll-contain px-3 pb-3 pt-3">
+                  <p className="px-1 pb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400">
+                    Más secciones
+                  </p>
                   <ul className="grid grid-cols-3 gap-1">
                     {configLinks.map((item, index) => {
                       const Icon = LINK_ICONS[item.icon] ?? Package;
@@ -473,7 +480,7 @@ export default function MobileNav({ ThemeContext }) {
                                   : "bg-slate-100 text-slate-600 group-hover:bg-slate-200",
                               )}
                             >
-                              <Icon size={18} strokeWidth={1.9} />
+                              <Icon size={18} strokeWidth={1.9} aria-hidden="true" />
                             </span>
                             <span
                               className={cn(

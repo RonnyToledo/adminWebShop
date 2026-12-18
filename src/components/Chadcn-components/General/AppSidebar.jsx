@@ -27,10 +27,12 @@ import {
   Puzzle,
   PenLine,
   BadgePercent,
+  MessageSquareText,
   Settings2,
   LogOut,
   AlignHorizontalJustifyStart,
   ReceiptText,
+  CalendarDays,
 } from "lucide-react";
 import navLinks from "@/components/json/link.json";
 import { cn } from "@/lib/utils";
@@ -58,6 +60,7 @@ const iconMap = {
   CategoryRoundedIcon: FolderTree,
   BarChartIcon: BarChart3,
   BookIcon: Newspaper,
+  CalendarDays,
   NotificationsIcon: Bell,
   AddCardIcon: CreditCard,
   AddCircleRoundedIcon: PlusCircle,
@@ -69,6 +72,7 @@ const iconMap = {
   EditNoteRoundedIcon: PenLine,
   ColorLensRoundedIcon: Palette,
   AttachMoneyRoundedIcon: BadgePercent,
+  ReviewsRoundedIcon: MessageSquareText,
   AppSettingsAltRoundedIcon: Settings2,
   Settings: Settings2,
   Eye,
@@ -87,22 +91,33 @@ export default function AppSidebar({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
   const pathname = usePathname();
   const storeRole = webshop?.store_role ?? "owner";
+  // La moderación comercial es exclusiva del propietario titular de la tienda
+  // (stores.editor_id). El rol de membresía por sí solo no la habilita.
+  const canModerateReviews = webshop?.is_store_owner === true;
 
   // Secciones filtradas por permisos
   const sections = useMemo(() => {
     return navLinks
       .map((section) => {
         const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
-        if (!can(storeRole, requiredAction)) return null;
+        if (
+          requiredAction === "moderate_reviews"
+            ? !canModerateReviews
+            : !can(storeRole, requiredAction)
+        ) {
+          return null;
+        }
         const links = section.links.filter(
           (item) =>
             !HEADER_MENU_HREFS.has(pathOf(item.href)) &&
-            (!item.requiredAction || can(storeRole, item.requiredAction)),
+            (item.requiredAction === "moderate_reviews"
+              ? canModerateReviews
+              : !item.requiredAction || can(storeRole, item.requiredAction)),
         );
         return links.length ? { ...section, links } : null;
       })
       .filter(Boolean);
-  }, [storeRole]);
+  }, [canModerateReviews, storeRole]);
 
   // Solo el enlace más específico queda activo (p. ej. /blog/new no enciende /blog)
   const activeHref = useMemo(() => {
@@ -175,7 +190,7 @@ function SidebarPanel({ sections, activeHref }) {
               )}
             >
               {section.group && (
-                <SidebarGroupLabel className="px-3 text-xs font-medium text-slate-400 group-data-[collapsible=icon]:pointer-events-none">
+                <SidebarGroupLabel className="px-3 text-[11px] font-medium uppercase tracking-[0.08em] text-slate-400 group-data-[collapsible=icon]:pointer-events-none">
                   {sentenceCase(section.group)}
                 </SidebarGroupLabel>
               )}
@@ -191,7 +206,7 @@ function SidebarPanel({ sections, activeHref }) {
                           tooltip={item.label}
                           className={cn(
                             "group/link h-auto min-h-11 gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-[width,height,padding,background-color,color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-slate-400 motion-reduce:transition-none",
-                            "group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&>svg]:size-4.5! text-primary",
+                            "group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:min-h-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! [&>svg]:size-4.5!",
                             isActive
                               ? "bg-slate-800! text-white! shadow-sm shadow-slate-900/20 hover:bg-slate-800! hover:text-white!"
                               : "text-slate-600! hover:bg-slate-200/70! hover:text-slate-900!",
@@ -202,9 +217,9 @@ function SidebarPanel({ sections, activeHref }) {
                             aria-current={isActive ? "page" : undefined}
                             aria-label={collapsed ? item.label : undefined}
                             className={cn(
-                              "flex items-center w-full",
+                              "flex w-full items-center",
                               !collapsed
-                                ? "gap-2 justify-start"
+                                ? "gap-3 justify-start"
                                 : "justify-center",
                             )}
                           >

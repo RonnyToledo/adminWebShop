@@ -9,6 +9,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { mapStore } from "@/lib/schema-compat";
+import { resolveStoreAccess } from "@/lib/store-access";
 import {
   buildAuthCallbackUrl,
   classifySignInError,
@@ -251,16 +252,22 @@ export async function POST(request) {
     }
     if (!authData.user) return errorResponse("BAD_CREDENTIALS");
 
-    // 2. Consultar tienda asociada
-    const { data: sitioRow, error: sitioError } = await supabase
-      .from("stores")
-      .select("id_uuid, slug, active, plan_id, plan_expires_at, name")
-      .eq("editor_id", authData.user.id)
-      .maybeSingle();
-    const sitio = mapStore(sitioRow);
+    // 2. Resolver la tienda activa. Con pluripropiedad no se puede usar
+    //    maybeSingle sobre editor_id: se usa el contexto seleccionado y solo
+    //    se valida el plan cuando la tienda es inequívoca.
+    let sitio = null;
+    const access = await resolveStoreAccess(supabase, authData.user.id);
+    if (!access.error && access.context && !access.needsSelection) {
+      const { data: sitioRow, error: sitioError } = await supabase
+        .from("stores")
+        .select("id_uuid, slug, active, plan_id, plan_expires_at, name")
+        .eq("id_uuid", access.context.store_id)
+        .maybeSingle();
+      if (!sitioError) sitio = mapStore(sitioRow);
+    }
 
-    // Bloquear solo si tiene tienda pero está en mal estado
-    if (!sitioError && sitio) {
+    // Bloquear solo si la tienda activa está en mal estado
+    if (sitio) {
       const planError = checkPlanStatus(sitio);
       if (planError) {
         await supabase.auth.signOut();

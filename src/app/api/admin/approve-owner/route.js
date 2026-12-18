@@ -92,50 +92,34 @@ export async function POST(request) {
       });
     }
 
-    // Aprobar: asignar como owner en store_members
-    const { data: existingMember, error: memberCheckError } = await supabase
-      .from("store_members")
-      .select("id, store_role, active")
-      .eq("store_id", store_id)
-      .eq("user_id", targetUser.id)
-      .maybeSingle();
-
-    if (memberCheckError) return err(memberCheckError.message, 500);
-
-    if (existingMember) {
-      if (!existingMember.active) {
-        // Reactivar y cambiar rol a owner
-        const { error: updateError } = await supabase
-          .from("store_members")
-          .update({ store_role: "owner", active: true })
-          .eq("id", existingMember.id);
-
-        if (updateError) return err(updateError.message, 500);
-      } else if (existingMember.store_role !== "owner") {
-        // Ya es miembro, cambiar rol a owner
-        const { error: updateError } = await supabase
-          .from("store_members")
-          .update({ store_role: "owner" })
-          .eq("id", existingMember.id);
-
-        if (updateError) return err(updateError.message, 500);
-      } else {
-        return err("El usuario ya es owner de esta tienda", 409);
-      }
-    } else {
-      // Crear nuevo registro como owner
-      const { error: insertError } = await supabase
-        .from("store_members")
-        .insert({
-          store_id,
-          user_id: targetUser.id,
-          store_role: "owner",
-          invited_by: user.id,
-          active: true,
-        });
-
-      if (insertError) return err(insertError.message, 500);
+    // Aprobar: la propiedad se guarda en stores.editor_id. No se crean
+    // membresías con rol owner (la propiedad no es una membresía).
+    if (store.editor_id === targetUser.id) {
+      return err("El usuario ya es owner de esta tienda", 409);
     }
+
+    // La aprobación no transfiere propiedades existentes: si la tienda ya
+    // tiene owner, el cambio debe hacerse desde el flujo de transferencia.
+    if (store.editor_id) {
+      return err(
+        "La tienda ya tiene un propietario. Usá la transferencia de propiedad.",
+        409,
+      );
+    }
+
+    const { error: ownershipError } = await supabase
+      .from("stores")
+      .update({ editor_id: targetUser.id })
+      .eq("id_uuid", store_id);
+
+    if (ownershipError) return err(ownershipError.message, 500);
+
+    const { error: userUpdateError } = await supabase
+      .from("user")
+      .update({ owner_aproved: true })
+      .eq("id", targetUser.id);
+
+    if (userUpdateError) return err(userUpdateError.message, 500);
 
     // Auditar
     await supabase.from("audit_log").insert({
@@ -143,7 +127,7 @@ export async function POST(request) {
       user_id: user.id,
       store_role: "admin",
       action: "owner.approved",
-      entity: "store_members",
+      entity: "stores",
       entity_id: targetUser.id,
       payload: { email: targetUser.email, store_name: store.name },
     });

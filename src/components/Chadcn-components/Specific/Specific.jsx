@@ -3,6 +3,7 @@ import React, { useState, useContext, useEffect } from "react";
 import axios from "axios";
 import ConfirmationOut from "@/components/globalFunction/confirmationOut";
 import ProductEditForm from "../Products/product-edit-form";
+import { useSaveProgress } from "../shared/saving-bar";
 import { toast } from "sonner";
 import { hasChanged } from "@/utils/hasChanges";
 
@@ -27,6 +28,7 @@ const defaultProduct = {
 
 export default function Specific({ specific, ThemeContext, initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
+  const { phase, progress, run } = useSaveProgress();
   const [downloading, setDownloading] = useState(false);
   const [products, setProducts] = useState(defaultProduct);
   const [variantImageBlobs, setVariantImageBlobs] = useState(new Map());
@@ -130,7 +132,13 @@ export default function Specific({ specific, ThemeContext, initialData }) {
       const productVariants = products.product_variants ?? [];
 
       const cleanVariants = productVariants.map(
-        ({ _localPreview, _deleteImage, ...rest }) => rest,
+        ({
+          _localPreview,
+          _deleteImage,
+          _secondaryFiles,
+          _secondaryDelete,
+          ...rest
+        }) => rest,
       );
       formData.append("variants", JSON.stringify(cleanVariants));
 
@@ -147,10 +155,49 @@ export default function Specific({ specific, ThemeContext, initialData }) {
       }
       formData.append("variantImageMeta", JSON.stringify(variantMeta));
 
-      const putPromise = axios.put(
-        `/api/tienda/${webshop.store.sitioweb}/products/${products.productId}/`,
-        formData,
-        { withCredentials: true },
+      // Imágenes adicionales de variantes pendientes de subir (máx. 3 c/u).
+      const secondaryMeta = [];
+      for (const v of productVariants) {
+        const files = Array.isArray(v._secondaryFiles) ? v._secondaryFiles : [];
+        files.forEach((file, i) => {
+          const filename = `variant_secondary_${v.id}_${i}_${file.name}`;
+          secondaryMeta.push({ variantId: v.id, filename });
+          formData.append("variantSecondaryImageFiles", file, filename);
+        });
+      }
+      if (secondaryMeta.length > 0) {
+        formData.append(
+          "variantSecondaryImageMeta",
+          JSON.stringify(secondaryMeta),
+        );
+      }
+
+      // Imágenes adicionales eliminadas: se destruyen en el storage.
+      const stillUsed = new Set(
+        productVariants.flatMap((v) =>
+          Array.isArray(v.secondary_images) ? v.secondary_images : [],
+        ),
+      );
+      const secondaryDelete = [
+        ...new Set(
+          productVariants.flatMap((v) =>
+            Array.isArray(v._secondaryDelete) ? v._secondaryDelete : [],
+          ),
+        ),
+      ].filter((url) => !stillUsed.has(url));
+      if (secondaryDelete.length > 0) {
+        formData.append(
+          "variantSecondaryImageDelete",
+          JSON.stringify([...new Set(secondaryDelete)]),
+        );
+      }
+
+      const putPromise = run(({ onUploadProgress }) =>
+        axios.put(
+          `/api/tienda/${webshop.store.sitioweb}/products/${products.productId}/`,
+          formData,
+          { withCredentials: true, onUploadProgress },
+        ),
       );
 
       await toast.promise(putPromise, {
@@ -181,8 +228,8 @@ export default function Specific({ specific, ThemeContext, initialData }) {
           err?.response?.data?.message ?? err?.message ?? "Error al actualizar",
       });
     } catch (err) {
+      // toast.promise ya mostró el error; solo se registra en consola.
       console.error("SaveData error:", err);
-      toast.error("Error", { description: err?.message });
     } finally {
       setDownloading(false);
     }
@@ -217,6 +264,8 @@ export default function Specific({ specific, ThemeContext, initialData }) {
           variantImageBlobs={variantImageBlobs}
           setVariantImageBlobs={setVariantImageBlobs}
           onSave={SaveData}
+          phase={phase}
+          progress={progress}
         />
       </main>
       <ConfirmationOut action={hasChanges} />

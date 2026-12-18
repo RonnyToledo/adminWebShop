@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getRouteUser } from "@/lib/route-handler-auth";
 import { mapStore } from "@/lib/schema-compat";
+import { resolveStoreAccess } from "@/lib/store-access";
 
 export function getRouAIGuidePlanMode(store) {
   const plan = String(store?.plan ?? "")
@@ -59,21 +60,14 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
     };
   }
 
-  // Multi-tienda: no usar `.maybeSingle()` (PostgREST error con >1 fila).
-  // Estabilidad: la membresía más reciente gana; `limit(1)`.
-  const { data: memberships, error: membershipError } = await supabase
-    .from("store_members")
-    .select("store_id, store_role, created_at")
-    .eq("user_id", user.id)
-    .eq("active", true)
-    .order("created_at", { ascending: false })
-    .limit(1);
-  const membership = Array.isArray(memberships) ? memberships[0] : null;
+  // La tienda de trabajo se resuelve con el mismo contexto multi-tienda que
+  // usa el resto de RouAdmin (propiedad + membresías + cookie validada).
+  const access = await resolveStoreAccess(supabase, user.id);
 
-  if (membershipError) {
+  if (access.error) {
     console.error(
       "RouAI Guide could not verify store membership:",
-      membershipError,
+      access.error,
     );
     return {
       response: NextResponse.json(
@@ -83,32 +77,8 @@ export async function getRouAIGuideAccess({ allowDisabledPlan = false } = {}) {
     };
   }
 
-  let storeId = membership?.store_id ?? null;
-  let storeRole = membership?.store_role ?? null;
-
-  if (!storeId) {
-    const { data: legacyStore, error: legacyError } = await supabase
-      .from("stores")
-      .select("id_uuid")
-      .eq("editor_id", user.id)
-      .maybeSingle();
-
-    if (legacyError) {
-      console.error(
-        "RouAI Guide could not verify legacy store ownership:",
-        legacyError,
-      );
-      return {
-        response: NextResponse.json(
-          { error: "No se pudo verificar el acceso al negocio." },
-          { status: 500 },
-        ),
-      };
-    }
-
-    storeId = legacyStore?.id_uuid ?? legacyStore?.UUID ?? null;
-    if (storeId) storeRole = "owner";
-  }
+  const storeId = access.context?.store_id ?? null;
+  const storeRole = access.context?.store_role ?? null;
 
   if (!storeId || !storeRole) {
     return {

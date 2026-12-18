@@ -1,10 +1,11 @@
 "use client";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, BellOff, Check, CheckCheck, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supa";
 import { mapNotification } from "@/lib/schema-compat";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "@formkit/tempo";
+import { cn } from "@/lib/utils";
 import PushNotificationControl from "./PushNotificationControl";
 
 // ─── Tabs ─────────────────────────────────────────────────────────────────────
@@ -17,11 +18,14 @@ const TABS = [
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 function NotificationSkeleton() {
   return (
-    <div className="flex items-start gap-3 px-4 py-3 animate-pulse">
-      <div className="w-8 h-8 rounded-full bg-secondary shrink-0 mt-0.5" />
+    <div
+      className="flex animate-pulse items-start gap-3 px-4 py-3.5"
+      aria-hidden="true"
+    >
+      <div className="mt-0.5 size-8 shrink-0 rounded-full bg-secondary" />
       <div className="flex-1 space-y-2">
-        <div className="h-3 bg-secondary rounded w-3/4" />
-        <div className="h-3 bg-secondary rounded w-1/2" />
+        <div className="h-3 w-3/4 rounded bg-secondary" />
+        <div className="h-3 w-1/3 rounded bg-secondary" />
       </div>
     </div>
   );
@@ -29,60 +33,82 @@ function NotificationSkeleton() {
 
 // ─── NotificationItem ─────────────────────────────────────────────────────────
 function NotificationItem({ notif, onMarkRead }) {
+  const body = (
+    <>
+      <p
+        className={cn(
+          "text-sm leading-relaxed",
+          notif.visto ? "text-muted-foreground" : "font-medium text-foreground",
+        )}
+      >
+        {notif.mensaje}
+      </p>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        {notif.created_at ? format(new Date(notif.created_at), "full") : "—"}
+      </p>
+    </>
+  );
+
   return (
-    <motion.div
+    <motion.li
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: -8 }}
-      transition={{ duration: 0.25 }}
-      className={`flex items-start gap-3 px-4 py-3.5 border-b border-border last:border-0 transition-colors ${
-        !notif.visto
-          ? "bg-primary/5 hover:bg-primary/8"
-          : "hover:bg-secondary/30"
-      }`}
+      transition={{ duration: 0.2 }}
+      className={cn(
+        "relative flex items-start gap-3 border-b border-border px-4 py-3.5 transition-colors last:border-0",
+        notif.visto ? "hover:bg-secondary/30" : "bg-primary/5 hover:bg-primary/10",
+      )}
     >
-      {/* Icono */}
+      {/* Barra de acento: indica "no vista" sin depender solo del color del icono */}
+      {!notif.visto && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-0.5 bg-primary"
+        />
+      )}
+
       <div
-        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-          !notif.visto ? "bg-primary/15" : "bg-secondary"
-        }`}
+        className={cn(
+          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
+          notif.visto ? "bg-secondary" : "bg-primary/15",
+        )}
       >
         {notif.visto ? (
-          <BellOff size={14} className="text-muted-foreground" />
+          <BellOff
+            size={14}
+            className="text-muted-foreground"
+            aria-hidden="true"
+          />
         ) : (
-          <Bell size={14} className="text-primary" />
+          <Bell size={14} className="text-primary" aria-hidden="true" />
         )}
       </div>
 
-      {/* Contenido */}
-      <a href={notif.link || "#"} className="flex-1 min-w-0">
-        <p
-          className={`text-sm leading-relaxed ${!notif.visto ? "text-foreground font-medium" : "text-muted-foreground"}`}
+      {notif.link ? (
+        <a
+          href={notif.link}
+          className="min-w-0 flex-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {notif.mensaje}
-        </p>
-        <p className="text-[11px] text-muted-foreground/60 mt-1">
-          {notif.created_at ? format(new Date(notif.created_at), "full") : "—"}
-        </p>
-      </a>
+          {body}
+        </a>
+      ) : (
+        <div className="min-w-0 flex-1">{body}</div>
+      )}
 
-      {/* Acción marcar como leída */}
       {!notif.visto && (
         <button
+          type="button"
           onClick={() => onMarkRead(notif.id)}
           title="Marcar como vista"
-          className="shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors mt-0.5"
+          aria-label="Marcar como vista"
+          className="-mr-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Check size={14} />
+          <Check size={16} aria-hidden="true" />
         </button>
       )}
-
-      {/* Dot de no leída */}
-      {!notif.visto && (
-        <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2" />
-      )}
-    </motion.div>
+    </motion.li>
   );
 }
 
@@ -181,56 +207,65 @@ export default function NotificationsPage({ userId }) {
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="p-4 sm:p-6 space-y-5  mx-auto">
-      {/* Header */}
+    <div className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+      {/* Cabecera: título + acción principal de la lista */}
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-normal text-foreground italic leading-tight">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-foreground">
             Notificaciones
           </h1>
-          {unreadCount > 0 && (
-            <p className="text-sm text-muted-foreground mt-0.5">
-              {unreadCount} sin leer
-            </p>
-          )}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {unreadCount > 0
+              ? `${unreadCount} sin leer`
+              : "Estás al día"}
+          </p>
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <PushNotificationControl userId={userId} />
+        {unreadCount > 0 && (
+          <button
+            type="button"
+            onClick={markAllAsRead}
+            disabled={marking}
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          >
+            {marking ? (
+              <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCheck size={14} aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">Marcar todas como vistas</span>
+            <span className="sm:hidden">Leer todo</span>
+          </button>
+        )}
+      </div>
 
-          {/* Marcar todas */}
-          {unreadCount > 0 && (
-            <button
-              onClick={markAllAsRead}
-              disabled={marking}
-              className="flex items-center gap-1.5 text-xs px-3 py-2 rounded-xl border border-border text-foreground hover:bg-secondary/60 transition-colors disabled:opacity-40 shrink-0 mt-1"
-            >
-              {marking ? (
-                <Loader2 size={12} className="animate-spin" />
-              ) : (
-                <CheckCheck size={12} />
-              )}
-              <span className="hidden sm:inline">Marcar todas</span>
-              <span className="sm:hidden">Leer todo</span>
-            </button>
-          )}
-        </div>
+      {/* Ajustes de push: secundario, en su propia fila */}
+      <div className="rounded-xl border border-border bg-card px-4 py-3">
+        <PushNotificationControl userId={userId} />
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-secondary/50 p-1 rounded-xl w-fit">
+      <div
+        role="tablist"
+        aria-label="Filtrar notificaciones"
+        className="flex w-fit gap-1 rounded-xl bg-secondary/50 p-1"
+      >
         {TABS.map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all font-medium ${
+            className={cn(
+              "flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === tab.id
                 ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+                : "text-muted-foreground hover:text-foreground",
+            )}
           >
             {tab.label}
             {tab.id === "unread" && unreadCount > 0 && (
-              <span className="text-[11px] bg-primary text-primary-foreground rounded-full w-4 h-4 flex items-center justify-center">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] tabular-nums text-primary-foreground">
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
@@ -239,23 +274,27 @@ export default function NotificationsPage({ userId }) {
       </div>
 
       {/* Lista */}
-      <div className="bg-background border border-border rounded-xl overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-border bg-background">
         {loading ? (
-          <>
+          <div role="status" aria-label="Cargando notificaciones">
             <NotificationSkeleton />
             <NotificationSkeleton />
             <NotificationSkeleton />
-          </>
+          </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <div className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center">
-              <Bell size={20} className="text-muted-foreground" />
+          <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full bg-secondary">
+              <Bell
+                size={20}
+                className="text-muted-foreground"
+                aria-hidden="true"
+              />
             </div>
-            <div className="text-center">
+            <div>
               <p className="text-sm font-medium text-foreground">
                 {activeTab === "unread" ? "Todo leído" : "Sin notificaciones"}
               </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 {activeTab === "unread"
                   ? "No tienes notificaciones pendientes"
                   : "Las notificaciones aparecerán aquí"}
@@ -263,21 +302,23 @@ export default function NotificationsPage({ userId }) {
             </div>
           </div>
         ) : (
-          <AnimatePresence mode="popLayout">
-            {filtered.map((notif) => (
-              <NotificationItem
-                key={notif.id}
-                notif={notif}
-                onMarkRead={markAsRead}
-              />
-            ))}
-          </AnimatePresence>
+          <ul>
+            <AnimatePresence mode="popLayout">
+              {filtered.map((notif) => (
+                <NotificationItem
+                  key={notif.id}
+                  notif={notif}
+                  onMarkRead={markAsRead}
+                />
+              ))}
+            </AnimatePresence>
+          </ul>
         )}
       </div>
 
       {/* Resumen */}
       {!loading && notifications.length > 0 && (
-        <p className="text-[11px] text-muted-foreground text-center">
+        <p className="text-center text-[11px] text-muted-foreground">
           {notifications.length} notificación
           {notifications.length !== 1 ? "es" : ""} · {unreadCount} sin leer
         </p>

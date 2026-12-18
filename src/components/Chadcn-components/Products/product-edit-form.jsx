@@ -13,7 +13,7 @@ import {
 import { DirtyStatus, WorkbenchHeader } from "../shared/workbench";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-
+import { useSaveProgress } from "../shared/saving-bar";
 import { ModeToggle } from "./mode-toggle";
 import { QuickEssentials } from "./quick-essentials";
 import { SaveBar } from "./save-bar";
@@ -38,9 +38,10 @@ export function ProductEditForm({
   peers: peersProp,
   onSave,
   onCreateCategory,
+  phase,
+  progress,
 }) {
   const { webshop } = useContext(ThemeContext);
-
   // Fallback a webshop si no vienen por props (compatible con Specific.jsx)
   const currencies = currenciesProp ?? webshop?.store?.monedas ?? [];
   const categories = categoriesProp ?? webshop?.store?.categoria ?? [];
@@ -110,7 +111,9 @@ export function ProductEditForm({
 
   async function improveDescription() {
     if (!product.title?.trim()) {
-      toast.error("Escribe el nombre del producto antes de mejorar la descripción.");
+      toast.error(
+        "Escribe el nombre del producto antes de mejorar la descripción.",
+      );
       return;
     }
 
@@ -268,8 +271,8 @@ export function ProductEditForm({
         title={isNewProduct ? "Nuevo producto" : "Editar producto"}
         description={
           mode === "rapido"
-            ? "Completá lo esencial y publicá. Después podés agregar más detalles."
-            : "Configurá todos los detalles del producto."
+            ? "Completa lo esencial y publica. Después puedes agregar más detalles."
+            : "Configura todos los detalles del producto."
         }
         status={<DirtyStatus dirty={hasChanges} saving={saving} />}
         actions={
@@ -312,11 +315,15 @@ export function ProductEditForm({
         onOldPriceChange={(v) => updateDefaultVariant({ old_price: v })}
         onImageSelect={handleMainImageSelect}
         onCreateCategory={onCreateCategory}
+        secondaryImages={defaultVariant?.secondary_images ?? []}
+        onSecondaryImagesChange={(imgs) =>
+          updateDefaultVariant({ secondary_images: imgs })
+        }
       />
       {currencyChanged && (
         <p
           role="status"
-          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200"
         >
           Se conservan los importes, pero se eliminaron los precios anteriores
           porque pertenecían a otra moneda. Revisa los precios antes de guardar.
@@ -332,7 +339,7 @@ export function ProductEditForm({
         summary={
           filledInfoSections.length > 0
             ? `${filledInfoSections.length} ${filledInfoSections.length === 1 ? "sección completada" : "secciones completadas"}`
-            : "Sin contenido · agregá descripción"
+            : "Sin contenido · agrega una descripción"
         }
         badge={
           filledInfoSections.length > 0
@@ -349,9 +356,9 @@ export function ProductEditForm({
             disabled={improvingDescription || !product.title?.trim()}
           >
             {improvingDescription ? (
-              <LoaderCircle className="mr-2 size-4 animate-spin" />
+              <LoaderCircle className="mr-2 size-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="mr-2 size-4" />
+              <Sparkles className="mr-2 size-4" aria-hidden="true" />
             )}
             {improvingDescription ? "Mejorando..." : "Mejorar con RouAI"}
           </Button>
@@ -370,31 +377,31 @@ export function ProductEditForm({
           className="group flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-border bg-card px-4 py-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-secondary text-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-            <Layers size={16} />
+            <Layers size={16} aria-hidden="true" />
           </span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-foreground">
               Agregar más detalles
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Variantes · descripción · combos · etiquetas · visibilidad
             </p>
           </div>
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground hidden sm:block">
+          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground hidden sm:block">
             Opcional
           </span>
         </button>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            <h2 className="text-[11px] font-medium text-muted-foreground uppercase tracking-[0.08em]">
               Más detalles
             </h2>
             {mode === "rapido" && (
               <button
                 type="button"
                 onClick={() => setShowAdvanced(false)}
-                className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                className="min-h-8 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Ocultar
               </button>
@@ -535,6 +542,8 @@ export function ProductEditForm({
         saving={saving}
         canSave={canSave}
         missingFields={missing}
+        phase={phase}
+        progress={progress}
         onSave={onSave}
         onSchedule={(publishAt) => {
           update("publish_at", publishAt);

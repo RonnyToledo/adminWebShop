@@ -52,6 +52,60 @@ const STEPS = {
   RESULT: "result",
 };
 const IMPORT_BATCH_SIZE = 100;
+const STEP_LIST = [
+  { id: STEPS.UPLOAD, label: "Archivo" },
+  { id: STEPS.PREVIEW, label: "Revisar" },
+  { id: STEPS.RESULT, label: "Resultado" },
+];
+
+function Stepper({ current }) {
+  const currentIndex = STEP_LIST.findIndex((s) => s.id === current);
+  return (
+    <ol
+      aria-label="Progreso de la importación"
+      className="flex items-center gap-2 text-xs"
+    >
+      {STEP_LIST.map((item, index) => {
+        const done = index < currentIndex;
+        const active = index === currentIndex;
+        return (
+          <li
+            key={item.id}
+            aria-current={active ? "step" : undefined}
+            className="flex items-center gap-2"
+          >
+            <span
+              className={`flex size-5 items-center justify-center rounded-full text-[11px] font-medium tabular-nums ${
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : done
+                    ? "bg-primary/15 text-primary"
+                    : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {done ? <CheckCircle2 size={12} aria-hidden="true" /> : index + 1}
+            </span>
+            <span
+              className={
+                active
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground"
+              }
+            >
+              {item.label}
+            </span>
+            {index < STEP_LIST.length - 1 && (
+              <span
+                aria-hidden="true"
+                className="h-px w-6 bg-border sm:w-10"
+              />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function CatalogImporter() {
   const { webshop } = useContext(ThemeContext);
@@ -243,7 +297,7 @@ export default function CatalogImporter() {
 
   function applyBulkCategory() {
     if (!bulkCategory) {
-      toast.error("Elegí una categoría para aplicar.");
+      toast.error("Elige una categoría para aplicar.");
       return;
     }
     setRows((prev) =>
@@ -482,7 +536,9 @@ export default function CatalogImporter() {
   }
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-3 sm:p-5">
+    <div className="flex w-full min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-3 shadow-none sm:p-5">
+      <Stepper current={step} />
+
       {/* ── PASO 1: Upload ── */}
       {step === STEPS.UPLOAD && (
         <label
@@ -503,14 +559,24 @@ export default function CatalogImporter() {
             }}
           />
           {loading ? (
-            <Loader2 size={28} className="animate-spin text-muted-foreground" />
+            <Loader2
+              size={28}
+              className="animate-spin text-muted-foreground"
+              aria-label="Leyendo archivo"
+            />
           ) : (
-            <Upload size={28} className="text-muted-foreground" />
+            <Upload
+              size={28}
+              className="text-muted-foreground"
+              aria-hidden="true"
+            />
           )}
           <p className="text-sm font-medium text-foreground">
             Arrastra o selecciona tu archivo
           </p>
-          <p className="text-xs text-muted-foreground">.xlsx, .xls o .csv</p>
+          <p className="text-xs text-muted-foreground">
+            .xlsx, .xls o .csv · cada fila es un producto
+          </p>
         </label>
       )}
 
@@ -519,11 +585,17 @@ export default function CatalogImporter() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-              <FileSpreadsheet size={16} className="shrink-0" />
+              <FileSpreadsheet
+                size={16}
+                className="shrink-0"
+                aria-hidden="true"
+              />
               <span className="truncate font-medium text-foreground">
                 {fileName}
               </span>
-              <span className="shrink-0">· {rows.length} productos</span>
+              <span className="shrink-0 tabular-nums">
+                · {rows.length} productos
+              </span>
             </div>
             <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
               <ImagePlus size={15} aria-hidden="true" />
@@ -543,9 +615,11 @@ export default function CatalogImporter() {
           </div>
 
           {/* Aplicar en lote */}
-          <div className="flex items-center justify-evenly gap-3 flex-wrap p-3 rounded-xl border border-border">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border border-border bg-muted/40 p-3">
             <span className="text-xs font-medium text-foreground">
-              Aplicar a {selectedCount} seleccionados:
+              Aplicar a{" "}
+              <span className="tabular-nums">{selectedCount}</span>{" "}
+              seleccionados:
             </span>
             <div className="flex items-center gap-2">
               <Select
@@ -567,8 +641,14 @@ export default function CatalogImporter() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="icon" variant="outline" onClick={applyBulkCategory}>
-                <BadgeCheck />
+              <Button
+                size="icon"
+                variant="outline"
+                onClick={applyBulkCategory}
+                aria-label="Aplicar categoría a los seleccionados"
+                title="Aplicar categoría"
+              >
+                <BadgeCheck aria-hidden="true" />
               </Button>
             </div>
             <div className="flex items-center gap-2">
@@ -591,8 +671,14 @@ export default function CatalogImporter() {
                   ))}
                 </SelectContent>
               </Select>
-              <Button size="icon" variant="outline" onClick={applyBulkCurrency}>
-                <BadgeCheck />
+              <Button
+                size="icon"
+                variant="outline"
+                onClick={applyBulkCurrency}
+                aria-label="Aplicar moneda a los seleccionados"
+                title="Aplicar moneda"
+              >
+                <BadgeCheck aria-hidden="true" />
               </Button>
             </div>
           </div>
@@ -627,9 +713,13 @@ export default function CatalogImporter() {
                 disabled={submitting || validCount === 0}
               >
                 {submitting ? (
-                  <Loader2 size={16} className="animate-spin mr-2" />
+                  <Loader2
+                    size={16}
+                    className="mr-2 animate-spin"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <ArrowRight size={16} className="mr-2" />
+                  <ArrowRight size={16} className="mr-2" aria-hidden="true" />
                 )}
                 Importar {validCount} producto{validCount === 1 ? "" : "s"}
               </Button>
@@ -640,7 +730,7 @@ export default function CatalogImporter() {
 
       {/* ── PASO 3: Resultado ── */}
       {step === STEPS.RESULT && result && (
-        <div className="space-y-4 text-center py-6">
+        <div className="space-y-4 py-6 text-center">
           {result.interruptionMessage ||
           (result.created === 0 && result.failed > 0) ? (
             <AlertTriangle
@@ -651,19 +741,19 @@ export default function CatalogImporter() {
           ) : (
             <CheckCircle2
               size={40}
-              className="mx-auto text-emerald-500"
+              className="mx-auto text-emerald-600"
               aria-hidden="true"
             />
           )}
           <div>
-            <p className="text-lg font-semibold text-foreground">
+            <p className="text-lg font-semibold tracking-[-0.01em] text-foreground">
               {result.interruptionMessage
                 ? "Importación parcial"
                 : result.created === 0 && result.failed > 0
                   ? "Importación fallida"
                   : "Importación completada"}
             </p>
-            <p className="text-sm text-muted-foreground mt-1">
+            <p className="mt-1 text-sm tabular-nums text-muted-foreground">
               {result.created} producto{result.created === 1 ? "" : "s"} creado
               {result.created === 1 ? "" : "s"}
               {result.failed > 0 && ` · ${result.failed} con errores`}
@@ -680,9 +770,12 @@ export default function CatalogImporter() {
           )}
 
           {result.errors?.length > 0 && (
-            <div className="text-left max-w-md mx-auto bg-red-50 border border-red-200 rounded-xl p-3 text-xs text-red-700 space-y-1 max-h-48 overflow-auto">
+            <div
+              role="list"
+              className="mx-auto max-h-48 max-w-md space-y-1 overflow-auto rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-left text-xs text-destructive"
+            >
               {result.errors.map((e, i) => (
-                <p key={i}>
+                <p key={i} role="listitem">
                   Fila {e.row} — {e.title || "(sin nombre)"}: {e.message}
                 </p>
               ))}
@@ -690,7 +783,7 @@ export default function CatalogImporter() {
           )}
 
           {imageWarnings.length > 0 && (
-            <div className="text-left max-w-md mx-auto bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 space-y-1 max-h-32 overflow-auto">
+            <div className="mx-auto max-h-32 max-w-md space-y-1 overflow-auto rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-left text-xs text-amber-900 dark:text-amber-200">
               {imageWarnings.map((warning, i) => (
                 <p key={i}>{warning}</p>
               ))}

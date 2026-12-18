@@ -15,17 +15,20 @@ export function TablaGranos({ clientes = [] }) {
   const sorted = [...clientes].sort((a, b) => b.granos - a.granos);
 
   return (
-    <div className="bg-card rounded-xl border border-border">
-      <div className="p-5 pb-3 flex items-center justify-between">
+    <div className="overflow-hidden rounded-xl border border-border bg-secondary/30">
+      <div className="flex items-center justify-between gap-4 border-b border-border p-5">
         <div>
-          <h3 className="text-sm font-medium text-foreground">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.16em] text-primary">
+            Fidelización
+          </p>
+          <h3 className="text-base font-medium text-foreground">
             Clientes y granos acumulados
           </h3>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            identificados por teléfono · anónimos y logueados fusionados
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Identificados por teléfono · anónimos y logueados fusionados
           </p>
         </div>
-        <span className="text-xs text-muted-foreground">
+        <span className="shrink-0 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
           {sorted.length} clientes
         </span>
       </div>
@@ -34,13 +37,27 @@ export function TablaGranos({ clientes = [] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Teléfono</TableHead>
-              <TableHead>Nivel</TableHead>
-              <TableHead className="text-center">Compras</TableHead>
-              <TableHead className="text-right">Total gastado</TableHead>
-              <TableHead className="text-right">Granos</TableHead>
-              <TableHead>Progreso</TableHead>
+              <TableHead className="text-[11px] uppercase tracking-widest">
+                Cliente
+              </TableHead>
+              <TableHead className="text-[11px] uppercase tracking-widest">
+                Teléfono
+              </TableHead>
+              <TableHead className="text-[11px] uppercase tracking-widest">
+                Nivel
+              </TableHead>
+              <TableHead className="text-center text-[11px] uppercase tracking-widest">
+                Compras
+              </TableHead>
+              <TableHead className="text-right text-[11px] uppercase tracking-widest">
+                Total gastado
+              </TableHead>
+              <TableHead className="text-right text-[11px] uppercase tracking-widest">
+                Granos
+              </TableHead>
+              <TableHead className="text-[11px] uppercase tracking-widest">
+                Progreso
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -53,12 +70,14 @@ export function TablaGranos({ clientes = [] }) {
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-medium shrink-0"
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-medium"
                         style={{ background: c.nivel.bg, color: c.nivel.text }}
                       >
                         {iniciales}
                       </div>
-                      <span className="font-medium">{c.nombre}</span>
+                      <span className="font-medium text-foreground">
+                        {c.nombre}
+                      </span>
                     </div>
                   </TableCell>
 
@@ -68,26 +87,28 @@ export function TablaGranos({ clientes = [] }) {
 
                   <TableCell>
                     <span
-                      className="text-[11px] font-medium px-2 py-0.5 rounded-full"
+                      className="rounded-full px-2 py-0.5 text-[11px] font-medium"
                       style={{ background: c.nivel.bg, color: c.nivel.text }}
                     >
                       {c.nivel.nombre}
                     </span>
                   </TableCell>
 
-                  <TableCell className="text-center">{c.compras}</TableCell>
+                  <TableCell className="text-center tabular-nums">
+                    {c.compras}
+                  </TableCell>
 
-                  <TableCell className="text-right text-muted-foreground">
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
                     {c.totalGastado.toLocaleString("es-CU")} CUP
                   </TableCell>
 
-                  <TableCell className="text-right font-medium">
+                  <TableCell className="text-right font-medium tabular-nums">
                     {c.granos.toLocaleString("es-CU")}
                   </TableCell>
 
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <div className="w-16 h-1.5 bg-secondary rounded-full overflow-hidden">
+                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-secondary">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -96,7 +117,7 @@ export function TablaGranos({ clientes = [] }) {
                           }}
                         />
                       </div>
-                      <span className="text-[11px] text-muted-foreground w-7">
+                      <span className="w-7 text-[11px] tabular-nums text-muted-foreground">
                         {progreso}%
                       </span>
                     </div>

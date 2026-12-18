@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
@@ -17,7 +18,6 @@ export default function AuthVerificationResult({
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const isSuccess = status === "success";
   const canResend = !isSuccess && flow === "signup";
 
@@ -34,19 +34,22 @@ export default function AuthVerificationResult({
     event.preventDefault();
     const normalizedEmail = email.trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(normalizedEmail)) {
-      setError("Ingresa un correo electrónico válido.");
+      toast.error("Error", {
+        description: "Ingresa un correo electrónico válido.",
+      });
       return;
     }
 
     const supabase = getSupabaseClient();
     if (!supabase) {
-      setError("No se pudo conectar con el servicio de autenticación.");
+      toast.error("Error", {
+        description: "No se pudo conectar con el servicio de autenticación.",
+      });
       return;
     }
 
     setSending(true);
     setNotice("");
-    setError("");
     try {
       const { error: resendError } = await supabase.auth.resend({
         type: "signup",
@@ -69,9 +72,9 @@ export default function AuthVerificationResult({
         "No se pudo reenviar la confirmación:",
         resendError?.message || "Unknown error",
       );
-      setError(
-        "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
-      );
+      toast.error("Error", {
+  description: "No se pudo solicitar otro enlace ahora. Espera un momento e inténtalo de nuevo.",
+});
     } finally {
       setSending(false);
     }
@@ -139,12 +142,7 @@ export default function AuthVerificationResult({
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="tu@correo.com"
                 />
-                {error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
-                )}
-                {notice && (
+                                {notice && (
                   <p role="status" className="text-sm leading-5 text-emerald-700">
                     {notice}
                   </p>

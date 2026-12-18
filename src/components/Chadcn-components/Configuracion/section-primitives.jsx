@@ -25,7 +25,13 @@ export function SectionHeading({ title, description, icon: Icon }) {
 }
 
 /** Header de card con el mismo tile de ícono que el resto del workbench. */
-export function CardHeading({ icon: Icon, title, description, children }) {
+export function CardHeading({
+  icon: Icon,
+  title,
+  description,
+  action,
+  children,
+}) {
   return (
     <CardHeader>
       <div className="flex items-center gap-3">
@@ -33,6 +39,7 @@ export function CardHeading({ icon: Icon, title, description, children }) {
           <Icon className="size-4" />
         </span>
         <CardTitle className="text-base">{title}</CardTitle>
+        {action && <div className="ml-auto shrink-0">{action}</div>}
       </div>
       {description && <CardDescription>{description}</CardDescription>}
       {children}
@@ -92,7 +99,7 @@ export function SectionNav({ sections }) {
   return (
     <nav
       aria-label="Secciones de configuración"
-      className="nav-motion header-motion sticky z-20 -mx-4 max-w-full overflow-x-auto bg-linear-to-b from-background to-transparent px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+      className="nav-motion header-motion sticky z-20 -mx-4 max-w-full overflow-x-auto bg-linear-to-b from-background to-transparent px-4 py-1 sm:py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 h-10 sm:h-12 lg:h-14"
     >
       <ul className="flex w-full justify-evenly gap-1 rounded-full p-1 md:w-fit">
         {sections.map(({ id, label, icon: Icon }) => (
@@ -101,7 +108,7 @@ export function SectionNav({ sections }) {
               href={`#${id}`}
               aria-current={active === id ? "true" : undefined}
               className={cn(
-                "flex min-h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] md:min-h-9 md:w-auto",
+                "flex min-h-6 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-0.5 sm:py-1.5 text-center text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] md:min-h-8 md:w-auto",
                 active === id
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",

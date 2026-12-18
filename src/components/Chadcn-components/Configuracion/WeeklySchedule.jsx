@@ -57,13 +57,13 @@ function recalcCruzaMedianoche(t) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 
-export default function WeeklySchedule({ horario, onHorarioChange }) {
-  const [dias, setDias] = useState(() => buildUIFromRows(horario ?? []));
+export default function WeeklySchedule({ horarios, onHorarioChange }) {
+  const [dias, setDias] = useState(() => buildUIFromRows(horarios ?? []));
   const [expandido, setExpandido] = useState(null);
 
   useEffect(() => {
-    setDias(buildUIFromRows(horario ?? []));
-  }, [horario]);
+    setDias(buildUIFromRows(horarios ?? []));
+  }, [horarios]);
 
   const errores = useMemo(() => validateHorario(dias), [dias]);
 

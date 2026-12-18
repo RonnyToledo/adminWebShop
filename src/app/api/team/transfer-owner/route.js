@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { sendPushToUser } from "@/lib/server/push-notifications";
+import { getStoreRole } from "@/lib/store-membership";
 
 function err(message, status = 400) {
   return NextResponse.json({ error: true, message }, { status });
@@ -12,16 +13,14 @@ export async function GET(request) {
     const storeId = new URL(request.url).searchParams.get("store_id");
     if (!storeId) return err("store_id requerido");
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", storeId)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      storeId,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self || self.store_role !== "owner") {
+    if (selfRole !== "owner") {
       return err("Solo el owner actual puede consultar esta operación", 403);
     }
 
@@ -55,15 +54,13 @@ export async function POST(request) {
       return err("Confirmación o datos de transferencia inválidos");
     }
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("id, store_role")
-      .eq("store_id", storeId)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      storeId,
+    );
     if (selfError) return err(selfError.message, 500);
-    if (!self || self.store_role !== "owner")
+    if (selfRole !== "owner")
       return err("Solo el owner actual puede transferir la tienda", 403);
 
     const { data: target, error: targetError } = await supabase
@@ -74,11 +71,8 @@ export async function POST(request) {
       .eq("active", true)
       .maybeSingle();
     if (targetError) return err(targetError.message, 500);
-    if (!target || target.store_role === "owner")
-      return err(
-        "El destinatario debe ser un miembro activo que no sea owner",
-        400,
-      );
+    if (!target)
+      return err("El destinatario debe ser un miembro activo del equipo", 400);
 
     const { data: store, error: storeError } = await supabase
       .from("stores")
@@ -88,27 +82,19 @@ export async function POST(request) {
     if (storeError || !store)
       return err(storeError?.message ?? "Tienda no encontrada", 404);
 
-    const { error: oldMemberError } = await supabase
-      .from("store_members")
-      .update({ store_role: "admin" })
-      .eq("id", self.id);
-    if (oldMemberError) return err(oldMemberError.message, 500);
-
-    const { error: newMemberError } = await supabase
-      .from("store_members")
-      .update({ store_role: "owner" })
-      .eq("id", target.id);
-    if (newMemberError) return err(newMemberError.message, 500);
-
+    // La propiedad se guarda únicamente en stores.editor_id. No se crean ni
+    // se reescriben membresías con rol owner.
     const { error: storeUpdateError } = await supabase
       .from("stores")
       .update({ editor_id: targetUserId })
       .eq("id_uuid", storeId);
     if (storeUpdateError) return err(storeUpdateError.message, 500);
 
+    // El rol global de plataforma no se modifica; solo se marca la aprobación
+    // comercial del nuevo propietario si aún no la tenía.
     const { error: userUpdateError } = await supabase
       .from("user")
-      .update({ role: "manager", owner_aproved: true })
+      .update({ owner_aproved: true })
       .eq("id", targetUserId);
     if (userUpdateError) return err(userUpdateError.message, 500);
 

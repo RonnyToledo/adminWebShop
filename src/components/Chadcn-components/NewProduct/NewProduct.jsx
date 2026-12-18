@@ -4,6 +4,7 @@ import axios from "axios";
 import { logoAdmin } from "@/utils/image";
 import { toast } from "sonner";
 import ProductEditForm from "../Products/product-edit-form";
+import { useSaveProgress } from "../shared/saving-bar";
 import Image from "next/image";
 import { ThemeContext } from "@/context/useContext";
 import { makeDefaultVariant } from "../Products/VariantsManager";
@@ -30,6 +31,7 @@ const getInitialProducts = (defaultCurrencyId) => ({
 export default function NewProduct({ initialData, initialCategoryId = "" }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const router = useRouter();
+  const { phase, progress, run } = useSaveProgress();
   const currencies =
     webshop?.store?.monedas?.length > 0
       ? webshop.store.monedas
@@ -232,7 +234,8 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
     // blob nuevo, viaja en variantImageBlobs (abajo) y el backend la sube
     // con UploadNewImage y sincroniza Products.image automáticamente.
     const cleanVariants = productVariants.map(
-      ({ _localPreview, _deleteImage, ...rest }) => rest,
+      ({ _localPreview, _deleteImage, _secondaryFiles, _secondaryDelete, ...rest }) =>
+        rest,
     );
     formData.append("variants", JSON.stringify(cleanVariants));
 
@@ -244,14 +247,29 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
       formData.append("variantImageFiles", file, filename);
     }
     formData.append("variantImageMeta", JSON.stringify(variantMeta));
+
+    // Imágenes adicionales de variantes pendientes de subir (máx. 3 c/u).
+    const secondaryMeta = [];
+    for (const v of productVariants) {
+      const files = Array.isArray(v._secondaryFiles) ? v._secondaryFiles : [];
+      files.forEach((file, i) => {
+        const filename = `variant_secondary_${v.id}_${i}_${file.name}`;
+        secondaryMeta.push({ variantId: v.id, filename });
+        formData.append("variantSecondaryImageFiles", file, filename);
+      });
+    }
+    if (secondaryMeta.length > 0) {
+      formData.append("variantSecondaryImageMeta", JSON.stringify(secondaryMeta));
+    }
     // ── Combos sugeridos ──────────────────────────────────────────────────────
     formData.append("combos", JSON.stringify(products.combos ?? []));
     submitLock.current = true;
     setdownloading(true);
-    const postPromise = axios.post(
-      `/api/tienda/${webshop.store.sitioweb}/products`,
-      formData,
-      { withCredentials: true },
+    const postPromise = run(({ onUploadProgress }) =>
+      axios.post(`/api/tienda/${webshop.store.sitioweb}/products`, formData, {
+        withCredentials: true,
+        onUploadProgress,
+      }),
     ).then((response) => {
       const created = response?.data?.data ?? response?.data;
       if (![200, 201].includes(response?.status) || !created) {
@@ -294,16 +312,16 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
         return {
           message: "Producto creado correctamente",
           description: (
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/50 p-2.5">
+            <div className="flex items-center gap-3 rounded-xl border border-border bg-secondary/50 p-2.5">
               <Image
                 src={toastThumb}
-                alt={products.title}
-                height={50}
-                width={50}
-                className="rounded-md object-cover"
+                alt=""
+                height={48}
+                width={48}
+                className="size-12 shrink-0 rounded-lg border border-border object-cover"
               />
-              <div>
-                <p className="text-sm font-medium">{products.title}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{products.title}</p>
               </div>
             </div>
           ),
@@ -346,6 +364,8 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
         setVariantImageBlobs={setVariantImageBlobs}
         onSave={handleSubmit}
         onCreateCategory={handleCreateCategory}
+        phase={phase}
+        progress={progress}
       />
     </main>
   );

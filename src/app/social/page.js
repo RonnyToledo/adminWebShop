@@ -1,3 +1,5 @@
+//social/page.js
+
 import React from "react";
 import SocialContactPage from "@/components/Chadcn-components/Social/Social-Contact";
 import { fetchSocialData } from "@/lib/supabaseApi";

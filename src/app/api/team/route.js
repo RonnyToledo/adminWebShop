@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getResendErrorMessage, sendInviteEmail } from "../../../utils/resend";
 import { requireRouteUser } from "@/lib/route-handler-auth";
 import { sendPushToUser } from "@/lib/server/push-notifications";
+import { getStoreRole } from "@/lib/store-membership";
 
 function err(msg, status = 400) {
   return NextResponse.json({ error: true, message: msg }, { status });
@@ -42,16 +43,14 @@ export async function GET(request) {
 
     if (!storeId) return err("store_id requerido");
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", storeId)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      storeId,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self) return err("Sin acceso a esta tienda", 403);
+    if (!selfRole) return err("Sin acceso a esta tienda", 403);
 
     const { data: members, error } = await supabase
       .from("store_members")
@@ -88,20 +87,18 @@ export async function POST(request) {
     if (role === "owner") return err("No se pueden crear nuevos owners", 403);
 
     // Verificar que quien invita tiene permisos
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", store_id)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      store_id,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self || !["owner", "admin"].includes(self.store_role)) {
+    if (!selfRole || !["owner", "admin"].includes(selfRole)) {
       return err("Sin permisos", 403);
     }
 
-    const allowed = ASSIGNABLE_BY_ROLE[self.store_role] ?? [];
+    const allowed = ASSIGNABLE_BY_ROLE[selfRole] ?? [];
     if (!allowed.includes(role)) return err("No podés asignar ese rol", 403);
 
     // Verificar si el usuario ya existe en el sistema
@@ -114,22 +111,8 @@ export async function POST(request) {
     if (userError) return err(userError.message, 500);
 
     if (existingUser) {
-      // No permitir invitar a alguien que ya es owner activo en otra tienda
-      const { data: ownerRoles, error: ownerCheckError } = await supabase
-        .from("store_members")
-        .select("id, store_id")
-        .eq("user_id", existingUser.id)
-        .eq("store_role", "owner")
-        .eq("active", true);
-
-      if (ownerCheckError) return err(ownerCheckError.message, 500);
-
-      const isOwnerElsewhere =
-        ownerRoles?.length > 0 &&
-        !ownerRoles.some((m) => m.store_id === store_id);
-      if (isOwnerElsewhere) {
-        return err("Este usuario ya es owner de otra tienda", 403);
-      }
+      // La pluripropiedad está permitida: ser dueño de otra tienda no impide
+      // recibir una invitación como miembro del equipo.
 
       // Verificar que no sea ya miembro activo
       const { data: alreadyMember, error: memberCheckError } = await supabase
@@ -215,7 +198,7 @@ export async function POST(request) {
       await supabase.from("audit_log").insert({
         store_id,
         user_id: user.id,
-        store_role: self.store_role,
+        store_role: selfRole,
         action: "member.invite",
         entity: "team_invites",
         entity_id: email,
@@ -251,7 +234,7 @@ export async function POST(request) {
     await supabase.from("audit_log").insert({
       store_id,
       user_id: user.id,
-      store_role: self.store_role,
+      store_role: selfRole,
       action: "member.invite",
       entity: "team_invites",
       entity_id: email,
@@ -296,20 +279,18 @@ export async function PATCH(request) {
     if (target.store_role === "owner")
       return err("No se puede modificar al owner", 403);
 
-    const { data: self, error: selfError } = await supabase
-      .from("store_members")
-      .select("store_role")
-      .eq("store_id", target.store_id)
-      .eq("user_id", user.id)
-      .eq("active", true)
-      .maybeSingle();
+    const { role: selfRole, error: selfError } = await getStoreRole(
+      supabase,
+      user.id,
+      target.store_id,
+    );
 
     if (selfError) return err(selfError.message, 500);
-    if (!self || !["owner", "admin"].includes(self.store_role)) {
+    if (!selfRole || !["owner", "admin"].includes(selfRole)) {
       return err("Sin permisos", 403);
     }
 
-    const allowed = ASSIGNABLE_BY_ROLE[self.store_role] ?? [];
+    const allowed = ASSIGNABLE_BY_ROLE[selfRole] ?? [];
     if (!allowed.includes(store_role))
       return err("No podés asignar ese rol", 403);
 
@@ -323,7 +304,7 @@ export async function PATCH(request) {
     await supabase.from("audit_log").insert({
       store_id: target.store_id,
       user_id: user.id,
-      store_role: self.store_role,
+      store_role: selfRole,
       action: "member.role_change",
       entity: "store_members",
       entity_id: String(member_id),
@@ -378,16 +359,14 @@ export async function DELETE(request) {
 
     // Si no se elimina a sí mismo, verificar permisos
     if (target.user_id !== user.id) {
-      const { data: self, error: selfError } = await supabase
-        .from("store_members")
-        .select("store_role")
-        .eq("store_id", target.store_id)
-        .eq("user_id", user.id)
-        .eq("active", true)
-        .maybeSingle();
+      const { role: selfRole, error: selfError } = await getStoreRole(
+        supabase,
+        user.id,
+        target.store_id,
+      );
 
       if (selfError) return err(selfError.message, 500);
-      if (!self || !["owner", "admin"].includes(self.store_role)) {
+      if (!selfRole || !["owner", "admin"].includes(selfRole)) {
         return err("Sin permisos", 403);
       }
     }
@@ -399,19 +378,8 @@ export async function DELETE(request) {
 
     if (deactivateError) return err(deactivateError.message, 500);
 
-    // Si el usuario no tiene más membresías activas, volver a rol "user"
-    const { data: remaining } = await supabase
-      .from("store_members")
-      .select("id")
-      .eq("user_id", target.user_id)
-      .eq("active", true);
-
-    if (!remaining?.length) {
-      await supabase
-        .from("user")
-        .update({ role: "user" })
-        .eq("id", target.user_id);
-    }
+    // No se modifica public.user.role: el rol global pertenece a la identidad
+    // de plataforma y no debe cambiar al entrar o salir de un equipo.
 
     const isSelf = target.user_id === user.id;
 

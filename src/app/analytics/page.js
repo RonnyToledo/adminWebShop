@@ -1,5 +1,5 @@
 import React from "react";
-import Logins from "@/components/Chadcn-components/Analytics/Logins";
+import Logins from "@/components/Chadcn-components/Analytics/Analytics";
 import { ThemeContext } from "@/context/useContext";
 import { fetchAnalyticsData } from "@/lib/supabaseApi";
 import { getServerUser } from "@/lib/server-auth";

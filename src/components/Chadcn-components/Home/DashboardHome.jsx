@@ -14,7 +14,6 @@ import {
   ShoppingCart,
   Users,
   TrendingUp,
-  Coffee,
   Plus,
 } from "lucide-react";
 import {
@@ -107,7 +106,7 @@ function buildToday(events, monedaDefault) {
         .join(" · ")
     : formatAmount(0, monedaDefault);
 
-  return { pedidosHoy, ingresosHoy, sinConfirmar: Math.max(0, events.filter((e) => e?.events === "compra").length - 0) };
+  return { pedidosHoy, ingresosHoy };
 }
 
 function buildRecentActivity(products, events, currencies, monedaDefault) {
@@ -207,13 +206,7 @@ export default function DashboardHome({ initialData }) {
   );
 
   const recentActivity = useMemo(
-    () =>
-      buildRecentActivity(
-        products,
-        events,
-        store.monedas,
-        MonedaDefault,
-      ),
+    () => buildRecentActivity(products, events, store.monedas, MonedaDefault),
     [products, events, store.monedas, MonedaDefault],
   );
 
@@ -317,14 +310,20 @@ export default function DashboardHome({ initialData }) {
           className="grid grid-cols-2 divide-x divide-y divide-border rounded-xl border border-border bg-card lg:grid-cols-4 lg:divide-y-0"
         >
           {metrics.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="flex min-w-0 items-center gap-3 px-4 py-4 sm:px-5">
-              <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <div
+              key={label}
+              className="flex min-w-0 items-center gap-3 px-4 py-4 sm:px-5"
+            >
+              <Icon
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
               <div className="min-w-0">
                 <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
                   {label}
                 </p>
                 <p
-                  className="mt-0.5 break-words text-lg font-semibold tabular-nums leading-tight text-foreground"
+                  className="mt-0.5 wrap-break-word text-lg font-semibold tabular-nums leading-tight text-foreground"
                   title={String(value)}
                 >
                   {value}
@@ -335,7 +334,13 @@ export default function DashboardHome({ initialData }) {
         </section>
 
         {/* ── Hoy: prioridad del día, una sola acción ─────────────────── */}
-        <section className="flex flex-col gap-4 rounded-xl border border-border bg-secondary/40 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <section
+          className={`flex flex-col gap-4 rounded-xl border p-5 sm:flex-row sm:items-center sm:justify-between ${
+            today.pedidosHoy > 0
+              ? "border-primary/30 bg-primary/5"
+              : "border-border bg-secondary/40"
+          }`}
+        >
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-foreground">
               {today.pedidosHoy > 0
@@ -343,8 +348,8 @@ export default function DashboardHome({ initialData }) {
                 : "Día tranquilo hasta ahora"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {today.pedidosHoy}{" "}
-              {today.pedidosHoy === 1 ? "pedido" : "pedidos"} · ingresos del día{" "}
+              {today.pedidosHoy} {today.pedidosHoy === 1 ? "pedido" : "pedidos"}{" "}
+              · ingresos del día{" "}
               <span className="tabular-nums">{today.ingresosHoy}</span>
             </p>
           </div>
@@ -453,11 +458,16 @@ export default function DashboardHome({ initialData }) {
                   />
                 ) : (
                   <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <Package className="size-5 text-primary" aria-hidden="true" />
+                    <Package
+                      className="size-5 text-primary"
+                      aria-hidden="true"
+                    />
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs text-muted-foreground">Último producto</p>
+                  <p className="text-xs text-muted-foreground">
+                    Último producto
+                  </p>
                   <p className="truncate text-sm font-semibold text-foreground">
                     {newestProduct?.title ?? "Producto agregado"}
                   </p>
@@ -510,18 +520,13 @@ export default function DashboardHome({ initialData }) {
 
             {/* Estado de la tienda: una superficie con secciones */}
             <div className="rounded-xl border border-border bg-card">
-              <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-                  <Coffee className="size-5 text-primary" aria-hidden="true" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="truncate text-sm font-semibold text-foreground">
-                    {store.name ?? "Mi tienda"}
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    {store.tipo ?? "Tienda online"}
-                  </p>
-                </div>
+              <div className="border-b border-border px-5 py-4">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Enlace de tu tienda
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Compártelo con tus clientes
+                </p>
               </div>
               <div className="space-y-4 px-5 py-4">
                 <div className="flex items-center gap-2 rounded-lg bg-muted/60 p-2.5">
@@ -559,7 +564,7 @@ export default function DashboardHome({ initialData }) {
                       }
                     }}
                     aria-label="Copiar enlace de la tienda"
-                    className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-2 text-xs text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-2 text-xs font-medium text-primary transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Copiar
                   </button>
