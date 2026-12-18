@@ -1,7 +1,7 @@
 /**
  * Contratos de navegación y carga por ruta.
  * Esta es la fuente única para los metadatos y la clasificación de datos
- * consumidos por el layout raíz. Los aliases se migran de forma gradual.
+ * consumidos por el layout del workspace. Los aliases se migran de forma gradual.
  */
 export const PUBLIC_ROUTES = [
   "/login",
