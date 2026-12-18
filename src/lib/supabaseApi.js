@@ -446,7 +446,10 @@ export async function fetchConfigurationData(userId, view = "all") {
 }
 
 export async function fetchThemeData(userId) {
-  return fetchStoreDomainData(userId, "*");
+  return fetchStoreDomainData(
+    userId,
+    "id_uuid, slug, color, color_automatic, catalog_layout, minimalist, show_news, hide_category_bar",
+  );
 }
 
 export async function fetchSocialData(userId) {
