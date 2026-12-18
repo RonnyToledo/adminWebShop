@@ -424,9 +424,9 @@ export async function fetchConfigurationData(userId, view = "all") {
   // La vista legacy "all" conserva el contrato amplio anterior.
   const selects = {
     general:
-      "id_uuid, slug, name, active, parrrafo, history, banner, urlPoster",
+      "id_uuid, slug, name, active, description, history, banner_url, poster_url",
     business:
-      "id_uuid, slug, name, active, local, cell, email, direccion, municipality, region, country_code, ubicacion, location, carrito, stocks, domicilio, accept_orders_when_closed, regions(country_code,region_code,countries(code,name))",
+      "id_uuid, slug, name, active, local_enabled, phone, email, address, municipality, region_code, country_code, location, cart_enabled, stock_enabled, delivery_enabled, accept_orders_when_closed, regions(country_code,region_code,countries(code,name))",
     schedule: "id_uuid, slug, name, active, horarios(*)",
     payments: "id_uuid, slug, name, active, monedas(*)",
     all:
