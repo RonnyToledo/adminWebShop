@@ -7,7 +7,7 @@ import { OrderProducts } from "@/utils/products";
 import { fetchGAData } from "@/lib/ga-utils";
 import { getServerUser } from "@/lib/server-auth";
 import { can } from "@/lib/permissions";
-import { BannerAdmin } from "../utils/image";
+import { BannerAdmin } from "@/utils/image";
 import { parseJsonValue } from "@/lib/schema-compat";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,28 @@ const adminTitle = "RouAdmin | Panel de administración para tiendas online";
 const adminDescription =
   "Administra tu tienda, catálogo, ventas y pedidos desde RouAdmin.";
 
-: BannerAdmin, alt: "RouAdmin, panel de administración" }],
+export async function generateMetadata() {
+  const pathname = (await headers()).get("x-pathname") ?? "/";
+  const pageMetadata = getRouteMetadata(pathname);
+  const title = pageMetadata ? `${pageMetadata.title} | RouAdmin` : adminTitle;
+  const description = pageMetadata?.description ?? adminDescription;
+
+  return {
+    title,
+    description,
+    robots: {
+      index: false,
+      follow: false,
+    },
+    icons: {
+      icon: "/icon-192x192.svg",
+    },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      siteName: "RouAdmin",
+      images: [{ url: BannerAdmin, alt: "RouAdmin, panel de administración" }],
     },
     twitter: {
       card: "summary_large_image",
@@ -98,15 +119,15 @@ export default async function AdminLayout({ children }) {
     >
       {children}
     </MyProvider>
-  );}
-
+  );
+}
 
 function shouldLoadLayoutData(pathname) {
   return !LIGHT_ROUTES.some((route) => matchesRoute(pathname, route));
 }
 
 function shouldLoadAnalytics(pathname) {
-  return pathname === "/" || matchesRoute(pathname, "/analytics");
+  return pathname === "/" || matchesRoute(pathname, "/sales/analytics");
 }
 
 async function initializeData(userId) {

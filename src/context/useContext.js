@@ -82,8 +82,10 @@ const PUBLIC_ROUTES = [
   "/forgotPassword",
   "/resetPassword",
   "/auth/callback",
+  "/auth/verification",
   "/createAccount",
   "/updatePassword",
+  "/updatePassword/updatePassword",
 ];
 
 function buildWebshopState(previous, data) {
@@ -197,7 +199,7 @@ export default function MyProvider({
 
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
   const isProtectedRoute = PROTECTED_ROUTES.includes(pathname);
-  const isRouAIGuideRoute = pathname === "/rouai-guide";
+  const isRouAIGuideRoute = pathname === "/rouai-guide" || pathname === "/help/rouai";
   const accessResolved =
     data != null &&
     data.store_access_resolved !== false &&

@@ -10,6 +10,8 @@ export const PUBLIC_ROUTES = [
   "/forgotPassword",
   "/resetPassword",
   "/auth/callback",
+  "/auth/verification",
+  "/updatePassword/updatePassword",
 ];
 
 export const LIGHT_ROUTES = [

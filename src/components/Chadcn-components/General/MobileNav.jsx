@@ -76,6 +76,7 @@ const LINK_ICONS = {
   EditIcon: Palette,
   GroupIcon: Users,
   ChecklistIcon: ReceiptText,
+  ReviewsRoundedIcon: Users,
 };
 
 const NEW_OPTIONS = [
