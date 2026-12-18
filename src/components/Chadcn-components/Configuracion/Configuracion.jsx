@@ -106,17 +106,17 @@ export default function Configuracion({
   }, [initialData, setWebshop]);
 
   useEffect(() => {
-    if (webshop?.store) {
-      console.log("Configuracion.jsx: sincronizando store desde webshop.store");
-      setStore((previous) => ({
+    if (!webshop?.store) return;
+    setStore((previous) => {
+      // La revalidación de contexto nunca pisa una edición local pendiente.
+      if (hasPendingChanges(baselineStore, previous, sectionFields)) return previous;
+      return {
         ...previous,
         ...webshop.store,
-        monedas: Array.isArray(webshop.store.monedas)
-          ? webshop.store.monedas
-          : [],
-      }));
-    }
-  }, [webshop?.store]);
+        monedas: Array.isArray(webshop.store.monedas) ? webshop.store.monedas : [],
+      };
+    });
+  }, [webshop?.store, baselineStore, sectionFields]);
 
   const selectedIdStr = useMemo(
     () =>
