@@ -109,6 +109,9 @@ export const NAVIGATION_GROUPS = [
 ];
 
 export const ROUTE_METADATA = [
+  {"route":"/reviews","title":"Opiniones","description":"Consulta y modera las opiniones de los clientes de tu tienda."},
+  {"route":"/notifications","title":"Notificaciones","description":"Consulta y administra las notificaciones de tu tienda."},
+  {"route":"/team","title":"Equipo","description":"Administra los miembros y permisos de tu tienda."},
   {"route":"/catalog/products/new","title":"Nuevo producto","description":"Agrega un producto nuevo al catálogo de tu tienda."},
   {"route":"/catalog/products/","title":"Editar producto","description":"Consulta y edita la información de un producto."},
   {"route":"/catalog/products","title":"Productos","description":"Administra los productos y variantes de tu catálogo."},

@@ -8,6 +8,8 @@ const PUBLIC_AUTH_ROUTES = new Set([
   "/resetPassword",
   "/auth/callback",
   "/auth/verification",
+  "/updatePassword",
+  "/updatePassword/updatePassword",
 ]);
 
 function isPublicAuthRoute(pathname) {
