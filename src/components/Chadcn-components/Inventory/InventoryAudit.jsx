@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowDown, ArrowUp, Check, ClipboardCheck, Clock3, Loader2, Plus, RefreshCw, ScanLine } from "lucide-react";
+import { AlertCircle, Check, ClipboardCheck, Clock3, Loader2, Plus, RefreshCw, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
