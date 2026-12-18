@@ -25,6 +25,7 @@ const GROUPS = [
   {
     label: "Tienda",
     items: [
+      { href: "/settings", label: "Resumen", description: "Vista general de configuración", icon: Settings2 },
       { href: "/settings/general", label: "Identidad", description: "Nombre, presentación e imágenes", icon: UserRound },
       { href: "/settings/business", label: "Negocio", description: "Contacto, ubicación y operación", icon: Building2 },
       { href: "/settings/schedule", label: "Horarios", description: "Días y turnos de atención", icon: CalendarClock },
