@@ -38,7 +38,7 @@ export default function InventoryAudit() {
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const visibleItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
 
-  const loadAudits = useCallback(async () => {
+  const loadAudits = useCallback(async ({ preserveCounts = false } = {}) => {
     if (!slug) {
       setLoading(false);
       setError("No se pudo identificar la tienda activa.");
@@ -51,9 +51,7 @@ export default function InventoryAudit() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || "No se pudo cargar el historial.");
       setAudits(payload.audits ?? []);
-      setCounts({});
-      setSearch("");
-      setPage(1);
+      if (!preserveCounts) setCounts({});
     } catch (err) {
       setError(err?.message ?? "No se pudo cargar la auditoría.");
     } finally {
@@ -100,7 +98,7 @@ export default function InventoryAudit() {
     try {
       await request("PATCH", { action: "count", audit_id: activeAudit.id, item_id: item.id, counted_stock: value });
       toast.success("Conteo guardado");
-      await loadAudits();
+      await loadAudits({ preserveCounts: true });
     } catch (err) {
       toast.error("No se pudo guardar el conteo", { description: err?.message });
     } finally {
@@ -135,7 +133,7 @@ export default function InventoryAudit() {
             <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">Auditoría de existencias</h2>
             <p className="max-w-2xl text-sm leading-6 text-muted-foreground">Compara el conteo físico con las cantidades del sistema. Las ventas continúan activas y sus movimientos se concilian al cerrar el conteo.</p>
           </div>
-          <Button onClick={loadAudits} variant="outline" disabled={loading || working} className="gap-2 self-start sm:self-auto">
+          <Button onClick={() => loadAudits({ preserveCounts: true })} variant="outline" disabled={loading || working} className="gap-2 self-start sm:self-auto">
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} /> Actualizar
           </Button>
         </header>
@@ -143,7 +141,7 @@ export default function InventoryAudit() {
         {error ? (
           <div role="alert" className="flex items-start gap-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-            <div className="min-w-0 flex-1"><p className="font-medium">No se pudo cargar el inventario</p><p className="mt-1 opacity-80">{error}</p><Button variant="outline" size="sm" className="mt-3" onClick={loadAudits}>Reintentar</Button></div>
+            <div className="min-w-0 flex-1"><p className="font-medium">No se pudo cargar el inventario</p><p className="mt-1 opacity-80">{error}</p><Button variant="outline" size="sm" className="mt-3" onClick={() => loadAudits({ preserveCounts: true })}>Reintentar</Button></div>
           </div>
         ) : null}
 
