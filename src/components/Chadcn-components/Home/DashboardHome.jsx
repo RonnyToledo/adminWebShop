@@ -73,7 +73,7 @@ function buildOnboardingSteps(store, products) {
       id: "3",
       title: "Configurar pagos",
       completed: store.monedas?.length > 0,
-      href: "/settings/business",
+      href: "/settings/payments",
     },
     {
       id: "4",
