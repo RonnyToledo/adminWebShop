@@ -113,30 +113,17 @@ function NotificationItem({ notif, onMarkRead }) {
 }
 
 // ─── Página principal ─────────────────────────────────────────────────────────
-export default function NotificationsPage({ userId }) {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
+export default function NotificationsPage({ userId, initialNotifications = [], initialError = "" }) {
+  const [notifications, setNotifications] = useState(() => initialNotifications);
+  const [loading] = useState(false);
+  const [loadError] = useState(initialError);
   const [marking, setMarking] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
-  // ── Fetch ────────────────────────────────────────────────────────────────
+  // Los datos iniciales llegan desde page.js. El cliente solo mantiene
+  // la suscripción realtime para reflejar cambios posteriores.
   useEffect(() => {
     if (!userId) return;
 
-    async function fetchNotifications() {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from("notifications")
-        .select("*")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-
-      if (!error && data) setNotifications(data.map(mapNotification));
-      setLoading(false);
-    }
-
-    fetchNotifications();
-
-    // Suscripción en tiempo real a nuevas notificaciones
     const channel = supabase
       .channel("notifications-realtime")
       .on(
@@ -272,6 +259,12 @@ export default function NotificationsPage({ userId }) {
           </button>
         ))}
       </div>
+
+      {loadError ? (
+        <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          No se pudieron cargar las notificaciones. Actualiza la página para volver a intentarlo.
+        </p>
+      ) : null}
 
       {/* Lista */}
       <div className="overflow-hidden rounded-xl border border-border bg-background">
