@@ -1,5 +1,5 @@
 "use client";
-import React, { useContext, useState, useEffect, useCallback } from "react";
+import React, { useContext, useState, useEffect, useCallback, useRef } from "react";
 import apiClient from "@/lib/apiClient";
 import {
   Loader2,
@@ -82,10 +82,11 @@ function ActionButton({ onClick, disabled, loading, icon: Icon, label }) {
 // ─── Hook: carga paginada desde orders ────────────────────────────────────────
 // La tabla trabaja con la proyección legacy generada por `orders-adapter`.
 // El detalle completo se carga aparte desde las tablas hijas.
-function usePedidos(storeUID) {
-  const [pedidos, setPedidos] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+function usePedidos(storeUID, initialOrders, initialError = "") {
+  const initialLoaded = useRef(false);
+  const [pedidos, setPedidos] = useState(() => initialOrders ?? []);
+  const [loading, setLoading] = useState(() => !Array.isArray(initialOrders) && !initialError);
+  const [error, setError] = useState(initialError || null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -105,6 +106,17 @@ function usePedidos(storeUID) {
       setLoading(false);
       return;
     }
+
+    // La primera página ya fue consultada en el servidor. No repetirla al montar.
+    if (!initialLoaded.current && Array.isArray(initialOrders)) {
+      initialLoaded.current = true;
+      setPedidos(initialOrders);
+      setHasMore(initialOrders.length === PAGE_SIZE);
+      setError(initialError || null);
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
 
     async function load() {
@@ -132,7 +144,7 @@ function usePedidos(storeUID) {
     return () => {
       cancelled = true;
     };
-  }, [storeUID, page, refreshKey]);
+  }, [storeUID, page, refreshKey, initialOrders, initialError]);
 
   // Real-time sobre `orders`: el RPC crea pedidos y el admin cambia estado/visto.
   useEffect(() => {
@@ -495,7 +507,7 @@ function TablesPedidosBody({
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-export function PedidosTable({ initialData }) {
+export function PedidosTable({ initialData, initialError = "" }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
   const storeUID = webshop?.store?.UUID;
   const sitioweb = webshop?.store?.sitioweb;
@@ -516,7 +528,7 @@ export function PedidosTable({ initialData }) {
 
   // Hook con paginación + real-time
   const { pedidos, setPedidos, loading, error, hasMore, loadMore, refresh } =
-    usePedidos(storeUID);
+    usePedidos(storeUID, initialData?.orders, initialError);
 
   const noVistos = pedidos.filter((o) => !o.visto);
   const vistos = pedidos.filter((o) => o.visto);
