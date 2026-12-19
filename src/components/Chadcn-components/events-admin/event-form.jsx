@@ -63,16 +63,36 @@ function slugify(value) {
     .replace(/(^-|-$)/g, "");
 }
 
+function addCalendarDays(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    next.getUTCFullYear(),
+    String(next.getUTCMonth() + 1).padStart(2, "0"),
+    String(next.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 function defaultDates(defaultStart, defaultEnd, timeZone, serverNow) {
   const serverInstant = serverNow ? new Date(serverNow) : new Date();
-  const start = defaultStart ? new Date(defaultStart) : serverInstant;
-  if (Number.isNaN(start.getTime())) {
-    start.setTime(serverInstant.getTime() + 24 * 60 * 60 * 1000);
+  let start = defaultStart ? new Date(defaultStart) : null;
+
+  if (!start || Number.isNaN(start.getTime())) {
+    const storeParts = getStoreParts(serverInstant, timeZone);
+    const nextDate = storeParts ? addCalendarDays(storeParts.dateKey, 1) : null;
+    start = nextDate
+      ? parseStoreWallDateTime(`${nextDate}T18:00`, timeZone)
+      : null;
   }
-  const end = defaultEnd ? new Date(defaultEnd) : new Date(start);
-  if (Number.isNaN(end.getTime())) {
-    end.setTime(start.getTime() + 2 * 60 * 60 * 1000);
+  if (!start || Number.isNaN(start.getTime())) {
+    start = new Date(serverInstant.getTime() + 24 * 60 * 60 * 1000);
   }
+
+  let end = defaultEnd ? new Date(defaultEnd) : null;
+  if (!end || Number.isNaN(end.getTime())) {
+    end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  }
+
   return {
     start: toLocalInput(start, timeZone),
     end: toLocalInput(end, timeZone),
