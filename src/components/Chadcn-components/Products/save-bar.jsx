@@ -42,14 +42,19 @@ export function SaveBar({
 }) {
   const { webshop } = useContext(ThemeContext);
   const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  const currentInstant = () => new Date(Date.now() + serverOffsetMs);
   const [open, setOpen] = useState(false);
   const [dateValue, setDateValue] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    const date = scheduledAt ? new Date(scheduledAt) : new Date();
+    const date = scheduledAt ? new Date(scheduledAt) : currentInstant();
     setDateValue(toStoreInput(date, timeZone));
-  }, [open, scheduledAt, timeZone]);
+  }, [open, scheduledAt, timeZone, serverNowMs]);
 
   const confirmSchedule = () => {
     const selectedDate = parseStoreWallDateTime(dateValue, timeZone);
@@ -57,7 +62,7 @@ export function SaveBar({
       toast.error("La fecha u hora no existe en la zona horaria de la tienda.");
       return;
     }
-    if (selectedDate <= new Date()) {
+    if (selectedDate <= currentInstant()) {
       toast.error("La fecha programada debe ser futura.");
       return;
     }
@@ -113,7 +118,7 @@ export function SaveBar({
             id="schedule-publish-at"
             type="datetime-local"
             value={dateValue}
-            min={toStoreInput(new Date(Date.now() + 60000), timeZone)}
+            min={toStoreInput(new Date(currentInstant().getTime() + 60000), timeZone)}
             onChange={(event) => setDateValue(event.target.value)}
             className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -128,7 +133,7 @@ export function SaveBar({
             <button
               type="button"
               onClick={confirmSchedule}
-              disabled={!dateValue || !(parseStoreWallDateTime(dateValue, timeZone)?.getTime() > Date.now())}
+              disabled={!dateValue || !(parseStoreWallDateTime(dateValue, timeZone)?.getTime() > currentInstant().getTime())}
               className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Guardar programación
