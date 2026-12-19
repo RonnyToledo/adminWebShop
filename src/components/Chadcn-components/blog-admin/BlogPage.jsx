@@ -102,10 +102,7 @@ export default function BlogPage({ initialData }) {
   const posts = webshop?.store?.blogs || [];
   const timeZone = webshop?.store?.timezone_name || "America/Havana";
   const serverNowMs = Date.parse(webshop?.server_now ?? "");
-  const serverOffsetMs = Number.isFinite(serverNowMs)
-    ? serverNowMs - Date.now()
-    : 0;
-  const now = new Date(Date.now() + serverOffsetMs);
+  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : new Date(0);
 
   const getPublicationState = (post) => {
     const publishAt = post.publish_at ? new Date(post.publish_at) : null;
