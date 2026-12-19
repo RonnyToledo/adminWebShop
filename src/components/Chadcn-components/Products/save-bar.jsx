@@ -1,7 +1,8 @@
 "use client";
 
 import { CalendarClock, Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useContext, useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -12,11 +13,19 @@ import {
 } from "@/components/ui/dialog";
 import { DockButton } from "../shared/workbench";
 import { SavingBar } from "../shared/saving-bar";
+import { ThemeContext } from "@/context/useContext";
+import {
+  DEFAULT_STORE_TIME_ZONE,
+  formatStoreDate,
+  parseStoreWallDateTime,
+} from "@/lib/time";
 
-// "YYYY-MM-DDTHH:mm" en hora local (lo que espera datetime-local).
-function toLocalInput(date) {
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+function toStoreInput(value, timeZone) {
+  return formatStoreDate(value, timeZone, {
+    format: "YYYY-MM-DDTHH:mm",
+    locale: "en-US",
+    fallback: "",
+  });
 }
 
 export function SaveBar({
@@ -31,19 +40,27 @@ export function SaveBar({
   phase,
   progress,
 }) {
+  const { webshop } = useContext(ThemeContext);
+  const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
   const [open, setOpen] = useState(false);
   const [dateValue, setDateValue] = useState("");
 
   useEffect(() => {
     if (!open) return;
     const date = scheduledAt ? new Date(scheduledAt) : new Date();
-    setDateValue(toLocalInput(date));
-  }, [open, scheduledAt]);
+    setDateValue(toStoreInput(date, timeZone));
+  }, [open, scheduledAt, timeZone]);
 
   const confirmSchedule = () => {
-    const selectedDate = new Date(dateValue);
-    if (!dateValue || Number.isNaN(selectedDate.getTime())) return;
-    if (selectedDate <= new Date()) return;
+    const selectedDate = parseStoreWallDateTime(dateValue, timeZone);
+    if (!dateValue || !selectedDate) {
+      toast.error("La fecha u hora no existe en la zona horaria de la tienda.");
+      return;
+    }
+    if (selectedDate <= new Date()) {
+      toast.error("La fecha programada debe ser futura.");
+      return;
+    }
     setOpen(false);
     onSchedule(selectedDate.toISOString());
   };
@@ -96,7 +113,7 @@ export function SaveBar({
             id="schedule-publish-at"
             type="datetime-local"
             value={dateValue}
-            min={toLocalInput(new Date(Date.now() + 60000))}
+            min={toStoreInput(new Date(Date.now() + 60000), timeZone)}
             onChange={(event) => setDateValue(event.target.value)}
             className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -111,7 +128,7 @@ export function SaveBar({
             <button
               type="button"
               onClick={confirmSchedule}
-              disabled={!dateValue || new Date(dateValue) <= new Date()}
+              disabled={!dateValue || !(parseStoreWallDateTime(dateValue, timeZone)?.getTime() > Date.now())}
               className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Guardar programación
