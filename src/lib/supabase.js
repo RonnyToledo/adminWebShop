@@ -185,7 +185,7 @@ export function getSupabaseClient() {
           fetch: createAuthResponseNormalizingFetch(monitoringFetch()),
         },
         // auth-js >= 2.107 usa coordinación lockless por defecto; no pasar `lock`.
-        auth: { autoRefreshToken: true },
+        auth: { autoRefreshToken: false },
       },
     );
     installSessionTimer(_browserClient);
