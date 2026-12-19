@@ -155,7 +155,7 @@ const getCachedStoreShellData = cache(async (userId) => {
   const { data: store, error: storeError } = await supabase
     .from("stores")
     .select(
-      "id_uuid, slug, name, editor_id, plan_id, plan_expires_at, stock_enabled, marketing, monedas(*)",
+      "id_uuid, slug, name, editor_id, timezone_name, plan_id, plan_expires_at, stock_enabled, marketing, monedas(*)",
     )
     .eq("id_uuid", selectedContext.store_id)
     .single();
