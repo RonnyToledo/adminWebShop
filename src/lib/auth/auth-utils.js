@@ -39,11 +39,54 @@ export function buildAuthCallbackUrl(origin, next, flow) {
   return callbackUrl.toString();
 }
 
+export function isMissingSessionError(error) {
+  const name = String(error?.name ?? "");
+  const code = String(error?.code ?? "").toLowerCase();
+  const message = String(error?.message ?? "").toLowerCase();
+
+  return (
+    name === "AuthSessionMissingError" ||
+    code === "session_missing" ||
+    code === "session_not_found" ||
+    message.includes("auth session missing") ||
+    message.includes("session missing")
+  );
+}
+
+export function isInvalidSessionError(error) {
+  const status = Number(error?.status);
+  const code = String(error?.code ?? "").toLowerCase();
+  const message = String(error?.message ?? "").toLowerCase();
+
+  if (isMissingSessionError(error)) return true;
+
+  return (
+    [
+      "bad_jwt",
+      "session_not_found",
+      "session_expired",
+      "refresh_token_not_found",
+      "refresh_token_expired",
+      "invalid_refresh_token",
+      "user_not_found",
+    ].includes(code) ||
+    status === 401 ||
+    /invalid jwt|jwt expired|session not found|session expired|invalid refresh token|refresh token (?:not found|expired)|user not found/.test(
+      message,
+    )
+  );
+}
+
 export function isTransientAuthError(error) {
+  const status = Number(error?.status ?? error?.statusCode);
   const message = String(error?.message ?? "").toLowerCase();
   return (
-    Number(error?.status) >= 500 ||
-    /timeout|network|failed to fetch|fetch failed|temporar/.test(message)
+    status >= 500 ||
+    status === 408 ||
+    status === 429 ||
+    /timeout|timed out|network|failed to fetch|fetch failed|temporar|econn|socket|aborted/.test(
+      message,
+    )
   );
 }
 

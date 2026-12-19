@@ -1,7 +1,10 @@
 "use client";
 import React, { useContext, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
-import { NAVIGATION_GROUPS as navLinks, getRouteDefinition } from "@/config/navigation/routes";
+import {
+  NAVIGATION_GROUPS as navLinks,
+  getRouteDefinition,
+} from "@/config/navigation/routes";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -140,11 +143,10 @@ export default function HeaderAdmin({
           ) {
             return null;
           }
-          const links = section.links.filter(
-            (item) =>
-              item.requiredAction === "moderate_reviews"
-                ? canModerateReviews
-                : !item.requiredAction || can(storeRole, item.requiredAction),
+          const links = section.links.filter((item) =>
+            item.requiredAction === "moderate_reviews"
+              ? canModerateReviews
+              : !item.requiredAction || can(storeRole, item.requiredAction),
           );
           return links.length ? { ...section, links } : null;
         })
@@ -162,41 +164,92 @@ export default function HeaderAdmin({
   };
 
   // Cargar notificaciones pendientes
+
   useEffect(() => {
-    if (!webshop?.user?.id) return;
-    let channel;
+    const userId = webshop?.user?.id;
+
+    if (!userId) {
+      setNotificaciones({ count: 0, unread: false });
+      return;
+    }
+
+    let active = true;
+    let channel = null;
+    let loading = false;
+    let pending = false;
 
     const loadNotifications = async () => {
+      if (!active) return;
+
+      // Si ya existe una consulta, programamos otra al finalizar.
+      if (loading) {
+        pending = true;
+        return;
+      }
+
+      loading = true;
+
       try {
-        const { count, error } = await supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", webshop.user.id)
-          .eq("is_read", false);
-        if (error) throw error;
-        setNotificaciones({ count: count ?? 0, unread: (count ?? 0) > 0 });
+        do {
+          pending = false;
+
+          const { count, error } = await supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .eq("is_read", false);
+
+          if (!active) return;
+
+          if (error) throw error;
+
+          setNotificaciones({
+            count: count ?? 0,
+            unread: (count ?? 0) > 0,
+          });
+        } while (pending && active);
       } catch (error) {
-        console.error("Error cargando notificaciones:", error);
+        if (error?.name === "AbortError") {
+          console.debug("Consulta de notificaciones interrumpida.");
+        } else {
+          console.error("Error cargando notificaciones:", error);
+        }
+      } finally {
+        loading = false;
       }
     };
 
+    // Carga inicial
     loadNotifications();
 
+    // Suscripción a cambios
     channel = supabase
-      .channel(`notifications-${webshop.user.id}`)
+      .channel(`notifications-${userId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "notifications",
-          filter: `user_id=eq.${webshop.user.id}`,
+          filter: `user_id=eq.${userId}`,
         },
-        async () => await loadNotifications(),
+        () => {
+          loadNotifications();
+        },
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (status === "CHANNEL_ERROR") {
+          console.error("Error en canal de notificaciones:", err);
+        }
+      });
 
-    return () => supabase.removeChannel(channel);
+    return () => {
+      active = false;
+
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [webshop?.user?.id]);
 
   useEffect(() => {
@@ -396,14 +449,16 @@ export default function HeaderAdmin({
               <DropdownMenuItem
                 onClick={() =>
                   router.push(
-                    `/help/rouai?from=${encodeURIComponent(pathname)}`,
+                    `/settings/help/rouai?from=${encodeURIComponent(pathname)}`,
                   )
                 }
               >
                 <Image src="/rouai-guide.svg" alt="" width={16} height={16} />
                 RouAI
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/notifications")}>
+              <DropdownMenuItem
+                onClick={() => router.push("/settings/notifications")}
+              >
                 <Bell size={16} />
                 <span className="flex-1">Notificaciones</span>
                 {notificaciones.unread && (
@@ -413,13 +468,15 @@ export default function HeaderAdmin({
                 )}
               </DropdownMenuItem>
               {can(storeRole, "billing") && (
-                <DropdownMenuItem onClick={() => router.push("/billing/plans")}>
+                <DropdownMenuItem
+                  onClick={() => router.push("/settings/billing/plans")}
+                >
                   <CreditCard size={16} />
                   Planes
                 </DropdownMenuItem>
               )}
               {can(storeRole, "members") && (
-                <DropdownMenuItem onClick={() => router.push("/team")}>
+                <DropdownMenuItem onClick={() => router.push("/settings/team")}>
                   <Users size={16} />
                   Miembros
                 </DropdownMenuItem>
@@ -429,7 +486,9 @@ export default function HeaderAdmin({
             <DropdownMenuGroup>
               <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
               {webshop?.user?.id && (
-                <DropdownMenuItem onClick={() => router.push("/account/feedback")}>
+                <DropdownMenuItem
+                  onClick={() => router.push("/settings/account/feedback")}
+                >
                   <MessageSquareQuote size={16} />
                   <span>Mi opinión sobre RouMenu</span>
                 </DropdownMenuItem>

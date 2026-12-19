@@ -13,6 +13,8 @@ import { resolveStoreAccess } from "@/lib/store-access";
 import {
   buildAuthCallbackUrl,
   classifySignInError,
+  isInvalidSessionError,
+  isMissingSessionError,
   isTransientAuthError,
 } from "@/lib/auth/auth-utils";
 
@@ -80,27 +82,34 @@ function errorResponse(type, extra = {}) {
   return NextResponse.json({ error: true, ...body, ...extra }, { status });
 }
 
-function clearAuthCookies(cookieStore) {
-  cookieStore
-    .getAll()
-    .filter(
-      ({ name }) => name.startsWith("sb-") && name.includes("-auth-token"),
-    )
-    .forEach(({ name }) => cookieStore.set(name, "", { maxAge: 0, path: "/" }));
+function isAuthTokenCookie(name) {
+  return (
+    name.startsWith("sb-") &&
+    (name.includes("-auth-token") || name.includes("-auth-token-code-verifier"))
+  );
 }
 
-function isInvalidSessionError(error) {
-  const code = error?.code?.toLowerCase?.() ?? "";
-  const message = error?.message?.toLowerCase?.() ?? "";
+function getAuthCookieNames(cookieStore) {
+  return cookieStore
+    .getAll()
+    .map(({ name }) => name)
+    .filter(isAuthTokenCookie);
+}
 
-  return (
-    ["bad_jwt", "session_not_found", "refresh_token_not_found"].includes(
-      code,
-    ) ||
-    message.includes("invalid jwt") ||
-    message.includes("jwt expired") ||
-    message.includes("session not found")
-  );
+function clearAuthCookiesOnResponse(response, names = []) {
+  const namesToClear = new Set([
+    ...names,
+    "sb-access-token",
+    "sb-refresh-token",
+  ]);
+
+  namesToClear.forEach((name) => response.cookies.delete(name));
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+function noAuthResponse() {
+  return errorResponse("NO_AUTH");
 }
 
 // ─── Helper: crear cliente con cookies ───────────────────────────────────────
@@ -173,9 +182,9 @@ export async function GET() {
     } = await supabase.auth.getUser();
 
     if (error) {
-      if (isInvalidSessionError(error)) {
-        clearAuthCookies(await cookies());
-        return errorResponse("NO_AUTH");
+      if (isInvalidSessionError(error) || isMissingSessionError(error)) {
+        const authCookieNames = getAuthCookieNames(await cookies());
+        return clearAuthCookiesOnResponse(noAuthResponse(), authCookieNames);
       }
 
       if (isTransientAuthError(error)) {
@@ -200,16 +209,19 @@ export async function GET() {
           code: "AUTH_ERROR",
           message: error.message,
         },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
 
     if (!user) {
-      clearAuthCookies(await cookies());
-      return errorResponse("NO_AUTH");
+      const authCookieNames = getAuthCookieNames(await cookies());
+      return clearAuthCookiesOnResponse(noAuthResponse(), authCookieNames);
     }
 
-    return NextResponse.json({ userId: user.id, email: user.email, user });
+    return NextResponse.json(
+      { userId: user.id, email: user.email, user },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
     console.error("[GET /api/login]", err.message);
     return errorResponse("SERVER_ERROR", { detail: err.message });
@@ -394,48 +406,31 @@ export async function PUT(request) {
 
 // ─── DELETE: sign out ─────────────────────────────────────────────────────────
 export async function DELETE() {
+  let authCookieNames = [];
   try {
+    authCookieNames = getAuthCookieNames(await cookies());
+
     const supabase = await createServerSupabase();
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      // ❌ signOut falló, pero aún así intentamos limpiar cookies desde servidor
       console.warn("[DELETE /api/login] signOut failed:", error.message);
-
       const response = errorResponse("SERVER_ERROR", {
         detail: "Logout incompleto: " + error.message,
       });
-
-      // Limpiar cookies de todas formas (respuesta fallida pero con limpieza)
-      response.cookies.delete("sb-access-token");
-      response.cookies.delete("sb-refresh-token");
-
-      return response;
+      return clearAuthCookiesOnResponse(response, authCookieNames);
     }
 
-    // ✅ Logout exitoso - Supabase automáticamente limpia cookies
-    // Pero aseguramos que estén limpias en la response también
     const response = NextResponse.json({
       message: "Cierre de sesión exitoso",
       timestamp: new Date().toISOString(),
     });
-
-    // Asegurar limpieza en caso de que Supabase no lo haga completamente
-    response.cookies.delete("sb-access-token");
-    response.cookies.delete("sb-refresh-token");
-
-    return response;
+    return clearAuthCookiesOnResponse(response, authCookieNames);
   } catch (err) {
     console.error("[DELETE /api/login] Exception:", err.message);
-
-    // Incluso en excepción, intentar limpiar cookies
     const response = errorResponse("SERVER_ERROR", {
       detail: "Error durante logout: " + err.message,
     });
-
-    response.cookies.delete("sb-access-token");
-    response.cookies.delete("sb-refresh-token");
-
-    return response;
+    return clearAuthCookiesOnResponse(response, authCookieNames);
   }
 }

@@ -67,6 +67,13 @@ const PROTECTED_ROUTES = [
   "/account/feedback",
 ];
 
+const SESSION_INVALID_TYPES = new Set([
+  "NO_USER",
+  "INVALID_JWT",
+  "JWT_ERROR",
+  "PARSE_ERROR",
+]);
+
 const SIDEBAR_STORAGE_KEY = "roumenu:sidebar-open";
 
 // --header-height debe coincidir con la altura del header (h-14 = 3.5rem)
@@ -216,30 +223,69 @@ export default function MyProvider({
     window.location.replace("/login");
   }, [isPublicRoute, pathname]);
 
-  useSessionSyncOnVisibility({ onSessionInvalid: handleSessionInvalid });
+  useSessionSyncOnVisibility({
+    onSessionInvalid: handleSessionInvalid,
+    enabled: !isPublicRoute && Boolean(user),
+  });
 
   // ── Manejo de errores de sesión server-side ───────────────────────────────
   useEffect(() => {
     if (sessionError) {
-      const isTimeoutError = sessionError === "TIMEOUT";
-      const isCriticalError =
-        sessionError === "INVALID_JWT" ||
-        sessionError === "JWT_ERROR" ||
-        sessionError === "NO_USER" ||
-        sessionError === "PARSE_ERROR";
+      const isCriticalError = SESSION_INVALID_TYPES.has(sessionError);
 
       if (isCriticalError) {
-        if (!PUBLIC_ROUTES.includes(pathname)) {
+        if (!isPublicRoute) {
           sessionStorage.setItem("pathRedirect", pathname);
           router.replace("/login");
         }
-      } else if (isTimeoutError) {
+      } else {
         console.warn(
-          "[MyProvider] ⏱️ Timeout en sesión (no crítico) - continuando",
+          `[MyProvider] ⚠️ Error de sesión no crítico (${sessionError}) - continuando`,
         );
       }
     }
-  }, [sessionError, pathname, router]);
+  }, [sessionError, isPublicRoute, pathname, router]);
+
+  // Si el layout recibió un error transitorio y no pudo resolver al usuario,
+  // revalidar contra el servidor y refrescar el render cuando la sesión siga
+  // activa, en lugar de dejar la vista bloqueada o expulsar al usuario.
+  useEffect(() => {
+    if (user || !sessionError || SESSION_INVALID_TYPES.has(sessionError)) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let retryTimer = null;
+
+    const recoverSession = async () => {
+      const session = await authService.checkSession();
+      if (cancelled) return;
+
+      if (session.status === "authenticated") {
+        router.refresh();
+        return;
+      }
+
+      if (session.status === "unauthenticated") {
+        if (!isPublicRoute) {
+          sessionStorage.setItem("pathRedirect", pathname);
+          router.replace("/login");
+        }
+        return;
+      }
+
+      if (!isPublicRoute) {
+        retryTimer = window.setTimeout(recoverSession, 5000);
+      }
+    };
+
+    retryTimer = window.setTimeout(recoverSession, 1500);
+
+    return () => {
+      cancelled = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
+    };
+  }, [user, sessionError, isPublicRoute, pathname, router]);
 
   // ── Guard principal de rutas ──────────────────────────────────────────────
   const handleUserValidation = useCallback(async () => {
@@ -253,11 +299,10 @@ export default function MyProvider({
 
     // Sin usuario autenticado
     if (!user) {
-      const hasCookies =
-        typeof document !== "undefined" &&
-        document.cookie.includes("sb-access-token");
-
-      if (hasCookies && sessionError === "TIMEOUT") return;
+      // Solo los errores que confirman sesión inválida pueden expulsar.
+      // Timeouts, fallos de red o excepciones del servidor son transitorios
+      // y se reintentan sin cerrar la sesión del usuario.
+      if (sessionError && !SESSION_INVALID_TYPES.has(sessionError)) return;
 
       if (isPublicRoute) return;
 
@@ -343,14 +388,21 @@ export default function MyProvider({
       if (event === "INITIAL_SESSION") return;
 
       if (!authUser && user && event === "SIGNED_OUT") {
-        isInitialized.current = false;
-        isLogin.current = false;
-        setWebshop(initialState);
+        // SIGNED_OUT local puede deberse a una lectura obsoleta de cookies;
+        // confirmar contra el servidor antes de expulsar al usuario.
+        void (async () => {
+          const session = await authService.checkSession();
+          if (session.status !== "unauthenticated") return;
 
-        if (!PUBLIC_ROUTES.includes(pathname)) {
-          sessionStorage.setItem("pathRedirect", pathname);
-          router.replace("/login");
-        }
+          isInitialized.current = false;
+          isLogin.current = false;
+          setWebshop(initialState);
+
+          if (!PUBLIC_ROUTES.includes(pathname)) {
+            sessionStorage.setItem("pathRedirect", pathname);
+            router.replace("/login");
+          }
+        })();
       }
     });
     return unsubscribe;

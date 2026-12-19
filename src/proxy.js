@@ -1,5 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse } from "next/server";
+import { createServerAuthFetch } from "@/lib/auth/server-refresh-fetch";
+
+const authFetch = createServerAuthFetch();
 
 const PUBLIC_AUTH_ROUTES = new Set([
   "/login",
@@ -29,6 +32,15 @@ export async function proxy(request) {
   // una renovación previa durante ese mismo request.
   if (isPublicAuthRoute(request.nextUrl.pathname)) return response;
 
+  // Los prefetch del router no deben renovar tokens ni competir con la
+  // navegación real, que es la que persiste las cookies de sesión.
+  if (
+    request.headers.has("next-router-prefetch") ||
+    request.headers.has("next-router-segment-prefetch")
+  ) {
+    return response;
+  }
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -37,7 +49,10 @@ export async function proxy(request) {
     return response;
   }
 
+  const responseCookies = new Map();
+  const responseHeaders = new Map();
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    global: { fetch: authFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -48,16 +63,23 @@ export async function proxy(request) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
         requestHeaders.set("cookie", request.cookies.toString());
 
+        cookiesToSet.forEach(({ name, value, options }) => {
+          responseCookies.set(name, { value, options });
+        });
+        Object.entries(cacheHeaders ?? {}).forEach(([name, value]) => {
+          responseHeaders.set(name, value);
+        });
+
         response = NextResponse.next({
           request: { headers: requestHeaders },
         });
 
         // La respuesta debe conservar los cookies y cabeceras de caché que
         // Supabase SSR devuelve al renovar la sesión.
-        cookiesToSet.forEach(({ name, value, options }) => {
+        responseCookies.forEach(({ value, options }, name) => {
           response.cookies.set(name, value, options);
         });
-        Object.entries(cacheHeaders ?? {}).forEach(([name, value]) => {
+        responseHeaders.forEach((value, name) => {
           response.headers.set(name, value);
         });
       },

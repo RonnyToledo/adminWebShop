@@ -87,14 +87,31 @@ export default function Configuracion({
   );
   const { config } = usePlan();
   const viewConfig = {
-    general: { section: "general", title: "Identidad de la tienda", description: "Nombre, presentación y recursos visuales de tu negocio." },
-    business: { section: "business", title: "Datos del negocio", description: "Ubicación, contacto y modalidades de atención." },
-    schedule: { section: "schedule", title: "Horarios de atención", description: "Define los días y turnos en los que recibes pedidos." },
-    payments: { section: "payments", title: "Pagos y monedas", description: "Administra las monedas y sus tasas de conversión." },
+    general: {
+      section: "general",
+      title: "Identidad de la tienda",
+      description: "Nombre, presentación y recursos visuales de tu negocio.",
+    },
+    business: {
+      section: "business",
+      title: "Datos del negocio",
+      description: "Ubicación, contacto y modalidades de atención.",
+    },
+    schedule: {
+      section: "schedule",
+      title: "Horarios de atención",
+      description: "Define los días y turnos en los que recibes pedidos.",
+    },
+    payments: {
+      section: "payments",
+      title: "Pagos y monedas",
+      description: "Administra las monedas y sus tasas de conversión.",
+    },
   };
   const activeView = viewConfig[view] ? view : "all";
   const sectionKey = viewConfig[activeView]?.section ?? "configuration";
-  const sectionFields = STORE_SECTION_FIELDS[sectionKey] ?? STORE_SECTION_FIELDS.configuration;
+  const sectionFields =
+    STORE_SECTION_FIELDS[sectionKey] ?? STORE_SECTION_FIELDS.configuration;
 
   useEffect(() => {
     if (!initialData) return;
@@ -109,11 +126,14 @@ export default function Configuracion({
     if (!webshop?.store) return;
     setStore((previous) => {
       // La revalidación de contexto nunca pisa una edición local pendiente.
-      if (hasPendingChanges(baselineStore, previous, sectionFields)) return previous;
+      if (hasPendingChanges(baselineStore, previous, sectionFields))
+        return previous;
       return {
         ...previous,
         ...webshop.store,
-        monedas: Array.isArray(webshop.store.monedas) ? webshop.store.monedas : [],
+        monedas: Array.isArray(webshop.store.monedas)
+          ? webshop.store.monedas
+          : [],
       };
     });
   }, [webshop?.store, baselineStore, sectionFields]);
@@ -238,7 +258,13 @@ export default function Configuracion({
       ? [
           {
             label: "Elementos del perfil",
-            value: [store?.name, store?.parrrafo, store?.history, store?.banner, store?.urlPoster].filter(Boolean).length,
+            value: [
+              store?.name,
+              store?.parrrafo,
+              store?.history,
+              store?.banner,
+              store?.urlPoster,
+            ].filter(Boolean).length,
             icon: Store,
           },
         ]
@@ -246,7 +272,9 @@ export default function Configuracion({
         ? [
             {
               label: "Modalidades activas",
-              value: [store?.carrito, store?.domicilio, store?.local].filter(Boolean).length,
+              value: [store?.carrito, store?.domicilio, store?.local].filter(
+                Boolean,
+              ).length,
               icon: Settings2,
             },
           ]
@@ -267,10 +295,28 @@ export default function Configuracion({
                 },
               ]
             : [
-                { label: "Monedas", value: store?.monedas?.length ?? 0, icon: Coins },
-                { label: "Zonas de envío", value: store?.envios?.length ?? 0, icon: Truck },
-                { label: "Días abiertos", value: `${openDays(store?.horarios)}/7`, icon: CalendarDays },
-                { label: "Redes y contacto", value: (store?.redes?.length ?? 0) + (store?.contacto?.length ?? 0), icon: Share2 },
+                {
+                  label: "Monedas",
+                  value: store?.monedas?.length ?? 0,
+                  icon: Coins,
+                },
+                {
+                  label: "Zonas de envío",
+                  value: store?.envios?.length ?? 0,
+                  icon: Truck,
+                },
+                {
+                  label: "Días abiertos",
+                  value: `${openDays(store?.horarios)}/7`,
+                  icon: CalendarDays,
+                },
+                {
+                  label: "Redes y contacto",
+                  value:
+                    (store?.redes?.length ?? 0) +
+                    (store?.contacto?.length ?? 0),
+                  icon: Share2,
+                },
               ];
 
   const operaciones = [
@@ -305,8 +351,12 @@ export default function Configuracion({
           {/* ── Encabezado + resumen ─────────────────────────────────────── */}
           <WorkbenchHeader
             eyebrow="Tienda"
-            title={viewConfig[activeView]?.title ?? "Configuración de la tienda"}
-            description={viewConfig[activeView]?.description ?? store?.name ?? "Mi tienda"}
+            title={
+              viewConfig[activeView]?.title ?? "Configuración de la tienda"
+            }
+            description={
+              viewConfig[activeView]?.description ?? store?.name ?? "Mi tienda"
+            }
             status={
               <span
                 className={cn(
@@ -343,316 +393,331 @@ export default function Configuracion({
           {activeView === "all" && <SectionNav sections={SECTIONS} />}
           <div>
             {/* ── 1. Operación: lo que se toca con más frecuencia ──────────── */}
-            {(activeView === "all" || ["business", "schedule", "payments"].includes(activeView)) && <section id="operacion" className="scroll-mt-20 space-y-4">
-              <SectionHeading
-                title="Operación"
-                description="Cómo recibes pedidos, cobras y atiendes cada día"
-                icon={VscSymbolProperty}
-              />
-              <div className="grid gap-4 lg:grid-cols-2">
-                {/* Operaciones */}
-                {(activeView === "all" || activeView === "business") && <Card className={cn(CARD_CLASS, "min-w-0")}>
-                  <CardHeading
-                    icon={Settings2}
-                    title="Operaciones del negocio"
-                    description="Carrito, stock, local y delivery"
-                  />
-                  <CardContent className="space-y-3">
-                    {operaciones.map(({ key, label, desc }) => (
-                      <SettingRow
-                        key={key}
-                        htmlFor={`switch-${key}`}
-                        label={label}
-                        description={desc}
-                        control={
-                          <SwitchStore
-                            name={store?.[key]}
-                            object={store}
-                            title={key}
-                            funcion={setStore}
-                          />
-                        }
+            {(activeView === "all" ||
+              ["business", "schedule", "payments"].includes(activeView)) && (
+              <section id="operacion" className="scroll-mt-20 space-y-4">
+                <SectionHeading
+                  title="Operación"
+                  description="Cómo recibes pedidos, cobras y atiendes cada día"
+                  icon={VscSymbolProperty}
+                />
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {/* Operaciones */}
+                  {(activeView === "all" || activeView === "business") && (
+                    <Card className={cn(CARD_CLASS, "min-w-0")}>
+                      <CardHeading
+                        icon={Settings2}
+                        title="Operaciones del negocio"
+                        description="Carrito, stock, local y delivery"
                       />
-                    ))}
-
-                    <SettingRow
-                      htmlFor="switch-accept_orders_when_closed"
-                      label="Aceptar pedidos fuera del horario"
-                      description="Permite confirmar pedidos cuando la tienda aparece como cerrada"
-                      control={
-                        <SwitchStore
-                          name={store?.accept_orders_when_closed ?? true}
-                          object={store}
-                          title="accept_orders_when_closed"
-                          funcion={setStore}
-                        />
-                      }
-                    />
-
-                    {config.domicilio && (
-                      <SettingRow
-                        htmlFor="switch-domicilio"
-                        label="Servicio de delivery"
-                        description={
-                          <>
-                            Activar entregas a domicilio
-                            {store?.envios?.length > 0 && (
-                              <span className="ml-1 font-medium text-foreground">
-                                · {store.envios.length} zona
-                                {store.envios.length !== 1 ? "s" : ""}
-                              </span>
-                            )}
-                          </>
-                        }
-                        control={
-                          <SwitchStore
-                            name={store?.domicilio}
-                            object={store}
-                            title="domicilio"
-                            funcion={setStore}
-                          />
-                        }
-                        footer={
-                          store?.domicilio && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              asChild
-                            >
-                              <Link href="/settings/delivery">
-                                Gestionar zonas de envío →
-                              </Link>
-                            </Button>
-                          )
-                        }
-                      />
-                    )}
-                  </CardContent>
-                </Card>}
-
-                {/* Horario */}
-                {(activeView === "all" || activeView === "schedule") && <Card className={cn(CARD_CLASS, "min-w-0")}>
-                  <CardHeading
-                    icon={Clock}
-                    title="Horario semanal"
-                    description="Turnos de atención por día; un día sin turnos figura como cerrado"
-                  />
-                  <CardContent>
-                    <WeeklySchedule
-                      horarios={store?.horarios || []}
-                      onHorarioChange={(horarios) =>
-                        setStore((prev) => ({ ...prev, horarios }))
-                      }
-                    />
-                  </CardContent>
-                </Card>}
-
-                {/* Monedas */}
-                {(activeView === "all" || activeView === "payments") && <Card className={cn(CARD_CLASS, "min-w-0 lg:col-span-2")}>
-                  <CardHeading
-                    icon={Coins}
-                    title="Monedas"
-                    description={`Moneda por defecto y tasas de cambio respecto a ${defaultMonedaName}`}
-                  />
-                  <CardContent className="space-y-5">
-                    <RadioGroup
-                      value={selectedIdStr}
-                      onValueChange={(val) => {
-                        const id = Number(val);
-                        if (!isNaN(id)) setDefaultById(id);
-                      }}
-                      className="grid gap-1.5 md:grid-cols-2"
-                    >
-                      {store?.monedas?.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                          No hay monedas configuradas
-                        </p>
-                      ) : (
-                        store?.monedas?.map((m) => (
-                          <div
-                            key={m.id}
-                            className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 transition-colors hover:bg-muted/50"
-                          >
-                            <div className="flex items-center gap-3">
-                              <RadioGroupItem
-                                value={String(m.id)}
-                                id={`mon-${m.id}`}
+                      <CardContent className="space-y-3">
+                        {operaciones.map(({ key, label, desc }) => (
+                          <SettingRow
+                            key={key}
+                            htmlFor={`switch-${key}`}
+                            label={label}
+                            description={desc}
+                            control={
+                              <SwitchStore
+                                name={store?.[key]}
+                                object={store}
+                                title={key}
+                                funcion={setStore}
                               />
-                              <div className="flex flex-col">
-                                <Label
-                                  htmlFor={`mon-${m.id}`}
-                                  className="text-sm font-medium"
-                                >
-                                  {m.nombre}
-                                </Label>
-                                {m.defecto && (
-                                  <span className="text-xs text-muted-foreground">
-                                    Por defecto
+                            }
+                          />
+                        ))}
+
+                        <SettingRow
+                          htmlFor="switch-accept_orders_when_closed"
+                          label="Aceptar pedidos fuera del horario"
+                          description="Permite confirmar pedidos cuando la tienda aparece como cerrada"
+                          control={
+                            <SwitchStore
+                              name={store?.accept_orders_when_closed ?? true}
+                              object={store}
+                              title="accept_orders_when_closed"
+                              funcion={setStore}
+                            />
+                          }
+                        />
+
+                        {config.domicilio && (
+                          <SettingRow
+                            htmlFor="switch-domicilio"
+                            label="Servicio de delivery"
+                            description={
+                              <>
+                                Activar entregas a domicilio
+                                {store?.envios?.length > 0 && (
+                                  <span className="ml-1 font-medium text-foreground">
+                                    · {store.envios.length} zona
+                                    {store.envios.length !== 1 ? "s" : ""}
                                   </span>
                                 )}
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="relative">
-                                <Input
-                                  type="number"
-                                  value={m.valor}
-                                  onChange={(e) =>
-                                    updateValor(m.id, e.target.value)
-                                  }
-                                  aria-label={`Tasa de ${m.nombre}`}
-                                  className="w-32 text-right"
-                                />
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="text-muted-foreground hover:text-destructive"
-                                onClick={() => deleteMoneda(m.id)}
-                                aria-label={`Eliminar moneda ${m.nombre}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </RadioGroup>
+                              </>
+                            }
+                            control={
+                              <SwitchStore
+                                name={store?.domicilio}
+                                object={store}
+                                title="domicilio"
+                                funcion={setStore}
+                              />
+                            }
+                            footer={
+                              store?.domicilio && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  asChild
+                                >
+                                  <Link href="/settings/delivery">
+                                    Gestionar zonas de envío →
+                                  </Link>
+                                </Button>
+                              )
+                            }
+                          />
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
 
-                    <div className="space-y-3 border-t border-border pt-4">
-                      <Label>Agregar moneda</Label>
-                      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto] md:max-w-xl">
-                        <div>
-                          <Label
-                            htmlFor="new-moneda-codigo"
-                            className="mb-1 block text-xs text-muted-foreground"
-                          >
-                            Código
-                          </Label>
-                          <Input
-                            id="new-moneda-codigo"
-                            value={localNew.nombre}
-                            maxLength={4}
-                            minLength={2}
-                            onChange={(e) =>
-                              setLocalNew((s) => ({
-                                ...s,
-                                nombre: e.target.value.toLocaleUpperCase(),
-                              }))
-                            }
-                            placeholder="USD"
-                          />
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="new-moneda-tasa"
-                            className="mb-1 block text-xs text-muted-foreground"
-                          >
-                            Tasa ({defaultMonedaName})
-                          </Label>
-                          <Input
-                            id="new-moneda-tasa"
-                            type="number"
-                            value={localNew.valor}
-                            onChange={(e) =>
-                              setLocalNew((s) => ({
-                                ...s,
-                                valor: e.target.value,
-                              }))
-                            }
-                            placeholder="470"
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          onClick={handleAddLocal}
-                          className="col-span-2 sm:col-span-1"
+                  {/* Horario */}
+                  {(activeView === "all" || activeView === "schedule") && (
+                    <Card className={cn(CARD_CLASS, "min-w-0")}>
+                      <CardHeading
+                        icon={Clock}
+                        title="Horario semanal"
+                        description="Turnos de atención por día; un día sin turnos figura como cerrado"
+                      />
+                      <CardContent>
+                        <WeeklySchedule
+                          horarios={store?.horarios || []}
+                          onHorarioChange={(horarios) =>
+                            setStore((prev) => ({ ...prev, horarios }))
+                          }
+                        />
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Monedas */}
+                  {(activeView === "all" || activeView === "payments") && (
+                    <Card className={cn(CARD_CLASS, "min-w-0 lg:col-span-2")}>
+                      <CardHeading
+                        icon={Coins}
+                        title="Monedas"
+                        description={`Moneda por defecto y tasas de cambio respecto a ${defaultMonedaName}`}
+                      />
+                      <CardContent className="space-y-5">
+                        <RadioGroup
+                          value={selectedIdStr}
+                          onValueChange={(val) => {
+                            const id = Number(val);
+                            if (!isNaN(id)) setDefaultById(id);
+                          }}
+                          className="grid gap-1.5 md:grid-cols-2"
                         >
-                          Agregar
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>}
-              </div>
-            </section>}
+                          {store?.monedas?.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                              No hay monedas configuradas
+                            </p>
+                          ) : (
+                            store?.monedas?.map((m) => (
+                              <div
+                                key={m.id}
+                                className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 transition-colors hover:bg-muted/50"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <RadioGroupItem
+                                    value={String(m.id)}
+                                    id={`mon-${m.id}`}
+                                  />
+                                  <div className="flex flex-col">
+                                    <Label
+                                      htmlFor={`mon-${m.id}`}
+                                      className="text-sm font-medium"
+                                    >
+                                      {m.nombre}
+                                    </Label>
+                                    {m.defecto && (
+                                      <span className="text-xs text-muted-foreground">
+                                        Por defecto
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <div className="relative">
+                                    <Input
+                                      type="number"
+                                      value={m.valor}
+                                      onChange={(e) =>
+                                        updateValor(m.id, e.target.value)
+                                      }
+                                      aria-label={`Tasa de ${m.nombre}`}
+                                      className="w-32 text-right"
+                                    />
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="text-muted-foreground hover:text-destructive"
+                                    onClick={() => deleteMoneda(m.id)}
+                                    aria-label={`Eliminar moneda ${m.nombre}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </RadioGroup>
+
+                        <div className="space-y-3 border-t border-border pt-4">
+                          <Label>Agregar moneda</Label>
+                          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto] md:max-w-xl">
+                            <div>
+                              <Label
+                                htmlFor="new-moneda-codigo"
+                                className="mb-1 block text-xs text-muted-foreground"
+                              >
+                                Código
+                              </Label>
+                              <Input
+                                id="new-moneda-codigo"
+                                value={localNew.nombre}
+                                maxLength={4}
+                                minLength={2}
+                                onChange={(e) =>
+                                  setLocalNew((s) => ({
+                                    ...s,
+                                    nombre: e.target.value.toLocaleUpperCase(),
+                                  }))
+                                }
+                                placeholder="USD"
+                              />
+                            </div>
+                            <div>
+                              <Label
+                                htmlFor="new-moneda-tasa"
+                                className="mb-1 block text-xs text-muted-foreground"
+                              >
+                                Tasa ({defaultMonedaName})
+                              </Label>
+                              <Input
+                                id="new-moneda-tasa"
+                                type="number"
+                                value={localNew.valor}
+                                onChange={(e) =>
+                                  setLocalNew((s) => ({
+                                    ...s,
+                                    valor: e.target.value,
+                                  }))
+                                }
+                                placeholder="470"
+                              />
+                            </div>
+                            <Button
+                              type="button"
+                              onClick={handleAddLocal}
+                              className="col-span-2 sm:col-span-1"
+                            >
+                              Agregar
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* ── 2. Identidad: se configura una vez y se retoca poco ──────── */}
-            {(activeView === "all" || activeView === "general") && <section id="identidad" className="scroll-mt-20 space-y-4">
-              <SectionHeading
-                title="Identidad"
-                description="Lo primero que ven tus clientes en el catálogo"
-                icon={IoIosCheckmarkCircle}
-              />
-              <Card className={CARD_CLASS}>
-                <CardHeading
-                  icon={Store}
-                  title="Perfil de la tienda"
-                  description="Logo, portada, nombre y textos públicos"
+            {(activeView === "all" || activeView === "general") && (
+              <section id="identidad" className="scroll-mt-20 space-y-4">
+                <SectionHeading
+                  title="Identidad"
+                  description="Lo primero que ven tus clientes en el catálogo"
+                  icon={IoIosCheckmarkCircle}
                 />
-                <CardContent className="space-y-5">
-                  <ProfileHeader store={store} setStore={setStore} />
+                <Card className={CARD_CLASS}>
+                  <CardHeading
+                    icon={Store}
+                    title="Perfil de la tienda"
+                    description="Logo, portada, nombre y textos públicos"
+                  />
+                  <CardContent className="space-y-5">
+                    <ProfileHeader store={store} setStore={setStore} />
 
-                  <div className="space-y-2">
-                    <Label htmlFor="storeName">Nombre de la tienda</Label>
-                    <InputStore
-                      name="storeName"
-                      object={store}
-                      value="name"
-                      action={setStore}
-                      type="text"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="storeName">Nombre de la tienda</Label>
+                      <InputStore
+                        name="storeName"
+                        object={store}
+                        value="name"
+                        action={setStore}
+                        type="text"
+                      />
+                    </div>
 
-                  <div className="grid gap-5 lg:grid-cols-2">
-                    <TextAreaInput
-                      label="Mensaje de bienvenida"
-                      value={store?.parrrafo || ""}
-                      onChange={(value) =>
-                        setStore((prev) => ({ ...prev, parrrafo: value }))
-                      }
-                      keyWords="parrrafo"
-                    />
-                    <TextAreaInput
-                      label="Historia del negocio"
-                      value={store?.history || ""}
-                      onChange={(value) =>
-                        setStore((prev) => ({ ...prev, history: value }))
-                      }
-                      keyWords="history"
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </section>}
+                    <div className="grid gap-5 lg:grid-cols-2">
+                      <TextAreaInput
+                        label="Mensaje de bienvenida"
+                        value={store?.parrrafo || ""}
+                        onChange={(value) =>
+                          setStore((prev) => ({ ...prev, parrrafo: value }))
+                        }
+                        keyWords="parrrafo"
+                      />
+                      <TextAreaInput
+                        label="Historia del negocio"
+                        value={store?.history || ""}
+                        onChange={(value) =>
+                          setStore((prev) => ({ ...prev, history: value }))
+                        }
+                        keyWords="history"
+                      />
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+            )}
 
             {/* ── 3. Contacto y ubicación ──────────────────────────────────── */}
-            {(activeView === "all" || activeView === "business") && <section id="contacto" className="scroll-mt-20 space-y-4">
-              <SectionHeading
-                title="Ubicación"
-                description="Cómo te encuentran y te escriben"
-                icon={MdContacts}
-              />
-              <div className="space-y-4">
-                <ConfiguracionState
-                  store={store}
-                  setStore={setStore}
-                  country={country}
+            {(activeView === "all" || activeView === "business") && (
+              <section id="contacto" className="scroll-mt-20 space-y-4">
+                <SectionHeading
+                  title="Ubicación"
+                  description="Cómo te encuentran y te escriben"
+                  icon={MdContacts}
                 />
-              </div>
-            </section>}
+                <div className="space-y-4">
+                  <ConfiguracionState
+                    store={store}
+                    setStore={setStore}
+                    country={country}
+                  />
+                </div>
+              </section>
+            )}
 
             {/* ── 4. Zona crítica: irreversible, siempre al final ──────────── */}
-            {activeView === "all" && <section id="avanzado" className="scroll-mt-20 space-y-4">
-              <SectionHeading
-                title="Zona crítica"
-                description="Acciones que no se pueden deshacer"
-                icon={IoIosWarning}
-              />
-              <TransferOwnership store={store} />
-            </section>}
+            {activeView === "all" && (
+              <section id="avanzado" className="scroll-mt-20 space-y-4">
+                <SectionHeading
+                  title="Zona crítica"
+                  description="Acciones que no se pueden deshacer"
+                  icon={IoIosWarning}
+                />
+                <TransferOwnership store={store} />
+              </section>
+            )}
           </div>
         </div>
       </FromData>
@@ -725,7 +790,11 @@ function textState(value) {
 const REVIEW_KEYS = new Set(CHANGE_FIELDS.map((field) => field.key));
 
 // Cambios conocidos + un renglón genérico para lo demás (logo, portada, etc.).
-const reviewChanges = (baseline, store, allowedKeys = Object.keys(baseline ?? {})) => {
+const reviewChanges = (
+  baseline,
+  store,
+  allowedKeys = Object.keys(baseline ?? {}),
+) => {
   const known = diffFields(
     baseline,
     store,

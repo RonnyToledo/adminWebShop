@@ -589,39 +589,20 @@ export default function DashboardHome({ initialData }) {
 
                 {store.horarios?.length > 0 &&
                   (() => {
-                    const dowHoy = new Date().getDay(); // 0-6
-                    const turnosHoy = store.horarios
-                      .filter((h) => h.dia === dowHoy && h.open)
-                      .sort((a, b) => a.apertura.localeCompare(b.apertura));
-
-                    const cerrado = turnosHoy.length === 0;
-                    const es24h = turnosHoy.some(
-                      (h) =>
-                        h.apertura === "00:00:00" && h.cierre === "23:59:59",
-                    );
-
-                    const formatHora = (t) => t.slice(0, 5); // "HH:MM:SS" → "HH:MM"
-
+                    const estado = getEstadoAhora(store.horarios, {
+                      timeZone: store?.timezone_name || "America/Havana",
+                    });
                     return (
                       <p className="text-xs text-muted-foreground">
                         Hoy:{" "}
                         <span
                           className={
-                            cerrado
-                              ? "font-medium text-destructive"
-                              : "font-medium text-primary"
+                            estado.abierto
+                              ? "font-medium text-primary"
+                              : "font-medium text-destructive"
                           }
                         >
-                          {cerrado
-                            ? "Cerrado"
-                            : es24h
-                              ? "Abierto 24h"
-                              : turnosHoy
-                                  .map(
-                                    (h) =>
-                                      `${formatHora(h.apertura)} – ${formatHora(h.cierre)}`,
-                                  )
-                                  .join("  ·  ")}
+                          {estado.label}
                         </span>
                       </p>
                     );

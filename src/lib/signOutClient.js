@@ -14,8 +14,26 @@ export async function signOutClient(router) {
     console.error("[signOutClient] Error:", error);
   }
 
-  document.cookie = "sb-access-token=; path=/; max-age=0";
-  document.cookie = "sb-refresh-token=; path=/; max-age=0";
+  // Limpieza de respaldo en el navegador (incluye cookies troceadas y legacy).
+  const namesToClear = new Set(["sb-access-token", "sb-refresh-token"]);
+  try {
+    document.cookie.split(";").forEach((entry) => {
+      const name = entry.split("=")[0]?.trim();
+      if (
+        name &&
+        name.startsWith("sb-") &&
+        (name.includes("-auth-token") ||
+          name.includes("-auth-token-code-verifier"))
+      ) {
+        namesToClear.add(name);
+      }
+    });
+  } catch {}
+  try {
+    namesToClear.forEach((name) => {
+      document.cookie = `${name}=; path=/; max-age=0`;
+    });
+  } catch {}
 
   await new Promise((resolve) => setTimeout(resolve, 300));
   router.push("/login");
