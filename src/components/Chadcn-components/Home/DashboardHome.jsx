@@ -99,8 +99,8 @@ function buildOnboardingSteps(store, products) {
   ];
 }
 
-function buildToday(events, monedaDefault, timeZone = "America/Havana") {
-  const range = getStoreDayRange(new Date(), timeZone);
+function buildToday(events, monedaDefault, timeZone = "America/Havana", now = new Date()) {
+  const range = getStoreDayRange(now, timeZone);
   if (!range) return { pedidosHoy: 0, ingresosHoy: formatAmount(0, monedaDefault) };
 
   const todays = events.filter((event) => {
