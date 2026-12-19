@@ -100,6 +100,7 @@ export default function BlogPage({ initialData }) {
   }
 
   const posts = webshop?.store?.blogs || [];
+  const timeZone = webshop?.store?.timezone_name || "America/Havana";
 
   const getPublicationState = (post) => {
     const publishAt = post.publish_at ? new Date(post.publish_at) : null;
@@ -110,7 +111,7 @@ export default function BlogPage({ initialData }) {
       publishAt > new Date()
     ) {
       return {
-        label: `Programado ${publishAt.toLocaleDateString("es-ES")}`,
+        label: `Programado ${publishAt.toLocaleDateString("es-ES", { timeZone })}`,
         icon: CalendarClock,
         className: "border-amber-300 text-amber-700",
       };
@@ -191,6 +192,7 @@ export default function BlogPage({ initialData }) {
                   <Calendar size={11} />
                   <time dateTime={post.created_at}>
                     {new Date(post.created_at).toLocaleDateString("es-ES", {
+                      timeZone,
                       day: "numeric",
                       month: "short",
                       year: "numeric",
