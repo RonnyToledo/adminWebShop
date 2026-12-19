@@ -168,7 +168,7 @@ function formatStoreDate(value, timeZone) {
   }).format(date);
 }
 
-function getPublicationInfo(product, timeZone, now) {
+function getPublicationInfo(product, now) {
   const scheduledAt = product.publish_at ? new Date(product.publish_at) : null;
   const isScheduled =
     product.visible &&
@@ -191,7 +191,7 @@ function ProductPriceLabel({ product, webshop }) {
 }
 
 function PublicationBadge({ product, timeZone, now }) {
-  const info = getPublicationInfo(product, timeZone, now);
+  const info = getPublicationInfo(product, now);
 
   if (info.type === "scheduled") {
     return (
