@@ -118,7 +118,7 @@ export function SaveBar({
             id="schedule-publish-at"
             type="datetime-local"
             value={dateValue}
-            min={toStoreInput(new Date(currentInstant().getTime() + 60000), timeZone)}
+            min={Number.isFinite(serverNowMs) ? toStoreInput(new Date(serverNowMs + 60000), timeZone) : undefined}
             onChange={(event) => setDateValue(event.target.value)}
             className="mt-2 min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
@@ -133,7 +133,7 @@ export function SaveBar({
             <button
               type="button"
               onClick={confirmSchedule}
-              disabled={!dateValue || !(parseStoreWallDateTime(dateValue, timeZone)?.getTime() > currentInstant().getTime())}
+              disabled={!dateValue || !Number.isFinite(serverNowMs) || !(parseStoreWallDateTime(dateValue, timeZone)?.getTime() > serverNowMs)}
               className="min-h-11 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Guardar programación
