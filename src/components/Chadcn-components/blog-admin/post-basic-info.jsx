@@ -46,6 +46,11 @@ export function PostBasicInfo({
 }) {
   const { webshop } = useContext(ThemeContext);
   const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  const currentInstant = () => new Date(Date.now() + serverOffsetMs);
   const [formData, setFormData] = useState({
     title: initialData.title,
     slug: initialData.slug,
@@ -406,7 +411,7 @@ export function PostBasicInfo({
             id="post-publish-at"
             type="datetime-local"
             value={publishAtLocal}
-            min={toStoreInput(new Date(Date.now() + 60000), timeZone)}
+            min={toStoreInput(new Date(currentInstant().getTime() + 60000), timeZone)}
             onChange={(event) => {
               if (!event.target.value) {
                 setFormData((prev) => ({ ...prev, publishAt: null }));
@@ -437,7 +442,7 @@ export function PostBasicInfo({
               onClick={() => setScheduleOpen(false)}
               disabled={
                 !formData.publishAt ||
-                new Date(formData.publishAt) <= new Date()
+                new Date(formData.publishAt) <= currentInstant()
               }
               className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-40"
             >
