@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ThemeContext } from "@/context/useContext";
+import {
+  DEFAULT_STORE_TIME_ZONE,
+  formatStoreDate,
+  parseStoreWallDateTime,
+} from "@/lib/time";
 import ImageUploadDrag from "@/components/component/ImageDND";
 import { HTMLEditor } from "@/components/Chadcn-components/blog-admin/html-editor";
 import {
@@ -48,11 +53,12 @@ const STATUS_OPTIONS = [
   },
 ];
 
-function toLocalInput(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+function toStoreInput(value, timeZone) {
+  return formatStoreDate(value, timeZone, {
+    format: "YYYY-MM-DDTHH:mm",
+    locale: "en-US",
+    fallback: "",
+  });
 }
 
 function slugify(value) {
@@ -64,7 +70,7 @@ function slugify(value) {
     .replace(/(^-|-$)/g, "");
 }
 
-function defaultDates(defaultStart, defaultEnd) {
+function defaultDates(defaultStart, defaultEnd, timeZone) {
   const start = defaultStart ? new Date(defaultStart) : new Date();
   if (Number.isNaN(start.getTime())) {
     start.setTime(Date.now() + 24 * 60 * 60 * 1000);
@@ -73,7 +79,10 @@ function defaultDates(defaultStart, defaultEnd) {
   if (Number.isNaN(end.getTime())) {
     end.setTime(start.getTime() + 2 * 60 * 60 * 1000);
   }
-  return { start: toLocalInput(start), end: toLocalInput(end) };
+  return {
+    start: toStoreInput(start, timeZone),
+    end: toStoreInput(end, timeZone),
+  };
 }
 
 function Section({ title, hint, children }) {
@@ -93,9 +102,10 @@ function Section({ title, hint, children }) {
 export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
   const router = useRouter();
   const { webshop } = useContext(ThemeContext);
+  const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
   const dates = useMemo(
-    () => defaultDates(defaultStart, defaultEnd),
-    [defaultStart, defaultEnd],
+    () => defaultDates(defaultStart, defaultEnd, timeZone),
+    [defaultStart, defaultEnd, timeZone],
   );
 
   const [formData, setFormData] = useState({
@@ -105,10 +115,10 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
     location: initialEvent?.location ?? "",
     eventUrl: initialEvent?.event_url ?? "",
     startsAt: initialEvent?.starts_at
-      ? toLocalInput(initialEvent.starts_at)
+      ? toStoreInput(initialEvent.starts_at, timeZone)
       : dates.start,
     endsAt: initialEvent?.ends_at
-      ? toLocalInput(initialEvent.ends_at)
+      ? toStoreInput(initialEvent.ends_at, timeZone)
       : dates.end,
     status: initialEvent?.status ?? "draft",
   });
@@ -171,14 +181,14 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
       toast.error("Indica la fecha y hora de inicio");
       return false;
     }
-    const start = new Date(formData.startsAt);
-    if (Number.isNaN(start.getTime())) {
+    const start = parseStoreWallDateTime(formData.startsAt, timeZone);
+    if (!start) {
       toast.error("La fecha de inicio no es válida");
       return false;
     }
     if (formData.endsAt) {
-      const end = new Date(formData.endsAt);
-      if (Number.isNaN(end.getTime())) {
+      const end = parseStoreWallDateTime(formData.endsAt, timeZone);
+      if (!end) {
         toast.error("La fecha de fin no es válida");
         return false;
       }
@@ -217,10 +227,18 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
       form.append("description", formData.description ?? "");
       form.append("location", formData.location.trim());
       form.append("event_url", formData.eventUrl.trim());
-      form.append("starts_at", new Date(formData.startsAt).toISOString());
+      const startsAtUtc = parseStoreWallDateTime(formData.startsAt, timeZone);
+      const endsAtUtc = formData.endsAt
+        ? parseStoreWallDateTime(formData.endsAt, timeZone)
+        : null;
+      if (!startsAtUtc || (formData.endsAt && !endsAtUtc)) {
+        toast.error("La fecha u hora seleccionada no existe en la zona de la tienda.");
+        return;
+      }
+      form.append("starts_at", startsAtUtc.toISOString());
       form.append(
         "ends_at",
-        formData.endsAt ? new Date(formData.endsAt).toISOString() : "",
+        endsAtUtc ? endsAtUtc.toISOString() : "",
       );
       form.append("status", formData.status);
       form.append("remove_image", String(removeCurrentImage));
