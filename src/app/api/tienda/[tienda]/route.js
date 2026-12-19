@@ -86,8 +86,9 @@ export async function PUT(request, { params }) {
 
   try {
     let supabase;
+    let user;
     try {
-      ({ supabase } = await requireRouteUser());
+      ({ supabase, user } = await requireRouteUser());
     } catch {
       return NextResponse.json({ message: "No autenticado" }, { status: 401 });
     }

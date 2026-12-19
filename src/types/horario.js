@@ -186,32 +186,32 @@ export function formatRango(turno) {
 
 export const formatTurnoLabel = formatRango;
 
-export function getEstadoAhora(rows) {
-  const now = new Date();
-  const dowHoy = now.getDay();
-  const nowSecs =
-    now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
-  const turnosHoy = (rows ?? []).filter(
-    (r) => Number(r.dia) === dowHoy && r.open,
-  );
+export function getEstadoAhora(rows, options = {}) {
+  const { timeZone = "America/Havana", now = new Date() } =
+    typeof options === "string" ? { timeZone: options } : (options || {});
+  // Evaluación en TZ de tienda (IANA), no en reloj/TZ del navegador.
+  const tz = timeZone || "America/Havana";
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23', weekday:'short'
+  }).formatToParts(now);
+  const g = (t) => parts.find(x=>x.type===t)?.value;
+  const wd = {Sun:0,Mon:1,Tue:2,Wed:3,Thu:4,Fri:5,Sat:6}[g('weekday')] ?? 0;
+  const nowSecs = (+g('hour'))*3600 + (+g('minute'))*60 + (+g('second'));
+  const turnosHoy = (rows ?? []).filter((r) => Number(r.dia) === wd && r.open);
   if (turnosHoy.length === 0) return { abierto: false, label: "Cerrado hoy" };
   for (const r of turnosHoy) {
     if (r.apertura === APERTURA_24H && r.cierre === CIERRE_24H)
       return { abierto: true, label: "Abierto 24h" };
     if (nowSecs >= toSeconds(r.apertura) && nowSecs < toSeconds(r.cierre))
-      return {
-        abierto: true,
-        label: `Abierto · cierra ${formatHora(r.cierre)}`,
-      };
+      return { abierto: true, label: `Abierto · cierra ${formatHora(r.cierre)}` };
   }
   const proximo = turnosHoy
     .filter((r) => toSeconds(r.apertura) > nowSecs)
     .sort((a, b) => toSeconds(a.apertura) - toSeconds(b.apertura))[0];
   return {
     abierto: false,
-    label: proximo
-      ? `Cerrado · abre ${formatHora(proximo.apertura)}`
-      : "Cerrado hoy",
+    label: proximo ? `Cerrado · abre ${formatHora(proximo.apertura)}` : "Cerrado hoy",
   };
 }
 

@@ -207,28 +207,28 @@ function getSafeExternalUrl(value) {
 }
 
 function getStarterQuestions(pathname) {
-  if (pathname.startsWith("/products") || pathname === "/newProduct") {
+  if (pathname.startsWith("/catalog/products") || pathname.startsWith("/products") || pathname === "/newProduct") {
     return [
       "¿Cómo puedo crear o editar un producto?",
       "¿Cómo se configuran sus variantes?",
       "¿Qué opciones controlan su visibilidad?",
     ];
   }
-  if (pathname.startsWith("/category")) {
+  if (pathname.startsWith("/catalog/categories") || pathname.startsWith("/category")) {
     return [
       "¿Cómo organizo las categorías?",
       "¿Cómo edito una categoría?",
       "¿Qué opciones de visualización tengo?",
     ];
   }
-  if (pathname.startsWith("/orders")) {
+  if (pathname.startsWith("/sales/orders") || pathname.startsWith("/orders")) {
     return [
       "¿Cómo reviso el estado de un pedido?",
       "¿Qué acciones puedo hacer con un pedido?",
       "¿Cómo comparto el detalle con el cliente?",
     ];
   }
-  if (pathname === "/inventory/audit") {
+  if (pathname === "/inventory/audits" || pathname === "/inventory/audit") {
     return [
       "¿Cómo inicio una auditoría física?",
       "¿Cómo registro los conteos por variante?",
@@ -257,17 +257,28 @@ function safeHref(href) {
   const path = href.split(/[?#]/)[0];
   const knownRoutes = new Set([
     "/",
-    "/products",
-    "/newProduct",
-    "/category",
-    "/blog",
-    "/blog/new",
-    "/events",
-    "/events/new",
-    "/orders",
-    "/ventas",
-    "/analytics",
-    "/codeDiscount",
+    "/catalog/products",
+    "/catalog/products/new",
+    "/catalog/categories",
+    "/inventory/audits",
+    "/sales",
+    "/sales/orders",
+    "/sales/analytics",
+    "/marketing/discounts",
+    "/marketing/premium-customers",
+    "/content/blog",
+    "/content/blog/new",
+    "/content/events",
+    "/content/events/new",
+    "/reviews",
+    "/notifications",
+    "/team",
+    "/billing/plans",
+    "/account/feedback",
+    "/help/guide",
+    "/help/rouai",
+    "/legal/privacy",
+    "/legal/terms",
     "/settings",
     "/settings/general",
     "/settings/business",
@@ -276,22 +287,15 @@ function safeHref(href) {
     "/settings/payments",
     "/settings/theme",
     "/settings/social",
-    "/settings/notifications",
-    "/settings/reviews",
-    "/settings/feedback",
     "/settings/legal",
-    "/inventory/audit",
-    "/planes",
     "/team",
-    "/premium-clientes",
     "/notifications",
-    "/guia",
   ]);
   if (knownRoutes.has(path)) return href;
-  return /^\/(products|category)\/[^/]+$/.test(path) ||
-    /^\/blog\/[^/]+\/edit$/.test(path) ||
-    /^\/events\/[^/]+\/edit$/.test(path) ||
-    /^\/orders\/[^/]+$/.test(path)
+  return /^\/(catalog\/products|catalog\/categories)\/[^/]+$/.test(path) ||
+    /^\/content\/blog\/[^/]+\/edit$/.test(path) ||
+    /^\/content\/events\/[^/]+\/edit$/.test(path) ||
+    /^\/sales\/orders\/[^/]+$/.test(path)
     ? href
     : null;
 }
@@ -917,7 +921,7 @@ export default function RouAIGuide({
               proposal.action === "create_blog_post" &&
               savedPost?.id && (
                 <Button asChild size="sm" variant="outline">
-                  <Link href={`/blog/${encodeURIComponent(savedPost.id)}/edit`}>
+                  <Link href={`/content/blog/${encodeURIComponent(savedPost.id)}/edit`}>
                     Revisar en el editor del blog
                     <ExternalLink aria-hidden="true" size={13} />
                   </Link>

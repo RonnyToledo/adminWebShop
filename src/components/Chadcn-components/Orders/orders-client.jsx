@@ -186,7 +186,7 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
     if (!dataPedido?.UID_Venta) return;
     const total = dataPedido?.desc?.total;
     if (total === 0) {
-      router.push("/orders");
+      router.push("/sales/orders");
     }
   }, [
     dataPedido?.desc.pedido,
@@ -318,7 +318,7 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
             {error ?? "No se encontró el pedido"}
           </p>
           <button
-            onClick={() => router.push("/orders")}
+            onClick={() => router.push("/sales/orders")}
             className="text-xs text-primary hover:underline"
           >
             ← Volver a pedidos
@@ -388,7 +388,7 @@ export default function PedidoDetalle({ ThemeContext, specific, initialData }) {
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <button
-            onClick={() => router.push("/orders")}
+            onClick={() => router.push("/sales/orders")}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
           >
             <ArrowLeft size={12} /> Volver a pedidos

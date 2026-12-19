@@ -34,9 +34,9 @@ import {
   ReceiptText,
   CalendarDays,
 } from "lucide-react";
-import navLinks from "@/components/json/link.json";
+import { NAVIGATION_GROUPS as navLinks } from "@/config/navigation/routes";
 import { cn } from "@/lib/utils";
-import { can, NAV_PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   Sidebar,
@@ -85,7 +85,7 @@ const sentenceCase = (text = "") =>
   text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 
 const pathOf = (href) => href.split("?")[0];
-const HEADER_MENU_HREFS = new Set(["/notifications", "/settings/notifications", "/planes", "/team"]);
+const HEADER_MENU_HREFS = new Set(["/notifications"]);
 
 export default function AppSidebar({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
@@ -99,7 +99,7 @@ export default function AppSidebar({ ThemeContext }) {
   const sections = useMemo(() => {
     return navLinks
       .map((section) => {
-        const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+        const requiredAction = section.requiredAction ?? "read";
         if (
           requiredAction === "moderate_reviews"
             ? !canModerateReviews

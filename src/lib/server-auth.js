@@ -4,6 +4,10 @@
 
 import { cache } from "react";
 import { createServerSupabase } from "@/lib/supabase-server";
+import {
+  isInvalidSessionError,
+  isTransientAuthError,
+} from "@/lib/auth/auth-utils";
 
 /**
  * Crea un cliente Supabase para Server Components.
@@ -19,38 +23,21 @@ async function createServerClient() {
  *
  * @returns {{ userId: string, email: string, user: object, error: null } | { userId: null, user: null, error: string, errorType: string }}
  */
-function isInvalidSessionError(error) {
-  const code = error?.code?.toLowerCase?.() ?? "";
-  const message = error?.message?.toLowerCase?.() ?? "";
-
-  return (
-    ["bad_jwt", "session_not_found", "refresh_token_not_found"].includes(
-      code,
-    ) ||
-    message.includes("invalid jwt") ||
-    message.includes("jwt expired") ||
-    message.includes("session not found")
-  );
-}
-
-function isTransientAuthError(error) {
-  const message = error?.message?.toLowerCase?.() ?? "";
-
-  return (
-    message.includes("timeout") ||
-    message.includes("network") ||
-    message.includes("failed to fetch") ||
-    message.includes("fetch failed")
-  );
-}
-
 async function getUserWithTimeout(supabase, timeoutMs = 8000) {
-  return Promise.race([
-    supabase.auth.getUser(),
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error("getUser timeout")), timeoutMs),
-    ),
-  ]);
+  let timer;
+  try {
+    return await Promise.race([
+      supabase.auth.getUser(),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("getUser timeout")),
+          timeoutMs,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const getServerUser = cache(async function getServerUser() {
@@ -130,12 +117,18 @@ export const getServerUser = cache(async function getServerUser() {
       errorType: null,
     };
   } catch (err) {
-    const errorType = err.message?.includes("timeout")
-      ? "TIMEOUT"
+    const errorType = isTransientAuthError(err)
+      ? err?.message?.includes("timeout")
+        ? "TIMEOUT"
+        : "TEMPORARY"
       : "EXCEPTION";
-    console.error(
-      `[getServerUser] ❌ Exception (${errorType}): ${err.message}`,
-    );
+    if (errorType === "TEMPORARY") {
+      console.warn(`[getServerUser] ⚠️ Error temporal: ${err.message}`);
+    } else {
+      console.error(
+        `[getServerUser] ❌ Exception (${errorType}): ${err.message}`,
+      );
+    }
     return { userId: null, user: null, error: err.message, errorType };
   }
 });

@@ -134,7 +134,7 @@ export function WorkbenchHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 border-b border-border pb-6",
+        " flex-col gap-4 border-b border-border pb-0 sm:pb-6 space-y-2 hidden sm:flex",
         className,
       )}
     >

@@ -415,7 +415,7 @@ function TablesPedidosBody({
                           <DropdownMenuItem
                             className="gap-2 text-sm"
                             onClick={() =>
-                              router.push(`/orders/${order.UID_Venta}`)
+                              router.push(`/sales/orders/${order.UID_Venta}`)
                             }
                           >
                             <Eye size={14} /> Ver detalle

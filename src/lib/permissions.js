@@ -16,18 +16,6 @@ export const STORE_PERMISSIONS = {
   support: ["read", "write:orders"],
 };
 
-export const NAV_PERMISSIONS = {
-  // group name → acción mínima requerida
-  "": "read", // sin grupo (home)
-  Catálogo: "write",
-  Contenido: "write",
-  Pedidos: "read",
-  Opiniones: "moderate_reviews",
-  Marketing: "write",
-  Analíticas: "analytics",
-  Configuración: "settings",
-  Equipo: "members",
-};
 
 /**
  * @param {string} storeRole

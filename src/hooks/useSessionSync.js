@@ -19,35 +19,51 @@ export function useSessionSync(options = {}) {
   const {
     interval = 5 * 60 * 1000, // 5 minutos
     onSessionInvalid = null,
+    enabled = true,
   } = options;
 
   const intervalRef = useRef(null);
   const lastCheckRef = useRef(0);
   const invalidNotifiedRef = useRef(false);
   const validationRequestRef = useRef(null);
+  const enabledRef = useRef(enabled);
+  const onSessionInvalidRef = useRef(onSessionInvalid);
 
-  const validateSession = useCallback(async () => {
+  useEffect(() => {
+    enabledRef.current = enabled;
+  }, [enabled]);
+
+  useEffect(() => {
+    onSessionInvalidRef.current = onSessionInvalid;
+  }, [onSessionInvalid]);
+
+  const validateSession = useCallback(() => {
+    if (!enabledRef.current) return Promise.resolve(true);
+
+    if (validationRequestRef.current) return validationRequestRef.current;
+
     const now = Date.now();
 
     // Evitar múltiples validaciones simultáneas
     if (now - lastCheckRef.current < 1000) {
-      return;
+      return Promise.resolve(true);
     }
 
     lastCheckRef.current = now;
 
-    try {
-      if (validationRequestRef.current) return validationRequestRef.current;
+    validationRequestRef.current = (async () => {
+      try {
+        const response = await fetch("/api/login", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
 
-      validationRequestRef.current = fetch("/api/login", {
-        method: "GET",
-        credentials: "include",
-        cache: "no-store",
-      });
-      const response = await validationRequestRef.current;
+        if (response.ok) {
+          invalidNotifiedRef.current = false;
+          return true;
+        }
 
-      if (!response.ok) {
-        // 401 = No autenticado o cookies inválidas
         if (response.status === 401) {
           for (let attempt = 1; attempt <= 3; attempt += 1) {
             await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -56,46 +72,58 @@ export function useSessionSync(options = {}) {
               credentials: "include",
               cache: "no-store",
             });
-            if (retry.ok) return true;
+            if (retry.ok) {
+              invalidNotifiedRef.current = false;
+              return true;
+            }
+            if (retry.status !== 401) return true;
           }
 
           console.warn(
-            "[useSessionSync] Sesión inválida detectada, limpiando cookies...",
+            "[useSessionSync] Sesión inválida confirmada por el servidor.",
           );
 
-          if (!invalidNotifiedRef.current && onSessionInvalid) {
+          if (!invalidNotifiedRef.current && onSessionInvalidRef.current) {
             invalidNotifiedRef.current = true;
-            onSessionInvalid();
+            onSessionInvalidRef.current();
           }
 
           return false;
         }
-      }
 
-      return true;
-    } catch (error) {
-      console.error("[useSessionSync] Error validando sesión:", error);
-      return false;
-    } finally {
-      validationRequestRef.current = null;
-    }
-  }, [onSessionInvalid]);
+        return true;
+      } catch (error) {
+        console.error("[useSessionSync] Error validando sesión:", error);
+        return false;
+      } finally {
+        validationRequestRef.current = null;
+      }
+    })();
+
+    return validationRequestRef.current;
+  }, []);
 
   useEffect(() => {
+    if (!enabled) return undefined;
+
     // Validación inicial
     validateSession();
 
     // Configurar validación periódica
     intervalRef.current = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+        return;
+      }
       validateSession();
     }, interval);
 
     return () => {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
+        intervalRef.current = null;
       }
     };
-  }, [interval, validateSession]);
+  }, [enabled, interval, validateSession]);
 
   // Expone función para validación manual
   return { validateSession };
@@ -109,6 +137,7 @@ export function useSessionSyncOnVisibility(options = {}) {
   const { validateSession } = useSessionSync({
     interval: 60 * 60 * 1000, // 1 hora (menos frecuente)
     onSessionInvalid: options.onSessionInvalid,
+    enabled: options.enabled ?? true,
   });
 
   useEffect(() => {
@@ -130,9 +159,29 @@ export function useSessionSyncOnVisibility(options = {}) {
  */
 export function useSessionCleanup() {
   const clearSessionCookies = useCallback(() => {
-    // Limpiar todas las cookies de sesión de Supabase
-    document.cookie = "sb-access-token=; path=/; max-age=0";
-    document.cookie = "sb-refresh-token=; path=/; max-age=0";
+    // Limpiar todas las cookies de sesión de Supabase (incluye chunks) y las
+    // cookies legacy de versiones anteriores.
+    const namesToClear = new Set(["sb-access-token", "sb-refresh-token"]);
+
+    try {
+      document.cookie.split(";").forEach((entry) => {
+        const name = entry.split("=")[0]?.trim();
+        if (
+          name &&
+          name.startsWith("sb-") &&
+          (name.includes("-auth-token") ||
+            name.includes("-auth-token-code-verifier"))
+        ) {
+          namesToClear.add(name);
+        }
+      });
+    } catch {}
+
+    try {
+      namesToClear.forEach((name) => {
+        document.cookie = `${name}=; path=/; max-age=0`;
+      });
+    } catch {}
 
     // Limpiar localStorage si se usa para state
     try {

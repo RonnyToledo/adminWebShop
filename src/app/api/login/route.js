@@ -5,47 +5,21 @@
 // PUT    → sign up
 // DELETE → sign out
 
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { createServerSupabase } from "@/lib/supabase-server";
 import { NextResponse } from "next/server";
 import { mapStore } from "@/lib/schema-compat";
 import { resolveStoreAccess } from "@/lib/store-access";
 import {
   buildAuthCallbackUrl,
   classifySignInError,
+  isInvalidSessionError,
+  isMissingSessionError,
   isTransientAuthError,
 } from "@/lib/auth/auth-utils";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-// ─── Rate limit simple en memoria (fuerza bruta) ─────────────────────────────
-// Máximo 10 intentos por IP+email por ventana de 5 minutos.
-const RATE_WINDOW_MS = 5 * 60_000;
-const RATE_LIMIT = 10;
-const loginAttempts = new Map();
-
-function rateLimitFor(key) {
-  const now = Date.now();
-  const attempts = (loginAttempts.get(key) ?? []).filter(
-    (timestamp) => now - timestamp < RATE_WINDOW_MS,
-  );
-  if (attempts.length >= RATE_LIMIT) {
-    loginAttempts.set(key, attempts);
-    return false;
-  }
-  attempts.push(now);
-  loginAttempts.set(key, attempts);
-  return true;
-}
-
-function clientIp(request) {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 // ─── Respuestas de error tipadas ──────────────────────────────────────────────
 const ERRORS = {
@@ -108,50 +82,37 @@ function errorResponse(type, extra = {}) {
   return NextResponse.json({ error: true, ...body, ...extra }, { status });
 }
 
-function clearAuthCookies(cookieStore) {
-  cookieStore
-    .getAll()
-    .filter(
-      ({ name }) => name.startsWith("sb-") && name.includes("-auth-token"),
-    )
-    .forEach(({ name }) => cookieStore.set(name, "", { maxAge: 0, path: "/" }));
+function isAuthTokenCookie(name) {
+  return (
+    name.startsWith("sb-") &&
+    (name.includes("-auth-token") || name.includes("-auth-token-code-verifier"))
+  );
 }
 
-function isInvalidSessionError(error) {
-  const code = error?.code?.toLowerCase?.() ?? "";
-  const message = error?.message?.toLowerCase?.() ?? "";
+function getAuthCookieNames(cookieStore) {
+  return cookieStore
+    .getAll()
+    .map(({ name }) => name)
+    .filter(isAuthTokenCookie);
+}
 
-  return (
-    ["bad_jwt", "session_not_found", "refresh_token_not_found"].includes(
-      code,
-    ) ||
-    message.includes("invalid jwt") ||
-    message.includes("jwt expired") ||
-    message.includes("session not found")
-  );
+function clearAuthCookiesOnResponse(response, names = []) {
+  const namesToClear = new Set([
+    ...names,
+    "sb-access-token",
+    "sb-refresh-token",
+  ]);
+
+  namesToClear.forEach((name) => response.cookies.delete(name));
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
+function noAuthResponse() {
+  return errorResponse("NO_AUTH");
 }
 
 // ─── Helper: crear cliente con cookies ───────────────────────────────────────
-async function makeClient() {
-  const cookieStore = await cookies();
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, options);
-          });
-        },
-      },
-    },
-  );
-}
-
 // ─── Helper: validar estado del plan ─────────────────────────────────────────
 function checkPlanStatus(sitio) {
   if (!sitio) return "NO_STORE";
@@ -168,19 +129,62 @@ function checkPlanStatus(sitio) {
     : "PLAN_VENCIDO";
 }
 
+// Limitador best-effort por instancia. Supabase Auth debe seguir siendo la
+// barrera distribuida principal; esta capa reduce ráfagas dentro de una instancia.
+const RATE_WINDOW_MS = 5 * 60_000;
+const RATE_LIMIT = 10;
+const MAX_RATE_KEYS = 5000;
+const loginAttempts = new Map();
+
+function isLoginRateLimited(request, email) {
+  const ip =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  const key = `${ip}:${email}`;
+  const now = Date.now();
+  const recent = (loginAttempts.get(key) ?? []).filter(
+    (timestamp) => now - timestamp < RATE_WINDOW_MS,
+  );
+
+  if (recent.length >= RATE_LIMIT) {
+    loginAttempts.set(key, recent);
+    return true;
+  }
+
+  recent.push(now);
+  loginAttempts.set(key, recent);
+
+  if (loginAttempts.size > MAX_RATE_KEYS) {
+    for (const [storedKey, timestamps] of loginAttempts) {
+      if (timestamps.every((timestamp) => now - timestamp >= RATE_WINDOW_MS)) {
+        loginAttempts.delete(storedKey);
+      }
+      if (loginAttempts.size <= MAX_RATE_KEYS) break;
+    }
+    while (loginAttempts.size > MAX_RATE_KEYS) {
+      const oldestKey = loginAttempts.keys().next().value;
+      if (!oldestKey) break;
+      loginAttempts.delete(oldestKey);
+    }
+  }
+
+  return false;
+}
+
 // ─── GET: usuario autenticado actual ─────────────────────────────────────────
 export async function GET() {
   try {
-    const supabase = await makeClient();
+    const supabase = await createServerSupabase();
     const {
       data: { user },
       error,
     } = await supabase.auth.getUser();
 
     if (error) {
-      if (isInvalidSessionError(error)) {
-        clearAuthCookies(await cookies());
-        return errorResponse("NO_AUTH");
+      if (isInvalidSessionError(error) || isMissingSessionError(error)) {
+        const authCookieNames = getAuthCookieNames(await cookies());
+        return clearAuthCookiesOnResponse(noAuthResponse(), authCookieNames);
       }
 
       if (isTransientAuthError(error)) {
@@ -205,16 +209,19 @@ export async function GET() {
           code: "AUTH_ERROR",
           message: error.message,
         },
-        { status: 400 },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
       );
     }
 
     if (!user) {
-      clearAuthCookies(await cookies());
-      return errorResponse("NO_AUTH");
+      const authCookieNames = getAuthCookieNames(await cookies());
+      return clearAuthCookiesOnResponse(noAuthResponse(), authCookieNames);
     }
 
-    return NextResponse.json({ userId: user.id, email: user.email, user });
+    return NextResponse.json(
+      { userId: user.id, email: user.email, user },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
     console.error("[GET /api/login]", err.message);
     return errorResponse("SERVER_ERROR", { detail: err.message });
@@ -230,19 +237,24 @@ export async function POST(request) {
     const email = String(body.email).trim().toLowerCase();
     const { password } = body;
 
-    // Rate limit por IP+email para mitigar fuerza bruta
-    const rateKey = `${clientIp(request)}:${email}`;
-    if (!rateLimitFor(rateKey)) {
+    if (isLoginRateLimited(request, email)) {
       return NextResponse.json(
         {
           error: true,
           code: "RATE_LIMITED",
           message: "Demasiados intentos. Espera unos minutos e intenta de nuevo.",
         },
-        { status: 429 },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(RATE_WINDOW_MS / 1000),
+            "Cache-Control": "no-store",
+          },
+        },
       );
     }
-    const supabase = await makeClient();
+
+    const supabase = await createServerSupabase();
 
     // 1. Autenticar
     const { data: authData, error: authError } =
@@ -283,7 +295,6 @@ export async function POST(request) {
       message: "Inicio de sesión exitoso",
       userId: authData.user.id,
       user: authData.user,
-      session: authData.session,
       plan: sitio?.plan ?? null,
       plan_vence: sitio?.plan_vence ?? null,
       sitioweb: sitio?.sitioweb ?? null,
@@ -353,7 +364,7 @@ export async function PUT(request) {
         : {}),
     }).toString();
     const nextPath = next ? `/welcome?${next}` : "/welcome";
-    const supabase = await makeClient();
+    const supabase = await createServerSupabase();
 
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -386,7 +397,6 @@ export async function PUT(request) {
         : "Te hemos enviado un correo de verificación. Abre el enlace que recibiste para activar tu cuenta.",
       userId: data.user?.id,
       user: data.user,
-      session: data.session,
     });
   } catch (err) {
     console.error("[PUT /api/login]", err.message);
@@ -396,48 +406,31 @@ export async function PUT(request) {
 
 // ─── DELETE: sign out ─────────────────────────────────────────────────────────
 export async function DELETE() {
+  let authCookieNames = [];
   try {
-    const supabase = await makeClient();
+    authCookieNames = getAuthCookieNames(await cookies());
+
+    const supabase = await createServerSupabase();
     const { error } = await supabase.auth.signOut();
 
     if (error) {
-      // ❌ signOut falló, pero aún así intentamos limpiar cookies desde servidor
       console.warn("[DELETE /api/login] signOut failed:", error.message);
-
       const response = errorResponse("SERVER_ERROR", {
         detail: "Logout incompleto: " + error.message,
       });
-
-      // Limpiar cookies de todas formas (respuesta fallida pero con limpieza)
-      response.cookies.delete("sb-access-token");
-      response.cookies.delete("sb-refresh-token");
-
-      return response;
+      return clearAuthCookiesOnResponse(response, authCookieNames);
     }
 
-    // ✅ Logout exitoso - Supabase automáticamente limpia cookies
-    // Pero aseguramos que estén limpias en la response también
     const response = NextResponse.json({
       message: "Cierre de sesión exitoso",
       timestamp: new Date().toISOString(),
     });
-
-    // Asegurar limpieza en caso de que Supabase no lo haga completamente
-    response.cookies.delete("sb-access-token");
-    response.cookies.delete("sb-refresh-token");
-
-    return response;
+    return clearAuthCookiesOnResponse(response, authCookieNames);
   } catch (err) {
     console.error("[DELETE /api/login] Exception:", err.message);
-
-    // Incluso en excepción, intentar limpiar cookies
     const response = errorResponse("SERVER_ERROR", {
       detail: "Error durante logout: " + err.message,
     });
-
-    response.cookies.delete("sb-access-token");
-    response.cookies.delete("sb-refresh-token");
-
-    return response;
+    return clearAuthCookiesOnResponse(response, authCookieNames);
   }
 }

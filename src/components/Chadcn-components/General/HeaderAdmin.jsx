@@ -1,7 +1,10 @@
 "use client";
 import React, { useContext, useEffect, useState, useMemo } from "react";
 import Image from "next/image";
-import navLinks from "@/components/json/link.json";
+import {
+  NAVIGATION_GROUPS as navLinks,
+  getRouteDefinition,
+} from "@/config/navigation/routes";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
@@ -18,7 +21,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { supabase } from "@/lib/supa";
-import { can, NAV_PERMISSIONS } from "@/lib/permissions";
+import { can } from "@/lib/permissions";
 import { HeaderActionsContext } from "@/context/useContext";
 import { AccountSwitcherInline } from "@/components/AccountSwitcher";
 import { signOutClient } from "@/lib/signOutClient";
@@ -54,65 +57,23 @@ import StoreSwitcher from "@/components/Chadcn-components/General/StoreSwitcher"
 import { cn } from "@/lib/utils";
 // ─── Generador de títulos dinámicos ──────────────────────────────────────────
 function getDynamicTitle(pathname, webshop) {
-  const hour = new Date().getHours();
-  const name = webshop?.user?.name ?? "";
+  if (pathname === "/") {
+    const hour = new Date().getHours();
+    const name = webshop?.user?.name ?? "";
+    const greeting =
+      hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
 
-  const greeting =
-    hour < 12 ? "Buenos días" : hour < 18 ? "Buenas tardes" : "Buenas noches";
+    return {
+      name: `${greeting}${name ? ", " + name : ""} 👋`,
+      group: "Inicio",
+    };
+  }
 
-  if (/^\/products\/[^/]+$/.test(pathname))
-    return { name: "Detalle del producto", group: "Catálogo" };
-  if (/^\/category\/[^/]+$/.test(pathname))
-    return { name: "Detalle de categoría", group: "Catálogo" };
-  if (/^\/orders\/[^/]+$/.test(pathname))
-    return { name: "Detalle del pedido", group: "Ventas y análisis" };
-  if (/^\/analytics\/new$/.test(pathname))
-    return { name: "Nuevo reporte", group: "Ventas y análisis" };
-  if (/^\/events\/[^/]+\/edit$/.test(pathname))
-    return { name: "Editar evento", group: "Contenido" };
-
-  const titles = {
-    "/": { name: `${greeting}${name ? ", " + name : ""} 👋`, group: "Inicio" },
-    "/newProduct": { name: "Crear producto", group: "Catálogo" },
-    "/products": { name: "Todos los productos", group: "Catálogo" },
-    "/category": { name: "Categorías", group: "Catálogo" },
-    "/blog": { name: "Blog", group: "Contenido" },
-    "/blog/new": { name: "Crear entrada del blog", group: "Contenido" },
-    "/events": { name: "Eventos", group: "Contenido" },
-    "/events/new": { name: "Crear evento", group: "Contenido" },
-    "/orders": { name: "Pedidos", group: "Ventas y análisis" },
-    "/ventas": { name: "Ventas", group: "Ventas y análisis" },
-    "/analytics": { name: "Analíticas", group: "Ventas y análisis" },
-    "/codeDiscount": {
-      name: "Marketing y descuentos",
-      group: "Ventas y análisis",
-    },
-    "/settings": { name: "Configuración", group: "Configuración" },
-    "/settings/general": { name: "Identidad de la tienda", group: "Configuración" },
-    "/settings/business": { name: "Datos del negocio", group: "Configuración" },
-    "/settings/schedule": { name: "Horarios", group: "Configuración" },
-    "/settings/delivery": { name: "Envíos", group: "Configuración" },
-    "/settings/payments": { name: "Pagos y monedas", group: "Configuración" },
-    "/settings/theme": { name: "Apariencia", group: "Configuración" },
-    "/settings/social": { name: "Redes y contacto", group: "Configuración" },
-    "/settings/notifications": { name: "Notificaciones", group: "Configuración" },
-    "/settings/reviews": { name: "Opiniones", group: "Configuración" },
-    "/settings/feedback": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
-    "/settings/legal": { name: "Centro legal", group: "Configuración" },
-    "/inventory/audit": { name: "Auditoría de inventario", group: "Catálogo" },
-    "/planes": { name: "Planes", group: "Configuración" },
-    "/team": { name: "Equipo", group: "Equipo" },
-    "/teams-of-service": { name: "Miembros", group: "Equipo" },
-    "/mi-opinion": { name: "Mi opinión sobre RouMenu", group: "Cuenta" },
-    "/rouai-guide": { name: "RouAI Guide", group: "Ayuda" },
+  const route = getRouteDefinition(pathname);
+  return {
+    name: route?.title ?? "Panel de administración",
+    group: route?.group ?? "Administración",
   };
-
-  return (
-    titles[pathname] ?? {
-      name: "Panel de administración",
-      group: "Configuración",
-    }
-  );
 }
 
 // Botón de icono uniforme (campana, búsqueda móvil, RouAI)
@@ -174,7 +135,7 @@ export default function HeaderAdmin({
     () =>
       navLinks
         .map((section) => {
-          const requiredAction = NAV_PERMISSIONS[section.group ?? ""] ?? "read";
+          const requiredAction = section.requiredAction ?? "read";
           if (
             requiredAction === "moderate_reviews"
               ? !canModerateReviews
@@ -182,11 +143,10 @@ export default function HeaderAdmin({
           ) {
             return null;
           }
-          const links = section.links.filter(
-            (item) =>
-              item.requiredAction === "moderate_reviews"
-                ? canModerateReviews
-                : !item.requiredAction || can(storeRole, item.requiredAction),
+          const links = section.links.filter((item) =>
+            item.requiredAction === "moderate_reviews"
+              ? canModerateReviews
+              : !item.requiredAction || can(storeRole, item.requiredAction),
           );
           return links.length ? { ...section, links } : null;
         })
@@ -204,41 +164,92 @@ export default function HeaderAdmin({
   };
 
   // Cargar notificaciones pendientes
+
   useEffect(() => {
-    if (!webshop?.user?.id) return;
-    let channel;
+    const userId = webshop?.user?.id;
+
+    if (!userId) {
+      setNotificaciones({ count: 0, unread: false });
+      return;
+    }
+
+    let active = true;
+    let channel = null;
+    let loading = false;
+    let pending = false;
 
     const loadNotifications = async () => {
+      if (!active) return;
+
+      // Si ya existe una consulta, programamos otra al finalizar.
+      if (loading) {
+        pending = true;
+        return;
+      }
+
+      loading = true;
+
       try {
-        const { count, error } = await supabase
-          .from("notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", webshop.user.id)
-          .eq("is_read", false);
-        if (error) throw error;
-        setNotificaciones({ count: count ?? 0, unread: (count ?? 0) > 0 });
+        do {
+          pending = false;
+
+          const { count, error } = await supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("user_id", userId)
+            .eq("is_read", false);
+
+          if (!active) return;
+
+          if (error) throw error;
+
+          setNotificaciones({
+            count: count ?? 0,
+            unread: (count ?? 0) > 0,
+          });
+        } while (pending && active);
       } catch (error) {
-        console.error("Error cargando notificaciones:", error);
+        if (error?.name === "AbortError") {
+          console.debug("Consulta de notificaciones interrumpida.");
+        } else {
+          console.error("Error cargando notificaciones:", error);
+        }
+      } finally {
+        loading = false;
       }
     };
 
+    // Carga inicial
     loadNotifications();
 
+    // Suscripción a cambios
     channel = supabase
-      .channel(`notifications-${webshop.user.id}`)
+      .channel(`notifications-${userId}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "notifications",
-          filter: `user_id=eq.${webshop.user.id}`,
+          filter: `user_id=eq.${userId}`,
         },
-        async () => await loadNotifications(),
+        () => {
+          loadNotifications();
+        },
       )
-      .subscribe();
+      .subscribe((status, err) => {
+        if (status === "CHANNEL_ERROR") {
+          console.error("Error en canal de notificaciones:", err);
+        }
+      });
 
-    return () => supabase.removeChannel(channel);
+    return () => {
+      active = false;
+
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
   }, [webshop?.user?.id]);
 
   useEffect(() => {
@@ -438,14 +449,16 @@ export default function HeaderAdmin({
               <DropdownMenuItem
                 onClick={() =>
                   router.push(
-                    `/rouai-guide?from=${encodeURIComponent(pathname)}`,
+                    `/settings/help/rouai?from=${encodeURIComponent(pathname)}`,
                   )
                 }
               >
                 <Image src="/rouai-guide.svg" alt="" width={16} height={16} />
                 RouAI
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push("/settings/notifications")}>
+              <DropdownMenuItem
+                onClick={() => router.push("/settings/notifications")}
+              >
                 <Bell size={16} />
                 <span className="flex-1">Notificaciones</span>
                 {notificaciones.unread && (
@@ -455,13 +468,15 @@ export default function HeaderAdmin({
                 )}
               </DropdownMenuItem>
               {can(storeRole, "billing") && (
-                <DropdownMenuItem onClick={() => router.push("/planes")}>
+                <DropdownMenuItem
+                  onClick={() => router.push("/settings/billing/plans")}
+                >
                   <CreditCard size={16} />
                   Planes
                 </DropdownMenuItem>
               )}
               {can(storeRole, "members") && (
-                <DropdownMenuItem onClick={() => router.push("/team")}>
+                <DropdownMenuItem onClick={() => router.push("/settings/team")}>
                   <Users size={16} />
                   Miembros
                 </DropdownMenuItem>
@@ -471,7 +486,9 @@ export default function HeaderAdmin({
             <DropdownMenuGroup>
               <DropdownMenuLabel>Cuenta</DropdownMenuLabel>
               {webshop?.user?.id && (
-                <DropdownMenuItem onClick={() => router.push("/settings/feedback")}>
+                <DropdownMenuItem
+                  onClick={() => router.push("/settings/account/feedback")}
+                >
                   <MessageSquareQuote size={16} />
                   <span>Mi opinión sobre RouMenu</span>
                 </DropdownMenuItem>
@@ -571,7 +588,7 @@ export default function HeaderAdmin({
                         value={`${product.title} producto`}
                         onSelect={() =>
                           navigateFromSearch(
-                            `/products/${encodeURIComponent(product.productId)}`,
+                            `/catalog/products/${encodeURIComponent(product.productId)}`,
                           )
                         }
                       >
@@ -588,7 +605,7 @@ export default function HeaderAdmin({
                         value={`${category.name} categoría`}
                         onSelect={() =>
                           navigateFromSearch(
-                            `/category/${encodeURIComponent(category.id)}`,
+                            `/catalog/categories/${encodeURIComponent(category.id)}`,
                           )
                         }
                       >

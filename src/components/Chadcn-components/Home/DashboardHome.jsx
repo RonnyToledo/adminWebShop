@@ -61,7 +61,7 @@ function buildOnboardingSteps(store, products) {
       id: "1",
       title: "Agregar productos",
       completed: products.length > 0,
-      href: "/newProduct",
+      href: "/catalog/products/new",
     },
     {
       id: "2",
@@ -239,9 +239,9 @@ export default function DashboardHome({ initialData }) {
   ];
 
   const quickActions = [
-    { label: "Pedidos", href: "/orders", icon: ShoppingCart },
-    { label: "Productos", href: "/products", icon: ClipboardCheck },
-    { label: "Agregar producto", href: "/newProduct", icon: Plus },
+    { label: "Pedidos", href: "/sales/orders", icon: ShoppingCart },
+    { label: "Productos", href: "/catalog/products", icon: ClipboardCheck },
+    { label: "Agregar producto", href: "/catalog/products/new", icon: Plus },
     { label: "Pagos", href: "/settings/payments", icon: CreditCard },
   ];
 
@@ -354,7 +354,7 @@ export default function DashboardHome({ initialData }) {
             </p>
           </div>
           <Link
-            href="/orders"
+            href="/sales/orders"
             className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Revisar pedidos
@@ -372,7 +372,7 @@ export default function DashboardHome({ initialData }) {
                   Actividad reciente
                 </h2>
                 <Link
-                  href="/orders"
+                  href="/sales/orders"
                   className="inline-flex min-h-11 items-center text-xs text-primary hover:underline"
                 >
                   Ver pedidos
@@ -388,7 +388,7 @@ export default function DashboardHome({ initialData }) {
                     aquí.
                   </p>
                   <Link
-                    href="/newProduct"
+                    href="/catalog/products/new"
                     className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                   >
                     <Plus className="size-4" aria-hidden="true" />
@@ -480,7 +480,7 @@ export default function DashboardHome({ initialData }) {
                     </p>
                   )}
                   <Link
-                    href="/newProduct"
+                    href="/catalog/products/new"
                     className="mt-1 inline-flex min-h-8 items-center gap-1 text-xs text-primary hover:underline"
                   >
                     Agregar otro
@@ -589,39 +589,20 @@ export default function DashboardHome({ initialData }) {
 
                 {store.horarios?.length > 0 &&
                   (() => {
-                    const dowHoy = new Date().getDay(); // 0-6
-                    const turnosHoy = store.horarios
-                      .filter((h) => h.dia === dowHoy && h.open)
-                      .sort((a, b) => a.apertura.localeCompare(b.apertura));
-
-                    const cerrado = turnosHoy.length === 0;
-                    const es24h = turnosHoy.some(
-                      (h) =>
-                        h.apertura === "00:00:00" && h.cierre === "23:59:59",
-                    );
-
-                    const formatHora = (t) => t.slice(0, 5); // "HH:MM:SS" → "HH:MM"
-
+                    const estado = getEstadoAhora(store.horarios, {
+                      timeZone: store?.timezone_name || "America/Havana",
+                    });
                     return (
                       <p className="text-xs text-muted-foreground">
                         Hoy:{" "}
                         <span
                           className={
-                            cerrado
-                              ? "font-medium text-destructive"
-                              : "font-medium text-primary"
+                            estado.abierto
+                              ? "font-medium text-primary"
+                              : "font-medium text-destructive"
                           }
                         >
-                          {cerrado
-                            ? "Cerrado"
-                            : es24h
-                              ? "Abierto 24h"
-                              : turnosHoy
-                                  .map(
-                                    (h) =>
-                                      `${formatHora(h.apertura)} – ${formatHora(h.cierre)}`,
-                                  )
-                                  .join("  ·  ")}
+                          {estado.label}
                         </span>
                       </p>
                     );
@@ -673,7 +654,7 @@ export default function DashboardHome({ initialData }) {
                 </a>
               ) : (
                 <Link
-                  href="/guia"
+                  href="/help/guide"
                   className="inline-flex min-h-8 items-center text-primary hover:underline"
                 >
                   Abrir guía del panel
