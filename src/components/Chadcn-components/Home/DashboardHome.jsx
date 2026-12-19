@@ -43,11 +43,11 @@ function getCurrencyName(currencyId, currencies, fallback) {
   );
 }
 
-function timeAgo(dateStr, timeZone = "America/Havana") {
+function timeAgo(dateStr, timeZone = "America/Havana", now = new Date()) {
   const date = new Date(dateStr);
   const timestamp = date.getTime();
   if (!Number.isFinite(timestamp)) return "Fecha no disponible";
-  const diff = (Date.now() - timestamp) / 1000;
+  const diff = (now.getTime() - timestamp) / 1000;
   if (diff < 3600) return `Hace ${Math.max(1, Math.round(diff / 60))} min`;
   if (diff < 86400) return `Hace ${Math.round(diff / 3600)} horas`;
 
@@ -61,7 +61,7 @@ function timeAgo(dateStr, timeZone = "America/Havana") {
     const part = (type) => parts.find((item) => item.type === type)?.value ?? "0";
     return Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")));
   };
-  const days = Math.round((dayKey(new Date()) - dayKey(date)) / 86_400_000);
+  const days = Math.round((dayKey(now) - dayKey(date)) / 86_400_000);
   if (days <= 0) return "Hoy";
   if (days === 1) return "Ayer";
   return date.toLocaleDateString("es-CU", {
@@ -99,8 +99,8 @@ function buildOnboardingSteps(store, products) {
   ];
 }
 
-function buildToday(events, monedaDefault, timeZone = "America/Havana") {
-  const range = getStoreDayRange(new Date(), timeZone);
+function buildToday(events, monedaDefault, timeZone = "America/Havana", now = new Date()) {
+  const range = getStoreDayRange(now, timeZone);
   if (!range) return { pedidosHoy: 0, ingresosHoy: formatAmount(0, monedaDefault) };
 
   const todays = events.filter((event) => {
@@ -132,14 +132,14 @@ function buildToday(events, monedaDefault, timeZone = "America/Havana") {
   return { pedidosHoy, ingresosHoy };
 }
 
-function buildRecentActivity(products, events, currencies, monedaDefault, timeZone = "America/Havana") {
+function buildRecentActivity(products, events, currencies, monedaDefault, timeZone = "America/Havana", now = new Date()) {
   const latestProducts = [...products]
     .sort((a, b) => new Date(b.modified) - new Date(a.modified))
     .slice(0, 2)
     .map((p) => ({
       icon: Package,
       title: `${p.title} agregado`,
-      time: timeAgo(p.modified, timeZone),
+      time: timeAgo(p.modified, timeZone, now),
       // Precio desde variantes
       price: formatAmount(
         getDisplayPrice(p),
@@ -154,7 +154,7 @@ function buildRecentActivity(products, events, currencies, monedaDefault, timeZo
     .map((e) => ({
       icon: ShoppingCart,
       title: `Nuevo pedido · ${e.nombre}`,
-      time: timeAgo(e.created_at, timeZone),
+      time: timeAgo(e.created_at, timeZone, now),
       price: formatAmount(e.desc?.total, e.desc?.moneda || monedaDefault),
     }));
 
@@ -165,6 +165,11 @@ function buildRecentActivity(products, events, currencies, monedaDefault, timeZo
 
 export default function DashboardHome({ initialData }) {
   const { webshop, setWebshop } = useContext(ThemeContext);
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const now = useMemo(
+    () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now()),
+    [webshop?.server_now],
+  );
 
   useEffect(() => {
     if (!initialData) return;
@@ -229,13 +234,13 @@ export default function DashboardHome({ initialData }) {
   );
 
   const recentActivity = useMemo(
-    () => buildRecentActivity(products, events, store.monedas, MonedaDefault, store.timezone_name || "America/Havana"),
-    [products, events, store.monedas, MonedaDefault, store.timezone_name],
+    () => buildRecentActivity(products, events, store.monedas, MonedaDefault, store.timezone_name || "America/Havana", now),
+    [products, events, store.monedas, MonedaDefault, store.timezone_name, now],
   );
 
   const today = useMemo(
-    () => buildToday(events, MonedaDefault, store.timezone_name || "America/Havana"),
-    [events, MonedaDefault, store.timezone_name],
+    () => buildToday(events, MonedaDefault, store.timezone_name || "America/Havana", now),
+    [events, MonedaDefault, store.timezone_name, now],
   );
   const clientesGranos = useMemo(
     () => calcularGranosClientes(events),
