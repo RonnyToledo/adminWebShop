@@ -176,6 +176,10 @@ function isLoginRateLimited(request, email) {
 export async function GET() {
   try {
     const supabase = await createServerSupabase();
+
+    // Permite que SSR renueve el JWT cuando se aproxima a su expiración.
+    await supabase.auth.getClaims();
+
     const {
       data: { user },
       error,
