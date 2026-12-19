@@ -170,120 +170,6 @@ function installSessionTimer(client) {
 // Singleton: evita instanciar múltiples GoTrueClient en el browser (HMR safe)
 let _browserClient = null;
 
-function createAuthError(message, status, code, name = "AuthApiError") {
-  const error = new Error(message);
-  error.name = name;
-  error.status = status;
-  error.code = code;
-  error.__isAuthError = true;
-  return error;
-}
-
-/**
- * El refresco de tokens debe tener un único dueño: el servidor (proxy y
- * Route Handlers). @supabase/ssr fuerza autoRefreshToken=true en
- * createBrowserClient, lo que provoca que el ticker del navegador y el proxy
- * usen el mismo refresh token rotativo en paralelo; la petición perdedora
- * recibe un error no reintentable y @supabase/ssr limpia las cookies,
- * cerrando la sesión. Aquí se desactiva el ticker y se delega cualquier
- * renovación al servidor vía GET /api/login (que persiste las cookies).
- */
-function installServerOwnedRefresh(client) {
-  const auth = client.auth;
-  if (!auth) return;
-
-  auth.autoRefreshToken = false;
-  try {
-    void auth.stopAutoRefresh?.();
-  } catch {}
-
-  if (typeof auth._callRefreshToken !== "function") return;
-
-  let pendingRefresh = null;
-
-  // El storage de @supabase/ssr devuelve el JSON serializado de la sesión
-  // (string), no el objeto. GoTrueClient lo parsea internamente en
-  // getItemAsync; pasar el string a _isValidSession siempre falla y se
-  // reportaba un error de renovación aunque el servidor hubiera renovado
-  // correctamente. Por eso aquí se parsea antes de validar.
-  const readSession = async () => {
-    const raw = await auth.storage.getItem(auth.storageKey).catch(() => null);
-    if (!raw) return null;
-    if (typeof raw === "object") return raw;
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  };
-
-  auth._callRefreshToken = async function delegatedRefresh() {
-    if (pendingRefresh) return pendingRefresh;
-
-    pendingRefresh = (async () => {
-      try {
-        const response = await fetch("/api/login", {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-        });
-
-        if (response.status === 401) {
-          await auth._removeSession();
-          return {
-            data: null,
-            error: createAuthError("Sesión expirada", 401, "session_expired"),
-          };
-        }
-
-        if (!response.ok) {
-          return {
-            data: null,
-            error: createAuthError(
-              "No se pudo renovar la sesión",
-              503,
-              "auth_temporarily_unavailable",
-              "AuthRetryableFetchError",
-            ),
-          };
-        }
-
-        const latestSession = await readSession();
-        if (latestSession && auth._isValidSession(latestSession)) {
-          await auth._notifyAllSubscribers("TOKEN_REFRESHED", latestSession);
-          return { data: latestSession, error: null };
-        }
-
-        return {
-          data: null,
-          error: createAuthError(
-            "No se pudo renovar la sesión",
-            503,
-            "auth_temporarily_unavailable",
-            "AuthRetryableFetchError",
-          ),
-        };
-      } catch (error) {
-        // Un fallo de red no debe cerrar la sesión: devolvemos un error
-        // reintentable para que la siguiente validación lo vuelva a intentar.
-        return {
-          data: null,
-          error: createAuthError(
-            error?.message || "No se pudo renovar la sesión",
-            503,
-            "auth_temporarily_unavailable",
-            "AuthRetryableFetchError",
-          ),
-        };
-      } finally {
-        pendingRefresh = null;
-      }
-    })();
-
-    return pendingRefresh;
-  };
-}
-
 /**
  * Devuelve el cliente Supabase para uso en Client Components y funciones cliente.
  * En server-side siempre retorna null — usa getServerSupabase() en su lugar.
@@ -298,9 +184,10 @@ export function getSupabaseClient() {
         global: {
           fetch: createAuthResponseNormalizingFetch(monitoringFetch()),
         },
+        // auth-js >= 2.107 usa coordinación lockless por defecto; no pasar `lock`.
+        auth: { autoRefreshToken: true },
       },
     );
-    installServerOwnedRefresh(_browserClient);
     installSessionTimer(_browserClient);
   }
   return _browserClient;
