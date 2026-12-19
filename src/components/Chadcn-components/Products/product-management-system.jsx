@@ -155,7 +155,7 @@ function getStockText(product, webshop) {
 function getStoreClock(webshop) {
   const timeZone = webshop?.store?.timezone_name || "America/Havana";
   const serverNowMs = Date.parse(webshop?.server_now ?? "");
-  const now = new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now());
+  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : null;
   return { timeZone, now };
 }
 
@@ -174,6 +174,7 @@ function getPublicationInfo(product, now) {
     product.visible &&
     scheduledAt &&
     !Number.isNaN(scheduledAt.getTime()) &&
+    now &&
     scheduledAt > now;
   if (isScheduled) return { type: "scheduled", scheduledAt };
   if (!product.visible) return { type: "hidden", scheduledAt: null };
