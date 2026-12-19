@@ -104,8 +104,9 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
   }, [categories, initialCategoryId]);
 
   function getLocalISOString(date) {
-    const offset = date.getTimezoneOffset();
-    return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 19);
+    // created_at es un instante absoluto; no se debe desplazar según el reloj
+    // ni la zona horaria del navegador.
+    return date.toISOString();
   }
 
   const handleCreateCategory = async (name) => {
