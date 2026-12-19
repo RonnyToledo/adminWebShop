@@ -22,6 +22,7 @@ import { ThemeContext } from "@/context/useContext";
 import {
   DEFAULT_STORE_TIME_ZONE,
   formatStoreDate,
+  getStoreParts,
   parseStoreWallDateTime,
 } from "@/lib/time";
 import ImageUploadDrag from "@/components/component/ImageDND";
@@ -70,15 +71,36 @@ function slugify(value) {
     .replace(/(^-|-$)/g, "");
 }
 
-function defaultDates(defaultStart, defaultEnd, timeZone) {
-  const start = defaultStart ? new Date(defaultStart) : new Date();
-  if (Number.isNaN(start.getTime())) {
-    start.setTime(Date.now() + 24 * 60 * 60 * 1000);
+function addCalendarDays(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    next.getUTCFullYear(),
+    String(next.getUTCMonth() + 1).padStart(2, "0"),
+    String(next.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function defaultDates(defaultStart, defaultEnd, timeZone, serverNow) {
+  const serverInstant = serverNow ? new Date(serverNow) : new Date();
+  let start = defaultStart ? new Date(defaultStart) : null;
+
+  if (!start || Number.isNaN(start.getTime())) {
+    const storeParts = getStoreParts(serverInstant, timeZone);
+    const nextDate = storeParts ? addCalendarDays(storeParts.dateKey, 1) : null;
+    start = nextDate
+      ? parseStoreWallDateTime(`${nextDate}T18:00`, timeZone)
+      : null;
   }
-  const end = defaultEnd ? new Date(defaultEnd) : new Date(start);
-  if (Number.isNaN(end.getTime())) {
-    end.setTime(start.getTime() + 2 * 60 * 60 * 1000);
+  if (!start || Number.isNaN(start.getTime())) {
+    start = new Date(serverInstant.getTime() + 24 * 60 * 60 * 1000);
   }
+
+  let end = defaultEnd ? new Date(defaultEnd) : null;
+  if (!end || Number.isNaN(end.getTime())) {
+    end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  }
+
   return {
     start: toStoreInput(start, timeZone),
     end: toStoreInput(end, timeZone),
@@ -103,9 +125,10 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
   const router = useRouter();
   const { webshop } = useContext(ThemeContext);
   const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
+  const serverNow = webshop?.server_now ?? null;
   const dates = useMemo(
-    () => defaultDates(defaultStart, defaultEnd, timeZone),
-    [defaultStart, defaultEnd, timeZone],
+    () => defaultDates(defaultStart, defaultEnd, timeZone, serverNow),
+    [defaultStart, defaultEnd, timeZone, serverNow],
   );
 
   const [formData, setFormData] = useState({
