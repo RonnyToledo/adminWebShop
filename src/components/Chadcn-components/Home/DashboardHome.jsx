@@ -619,6 +619,7 @@ export default function DashboardHome({ initialData }) {
                   (() => {
                     const estado = getEstadoAhora(store.horarios, {
                       timeZone: store?.timezone_name || "America/Havana",
+                      now,
                     });
                     return (
                       <p className="text-xs text-muted-foreground">
