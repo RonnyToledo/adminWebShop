@@ -63,19 +63,42 @@ function slugify(value) {
     .replace(/(^-|-$)/g, "");
 }
 
+function addCalendarDays(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    next.getUTCFullYear(),
+    String(next.getUTCMonth() + 1).padStart(2, "0"),
+    String(next.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 function defaultDates(defaultStart, defaultEnd, timeZone, serverNow) {
   const serverInstant = serverNow ? new Date(serverNow) : new Date();
-  const start = defaultStart ? new Date(defaultStart) : serverInstant;
-  if (Number.isNaN(start.getTime())) {
-    start.setTime(serverInstant.getTime() + 24 * 60 * 60 * 1000);
+  const start = defaultStart ? new Date(defaultStart) : null;
+
+  let startInstant = start;
+  if (!startInstant || Number.isNaN(startInstant.getTime())) {
+    const storeParts = getStoreParts(serverInstant, timeZone);
+    const nextDate = storeParts
+      ? addCalendarDays(storeParts.dateKey, 1)
+      : null;
+    startInstant = nextDate
+      ? parseStoreWallDateTime(`${nextDate}T18:00`, timeZone)
+      : null;
   }
-  const end = defaultEnd ? new Date(defaultEnd) : new Date(start);
-  if (Number.isNaN(end.getTime())) {
-    end.setTime(start.getTime() + 2 * 60 * 60 * 1000);
+  if (!startInstant || Number.isNaN(startInstant.getTime())) {
+    startInstant = new Date(serverInstant.getTime() + 24 * 60 * 60 * 1000);
   }
+
+  let endInstant = defaultEnd ? new Date(defaultEnd) : null;
+  if (!endInstant || Number.isNaN(endInstant.getTime())) {
+    endInstant = new Date(startInstant.getTime() + 2 * 60 * 60 * 1000);
+  }
+
   return {
-    start: toLocalInput(start, timeZone),
-    end: toLocalInput(end, timeZone),
+    start: toLocalInput(startInstant, timeZone),
+    end: toLocalInput(endInstant, timeZone),
   };
 }
 
