@@ -1,0 +1,31 @@
+name: Time and auth quality checks
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint changed auth and timezone code
+        run: >-
+          npx eslint
+          'src/app/(workspace)/content/events/new/page.jsx'
+          src/components/Chadcn-components/blog-admin/create-post-form.jsx
+          src/components/Chadcn-components/blog-admin/post-basic-info.jsx
+          src/components/Chadcn-components/events-admin/EventsPage.jsx
+          src/components/Chadcn-components/events-admin/event-form.jsx
+          src/hooks/usePlan.js
+          src/lib/auth/auth-utils.js
+          src/lib/supabase.js
+          src/lib/supabaseApi.js
+          src/lib/time/index.js
