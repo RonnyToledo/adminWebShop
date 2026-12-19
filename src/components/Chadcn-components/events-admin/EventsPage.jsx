@@ -135,7 +135,10 @@ export default function EventsPage({ initialData }) {
   const [filter, setFilter] = useState("all");
   const [deletingId, setDeletingId] = useState(null);
   const [pendingEvent, setPendingEvent] = useState(null);
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => {
+    const serverNow = Date.parse(initialData?.server_now ?? "");
+    return Number.isFinite(serverNow) ? serverNow : Date.now();
+  });
   const [planAllowsEvents, setPlanAllowsEvents] = useState(null);
 
   // Cargar validación de plan al montar el componente
