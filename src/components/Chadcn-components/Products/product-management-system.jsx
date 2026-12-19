@@ -80,7 +80,6 @@ import {
 } from "../shared/workbench";
 import { ThemeContext } from "@/context/useContext";
 import { logoAdmin } from "@/utils/image";
-import { format } from "@formkit/tempo";
 import AppImage from "@/components/ui/AppImage";
 import apiClient from "@/lib/apiClient";
 import { toast } from "sonner";
@@ -153,13 +152,29 @@ function getStockText(product, webshop) {
   return "Agotado";
 }
 
-function getPublicationInfo(product) {
+function getStoreClock(webshop) {
+  const timeZone = webshop?.store?.timezone_name || "America/Havana";
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const now = new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now());
+  return { timeZone, now };
+}
+
+function formatStoreDate(value, timeZone) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "N/A";
+  return new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "short",
+    timeZone,
+  }).format(date);
+}
+
+function getPublicationInfo(product, timeZone, now) {
   const scheduledAt = product.publish_at ? new Date(product.publish_at) : null;
   const isScheduled =
     product.visible &&
     scheduledAt &&
     !Number.isNaN(scheduledAt.getTime()) &&
-    scheduledAt > new Date();
+    scheduledAt > now;
   if (isScheduled) return { type: "scheduled", scheduledAt };
   if (!product.visible) return { type: "hidden", scheduledAt: null };
   return { type: "published", scheduledAt: null };
@@ -175,8 +190,8 @@ function ProductPriceLabel({ product, webshop }) {
   return <p className="text-sm text-primary">{text}</p>;
 }
 
-function PublicationBadge({ product }) {
-  const info = getPublicationInfo(product);
+function PublicationBadge({ product, timeZone, now }) {
+  const info = getPublicationInfo(product, timeZone, now);
 
   if (info.type === "scheduled") {
     return (
@@ -185,7 +200,7 @@ function PublicationBadge({ product }) {
         className="text-xs border-amber-300 text-amber-700"
       >
         <CalendarClock className="w-3 h-3 mr-1" />
-        Programado {info.scheduledAt.toLocaleDateString("es-ES")}
+        Programado {formatStoreDate(info.scheduledAt, timeZone)}
       </Badge>
     );
   }
@@ -212,8 +227,8 @@ const STATE_DOT = {
   published: "bg-emerald-500",
 };
 
-function PublicationState({ product }) {
-  const info = getPublicationInfo(product);
+function PublicationState({ product, timeZone, now }) {
+  const info = getPublicationInfo(product, timeZone, now);
   const label =
     info.type === "scheduled"
       ? `Programado ${info.scheduledAt.toLocaleDateString("es-ES")}`
@@ -746,6 +761,7 @@ function ProductPreviewDialog({
 
   if (!product) return null;
 
+  const { timeZone, now } = getStoreClock(webshop);
   const totalStock = getTotalStock(product);
   const multiVariant = isMultiVariant(product);
   const image = product.product_variants?.find((v) => v.image)?.image;
@@ -772,7 +788,7 @@ function ProductPreviewDialog({
             />
             <Badge className="absolute top-2 left-2 text-sm bg-white text-muted-foreground">
               {product.creado
-                ? format(new Date(product.creado), "short")
+                ? formatStoreDate(product.creado, timeZone)
                 : "N/A"}
               {multiVariant && ` · ${getVariantSummary(product)}`}
             </Badge>
@@ -790,7 +806,7 @@ function ProductPreviewDialog({
           </DialogHeader>
 
           <div className="flex flex-wrap items-center gap-2">
-            <PublicationBadge product={product} />
+            <PublicationBadge product={product} timeZone={timeZone} now={now} />
             <StockBadge product={product} webshop={webshop} />
           </div>
 
@@ -912,11 +928,12 @@ const ProductCard = React.memo(function ProductCard({
   onToggleStatus,
   onOpenPreview,
 }) {
+  const { timeZone, now } = getStoreClock(webshop);
   const totalStock = getTotalStock(product);
   const soldOut = !getVariantSummary(product) && totalStock === 0;
   const priceText = formatPrice(product, webshop) ?? "Sin precio";
   const dateText = product.creado
-    ? format(new Date(product.creado), "short")
+    ? formatStoreDate(product.creado, timeZone)
     : "N/A";
 
   // En modo selección, tocar la fila entera alterna la selección
@@ -985,7 +1002,7 @@ const ProductCard = React.memo(function ProductCard({
         {dateText}
       </span>
 
-      <PublicationState product={product} />
+      <PublicationState product={product} timeZone={timeZone} now={now} />
 
       <Switch
         className="hidden scale-90 data-[state=checked]:bg-primary data-[state=unchecked]:bg-red-800 md:inline-flex"
