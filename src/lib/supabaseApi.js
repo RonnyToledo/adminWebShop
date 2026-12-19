@@ -146,6 +146,7 @@ const getCachedStoreShellData = cache(async (userId) => {
       data: {
         user,
         store: null,
+        server_now: new Date().toISOString(),
         ...accessResult(access),
       },
       error: null,
@@ -166,6 +167,7 @@ const getCachedStoreShellData = cache(async (userId) => {
     data: {
       user,
       store: mapStore(store),
+      server_now: new Date().toISOString(),
       ...accessResult(access),
       // Solo el propietario titular (stores.editor_id) puede moderar opiniones.
       is_store_owner:
