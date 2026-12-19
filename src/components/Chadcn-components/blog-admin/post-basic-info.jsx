@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { getStoreParts, parseStoreWallDateTime, resolveStoreTimeZone } from "@/lib/time";
 import {
   ArrowRight,
   CalendarClock,
@@ -25,17 +26,25 @@ import {
   StickyActionBar,
 } from "@/components/Chadcn-components/shared/workbench";
 
-// "YYYY-MM-DDTHH:mm" en hora local (lo que espera datetime-local).
-function toLocalInput(date) {
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+// "YYYY-MM-DDTHH:mm" en la hora civil de la tienda (datetime-local).
+function toLocalInput(value, timeZone) {
+  const parts = getStoreParts(value, timeZone);
+  return parts ? `${parts.dateKey}T${parts.timeKey.slice(0, 5)}` : "";
 }
 
 export function PostBasicInfo({
   initialData,
   availablePosts = [],
   onComplete,
+  storeTimeZone,
+  serverNow,
 }) {
+  const timeZone = resolveStoreTimeZone(storeTimeZone).timeZone;
+  const serverNowMs = Date.parse(serverNow ?? "");
+  const serverOffsetMs = Number.isFinite(serverNowMs)
+    ? serverNowMs - Date.now()
+    : 0;
+  const currentInstant = () => new Date(Date.now() + serverOffsetMs);
   const [formData, setFormData] = useState({
     title: initialData.title,
     slug: initialData.slug,
@@ -114,7 +123,7 @@ export function PostBasicInfo({
     if (!formData.publishAt) return "";
     const date = new Date(formData.publishAt);
     if (Number.isNaN(date.getTime())) return "";
-    return toLocalInput(date);
+    return toLocalInput(date, timeZone);
   })();
   const imagePreviewSrc =
     newImagePreviewUrl ||
@@ -396,12 +405,12 @@ export function PostBasicInfo({
             id="post-publish-at"
             type="datetime-local"
             value={publishAtLocal}
-            min={toLocalInput(new Date(Date.now() + 60000))}
+            min={toLocalInput(new Date(currentInstant().getTime() + 60000), timeZone)}
             onChange={(event) =>
               setFormData((prev) => ({
                 ...prev,
                 publishAt: event.target.value
-                  ? new Date(event.target.value).toISOString()
+                  ? parseStoreWallDateTime(event.target.value, timeZone)?.toISOString() ?? null
                   : null,
               }))
             }
@@ -420,7 +429,7 @@ export function PostBasicInfo({
               onClick={() => setScheduleOpen(false)}
               disabled={
                 !formData.publishAt ||
-                new Date(formData.publishAt) <= new Date()
+                new Date(formData.publishAt) <= currentInstant()
               }
               className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-40"
             >
