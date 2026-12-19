@@ -153,7 +153,11 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
 
   const handleSubmit = async (publishAtOverride) => {
     if (submitLock.current) return;
-    const now = new Date();
+    const serverNowMs = Date.parse(webshop?.server_now ?? "");
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const now = new Date(Date.now() + serverOffsetMs);
 
     if (!webshop?.store?.sitioweb || !webshop?.store?.UUID) {
       toast.error("Configuración incompleta", {
