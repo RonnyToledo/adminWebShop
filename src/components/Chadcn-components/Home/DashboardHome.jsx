@@ -43,16 +43,31 @@ function getCurrencyName(currencyId, currencies, fallback) {
   );
 }
 
-function timeAgo(dateStr) {
-  const timestamp = new Date(dateStr).getTime();
+function timeAgo(dateStr, timeZone = "America/Havana") {
+  const date = new Date(dateStr);
+  const timestamp = date.getTime();
   if (!Number.isFinite(timestamp)) return "Fecha no disponible";
   const diff = (Date.now() - timestamp) / 1000;
-  if (diff < 3600) return `Hace ${Math.round(diff / 60)} min`;
+  if (diff < 3600) return `Hace ${Math.max(1, Math.round(diff / 60))} min`;
   if (diff < 86400) return `Hace ${Math.round(diff / 3600)} horas`;
-  if (diff < 172800) return "Ayer";
-  return new Date(dateStr).toLocaleDateString("es-CU", {
+
+  const dayKey = (value) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    }).formatToParts(value);
+    const part = (type) => parts.find((item) => item.type === type)?.value ?? "0";
+    return Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")));
+  };
+  const days = Math.round((dayKey(new Date()) - dayKey(date)) / 86_400_000);
+  if (days <= 0) return "Hoy";
+  if (days === 1) return "Ayer";
+  return date.toLocaleDateString("es-CU", {
     day: "2-digit",
     month: "short",
+    timeZone,
   });
 }
 
@@ -117,14 +132,14 @@ function buildToday(events, monedaDefault, timeZone = "America/Havana") {
   return { pedidosHoy, ingresosHoy };
 }
 
-function buildRecentActivity(products, events, currencies, monedaDefault) {
+function buildRecentActivity(products, events, currencies, monedaDefault, timeZone = "America/Havana") {
   const latestProducts = [...products]
     .sort((a, b) => new Date(b.modified) - new Date(a.modified))
     .slice(0, 2)
     .map((p) => ({
       icon: Package,
       title: `${p.title} agregado`,
-      time: timeAgo(p.modified),
+      time: timeAgo(p.modified, timeZone),
       // Precio desde variantes
       price: formatAmount(
         getDisplayPrice(p),
@@ -139,7 +154,7 @@ function buildRecentActivity(products, events, currencies, monedaDefault) {
     .map((e) => ({
       icon: ShoppingCart,
       title: `Nuevo pedido · ${e.nombre}`,
-      time: timeAgo(e.created_at),
+      time: timeAgo(e.created_at, timeZone),
       price: formatAmount(e.desc?.total, e.desc?.moneda || monedaDefault),
     }));
 
@@ -214,8 +229,8 @@ export default function DashboardHome({ initialData }) {
   );
 
   const recentActivity = useMemo(
-    () => buildRecentActivity(products, events, store.monedas, MonedaDefault),
-    [products, events, store.monedas, MonedaDefault],
+    () => buildRecentActivity(products, events, store.monedas, MonedaDefault, store.timezone_name || "America/Havana"),
+    [products, events, store.monedas, MonedaDefault, store.timezone_name],
   );
 
   const today = useMemo(
