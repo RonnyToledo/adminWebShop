@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import {
   ArrowRight,
   CalendarClock,
@@ -9,6 +9,12 @@ import {
   ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ThemeContext } from "@/context/useContext";
+import {
+  DEFAULT_STORE_TIME_ZONE,
+  formatStoreDate,
+  parseStoreWallDateTime,
+} from "@/lib/time";
 import ImageUploadDrag from "@/components/component/ImageDND";
 import Image from "next/image";
 import {
@@ -25,10 +31,12 @@ import {
   StickyActionBar,
 } from "@/components/Chadcn-components/shared/workbench";
 
-// "YYYY-MM-DDTHH:mm" en hora local (lo que espera datetime-local).
-function toLocalInput(date) {
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+function toStoreInput(value, timeZone) {
+  return formatStoreDate(value, timeZone, {
+    format: "YYYY-MM-DDTHH:mm",
+    locale: "en-US",
+    fallback: "",
+  });
 }
 
 export function PostBasicInfo({
@@ -36,6 +44,8 @@ export function PostBasicInfo({
   availablePosts = [],
   onComplete,
 }) {
+  const { webshop } = useContext(ThemeContext);
+  const timeZone = webshop?.store?.timezone_name || DEFAULT_STORE_TIME_ZONE;
   const [formData, setFormData] = useState({
     title: initialData.title,
     slug: initialData.slug,
@@ -114,7 +124,7 @@ export function PostBasicInfo({
     if (!formData.publishAt) return "";
     const date = new Date(formData.publishAt);
     if (Number.isNaN(date.getTime())) return "";
-    return toLocalInput(date);
+    return toStoreInput(date, timeZone);
   })();
   const imagePreviewSrc =
     newImagePreviewUrl ||
@@ -396,15 +406,22 @@ export function PostBasicInfo({
             id="post-publish-at"
             type="datetime-local"
             value={publishAtLocal}
-            min={toLocalInput(new Date(Date.now() + 60000))}
-            onChange={(event) =>
+            min={toStoreInput(new Date(Date.now() + 60000), timeZone)}
+            onChange={(event) => {
+              if (!event.target.value) {
+                setFormData((prev) => ({ ...prev, publishAt: null }));
+                return;
+              }
+              const selected = parseStoreWallDateTime(event.target.value, timeZone);
+              if (!selected) {
+                toast.error("La fecha u hora no existe en la zona horaria de la tienda.");
+                return;
+              }
               setFormData((prev) => ({
                 ...prev,
-                publishAt: event.target.value
-                  ? new Date(event.target.value).toISOString()
-                  : null,
-              }))
-            }
+                publishAt: selected.toISOString(),
+              }));
+            }}
             className={`${baseInput} mt-2`}
           />
           <DialogFooter className="mt-2 -mx-5 -mb-5 flex-row justify-end rounded-b-2xl border-0 bg-transparent p-0">
