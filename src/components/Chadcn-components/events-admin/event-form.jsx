@@ -177,13 +177,13 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
       return false;
     }
     const start = parseStoreWallDateTime(formData.startsAt, timeZone);
-    if (Number.isNaN(start.getTime())) {
+    if (!start || Number.isNaN(start.getTime())) {
       toast.error("La fecha de inicio no es válida");
       return false;
     }
     if (formData.endsAt) {
       const end = parseStoreWallDateTime(formData.endsAt, timeZone);
-      if (Number.isNaN(end.getTime())) {
+      if (!end || Number.isNaN(end.getTime())) {
         toast.error("La fecha de fin no es válida");
         return false;
       }
