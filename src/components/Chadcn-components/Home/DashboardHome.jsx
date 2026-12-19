@@ -26,6 +26,7 @@ import { GranosClientesCard } from "./GranosClientesCard";
 import { storefrontUrl } from "@/lib/storefront";
 import { BannerApp } from "@/utils/image";
 import { toast } from "sonner";
+import { getStoreDayRange } from "@/lib/time";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatAmount(n, currency) {
@@ -83,12 +84,19 @@ function buildOnboardingSteps(store, products) {
   ];
 }
 
-function buildToday(events, monedaDefault) {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const todays = events.filter(
-    (e) => e?.events === "compra" && new Date(e.created_at) >= start,
-  );
+function buildToday(events, monedaDefault, timeZone = "America/Havana") {
+  const range = getStoreDayRange(new Date(), timeZone);
+  if (!range) return { pedidosHoy: 0, ingresosHoy: formatAmount(0, monedaDefault) };
+
+  const todays = events.filter((event) => {
+    if (event?.events !== "compra" || !event.created_at) return false;
+    const createdAt = new Date(event.created_at).getTime();
+    return (
+      Number.isFinite(createdAt) &&
+      createdAt >= range.start.getTime() &&
+      createdAt < range.end.getTime()
+    );
+  });
 
   const ingresosPorMoneda = todays.reduce((totals, event) => {
     const currency = event.desc?.moneda || monedaDefault;
@@ -211,8 +219,8 @@ export default function DashboardHome({ initialData }) {
   );
 
   const today = useMemo(
-    () => buildToday(events, MonedaDefault),
-    [events, MonedaDefault],
+    () => buildToday(events, MonedaDefault, store.timezone_name || "America/Havana"),
+    [events, MonedaDefault, store.timezone_name],
   );
   const clientesGranos = useMemo(
     () => calcularGranosClientes(events),
