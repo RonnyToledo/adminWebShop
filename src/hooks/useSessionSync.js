@@ -135,7 +135,7 @@ export function useSessionSync(options = {}) {
  */
 export function useSessionSyncOnVisibility(options = {}) {
   const { validateSession } = useSessionSync({
-    interval: 60 * 60 * 1000, // 1 hora (menos frecuente)
+    interval: 5 * 60 * 1000, // 5 minutos: refresco preventivo en servidor
     onSessionInvalid: options.onSessionInvalid,
     enabled: options.enabled ?? true,
   });
