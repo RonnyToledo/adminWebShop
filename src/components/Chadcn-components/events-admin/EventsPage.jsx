@@ -35,33 +35,6 @@ import { useRouter } from "next/navigation";
 
 const logoAdmin = "/icon-192x192.svg";
 
-// Zona fija: el componente se renderiza en servidor con initialData y evita
-// errores de hidratación por diferencias de zona horaria.
-const TIME_ZONE = "America/Havana";
-
-const DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  timeZone: TIME_ZONE,
-});
-
-const TIME_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: TIME_ZONE,
-});
-
-const MONTH_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  month: "short",
-  timeZone: TIME_ZONE,
-});
-
-const DAY_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  day: "numeric",
-  timeZone: TIME_ZONE,
-});
-
 const FILTERS = [
   { id: "all", label: "Todos" },
   { id: "upcoming", label: "Próximos" },
@@ -121,19 +94,28 @@ function getEventState(event, now = Date.now()) {
   };
 }
 
-function formatEventDate(event) {
+function formatEventDate(event, timeZone = "America/Havana") {
   const start = new Date(event.starts_at);
   if (Number.isNaN(start.getTime())) return "Fecha pendiente";
-  const startLabel = `${DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)}`;
+  const dateFormat = new Intl.DateTimeFormat("es-ES", {
+    day: "2-digit", month: "short", year: "numeric", timeZone,
+  });
+  const timeFormat = new Intl.DateTimeFormat("es-ES", {
+    hour: "2-digit", minute: "2-digit", timeZone,
+  });
+  const dateKeyFormat = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric", month: "2-digit", day: "2-digit", timeZone,
+  });
+  const startLabel = `${dateFormat.format(start)} · ${timeFormat.format(start)}`;
   if (!event.ends_at) return startLabel;
 
   const end = new Date(event.ends_at);
   if (Number.isNaN(end.getTime())) return startLabel;
 
-  const sameDay = start.toDateString() === end.toDateString();
+  const sameDay = dateKeyFormat.format(start) === dateKeyFormat.format(end);
   return sameDay
-    ? `${startLabel} – ${TIME_FORMAT.format(end)}`
-    : `${startLabel} – ${DATE_FORMAT.format(end)} · ${TIME_FORMAT.format(end)}`;
+    ? `${startLabel} – ${timeFormat.format(end)}`
+    : `${startLabel} – ${dateFormat.format(end)} · ${timeFormat.format(end)}`;
 }
 
 // Determinar si mostrar el botón "Nuevo evento" según el plan
@@ -148,6 +130,7 @@ export default function EventsPage({ initialData }) {
   const { webshop } = useContext(ThemeContext);
   const router = useRouter();
   const store = initialData?.store ?? webshop?.store ?? {};
+  const timeZone = store.timezone_name || "America/Havana";
   const [events, setEvents] = useState(initialData?.store?.events ?? []);
   const [filter, setFilter] = useState("all");
   const [deletingId, setDeletingId] = useState(null);
@@ -369,7 +352,7 @@ export default function EventsPage({ initialData }) {
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <CalendarDays size={12} className="shrink-0" />
                     <span className="line-clamp-1">
-                      {formatEventDate(event)}
+                      {formatEventDate(event, timeZone)}
                     </span>
                   </p>
                   {event.location && (
