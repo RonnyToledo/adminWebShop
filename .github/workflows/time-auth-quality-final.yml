@@ -37,6 +37,9 @@ jobs:
           src/lib/supabase.js
           src/lib/supabaseApi.js
           src/lib/time/index.js
+      - name: Auth regression tests
+        run: node --test src/lib/auth/auth-utils.test.mjs
+
       - name: Production build
         run: npm run build
         env:
