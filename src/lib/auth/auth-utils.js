@@ -79,9 +79,11 @@ export function isInvalidSessionError(error) {
 
 export function isTransientAuthError(error) {
   const status = Number(error?.status ?? error?.statusCode);
+  const code = String(error?.code ?? "").toLowerCase();
   const name = String(error?.name ?? "").toLowerCase();
   const message = String(error?.message ?? "").toLowerCase();
   return (
+    code === "refresh_token_already_used" ||
     name === "aborterror" ||
     name.includes("lockacquiretimeout") ||
     status >= 500 ||
