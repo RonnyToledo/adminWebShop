@@ -934,7 +934,7 @@ const ProductCard = React.memo(function ProductCard({
   const soldOut = !getVariantSummary(product) && totalStock === 0;
   const priceText = formatPrice(product, webshop) ?? "Sin precio";
   const dateText = product.creado
-    ? format(new Date(product.creado), "short")
+    ? formatStoreDate(product.creado, timeZone)
     : "N/A";
 
   // En modo selección, tocar la fila entera alterna la selección
