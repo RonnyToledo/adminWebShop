@@ -22,7 +22,7 @@ export default async function page() {
             {result.error.message}
           </p>
           <a
-            href="/billing/plans"
+            href="/settings/billing/plans"
             className="mt-3 inline-block text-sm text-primary hover:underline"
           >
             Reintentar
