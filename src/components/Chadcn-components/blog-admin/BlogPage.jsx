@@ -102,7 +102,7 @@ export default function BlogPage({ initialData }) {
   const posts = webshop?.store?.blogs || [];
   const timeZone = webshop?.store?.timezone_name || "America/Havana";
   const serverNowMs = Date.parse(webshop?.server_now ?? "");
-  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : new Date(0);
+  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : null;
 
   const getPublicationState = (post) => {
     const publishAt = post.publish_at ? new Date(post.publish_at) : null;
@@ -110,6 +110,7 @@ export default function BlogPage({ initialData }) {
       post.published &&
       publishAt &&
       !Number.isNaN(publishAt.getTime()) &&
+      now &&
       publishAt > now
     ) {
       return {
