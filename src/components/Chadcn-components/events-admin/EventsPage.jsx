@@ -153,10 +153,22 @@ export default function EventsPage({ initialData }) {
   const [filter, setFilter] = useState("all");
   const [deletingId, setDeletingId] = useState(null);
   const [pendingEvent, setPendingEvent] = useState(null);
-  const [now] = useState(() => {
-    const serverNow = Date.parse(initialData?.server_now ?? "");
-    return Number.isFinite(serverNow) ? serverNow : Date.now();
-  });
+  const serverNowMs = Date.parse(
+    initialData?.server_now ?? webshop?.server_now ?? "",
+  );
+  const serverOffsetMs = useMemo(
+    () => (Number.isFinite(serverNowMs) ? serverNowMs - Date.now() : 0),
+    [serverNowMs],
+  );
+  const [now, setNow] = useState(() => Date.now() + serverOffsetMs);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setNow(Date.now() + serverOffsetMs),
+      30_000,
+    );
+    return () => clearInterval(timer);
+  }, [serverOffsetMs]);
   const [planAllowsEvents, setPlanAllowsEvents] = useState(null);
 
   // Cargar validación de plan al montar el componente
