@@ -2,7 +2,7 @@
 
 import { CalendarClock, Check } from "lucide-react";
 import { toast } from "sonner";
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +46,10 @@ export function SaveBar({
   const serverOffsetMs = Number.isFinite(serverNowMs)
     ? serverNowMs - Date.now()
     : 0;
-  const currentInstant = () => new Date(Date.now() + serverOffsetMs);
+  const currentInstant = useCallback(
+    () => new Date(Date.now() + serverOffsetMs),
+    [serverOffsetMs],
+  );
   const [open, setOpen] = useState(false);
   const [dateValue, setDateValue] = useState("");
 
