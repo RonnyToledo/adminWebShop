@@ -40,6 +40,9 @@ jobs:
       - name: Auth regression tests
         run: node --test src/lib/auth/auth-utils.test.mjs
 
+      - name: Store timezone/DST regression checks
+        run: node --experimental-default-type=module scripts/check-admin-time.mjs
+
       - name: Production build
         run: npm run build
         env:
