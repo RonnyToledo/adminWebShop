@@ -37,3 +37,5 @@ jobs:
           src/lib/supabase.js
           src/lib/supabaseApi.js
           src/lib/time/index.js
+      - name: Production build
+        run: npm run build
