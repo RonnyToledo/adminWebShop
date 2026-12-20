@@ -27,6 +27,7 @@ import { storefrontUrl } from "@/lib/storefront";
 import { BannerApp } from "@/utils/image";
 import { toast } from "sonner";
 import { getStoreDayRange } from "@/lib/time";
+import { getEstadoAhora } from "@/types/horario";
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatAmount(n, currency) {
@@ -58,8 +59,13 @@ function timeAgo(dateStr, timeZone = "America/Havana", now = new Date()) {
       day: "2-digit",
       timeZone,
     }).formatToParts(value);
-    const part = (type) => parts.find((item) => item.type === type)?.value ?? "0";
-    return Date.UTC(Number(part("year")), Number(part("month")) - 1, Number(part("day")));
+    const part = (type) =>
+      parts.find((item) => item.type === type)?.value ?? "0";
+    return Date.UTC(
+      Number(part("year")),
+      Number(part("month")) - 1,
+      Number(part("day")),
+    );
   };
   const days = Math.round((dayKey(now) - dayKey(date)) / 86_400_000);
   if (days <= 0) return "Hoy";
@@ -99,9 +105,15 @@ function buildOnboardingSteps(store, products) {
   ];
 }
 
-function buildToday(events, monedaDefault, timeZone = "America/Havana", now = new Date()) {
+function buildToday(
+  events,
+  monedaDefault,
+  timeZone = "America/Havana",
+  now = new Date(),
+) {
   const range = getStoreDayRange(now, timeZone);
-  if (!range) return { pedidosHoy: 0, ingresosHoy: formatAmount(0, monedaDefault) };
+  if (!range)
+    return { pedidosHoy: 0, ingresosHoy: formatAmount(0, monedaDefault) };
 
   const todays = events.filter((event) => {
     if (event?.events !== "compra" || !event.created_at) return false;
@@ -132,7 +144,14 @@ function buildToday(events, monedaDefault, timeZone = "America/Havana", now = ne
   return { pedidosHoy, ingresosHoy };
 }
 
-function buildRecentActivity(products, events, currencies, monedaDefault, timeZone = "America/Havana", now = new Date()) {
+function buildRecentActivity(
+  products,
+  events,
+  currencies,
+  monedaDefault,
+  timeZone = "America/Havana",
+  now = new Date(),
+) {
   const latestProducts = [...products]
     .sort((a, b) => new Date(b.modified) - new Date(a.modified))
     .slice(0, 2)
@@ -234,12 +253,26 @@ export default function DashboardHome({ initialData }) {
   );
 
   const recentActivity = useMemo(
-    () => buildRecentActivity(products, events, store.monedas, MonedaDefault, store.timezone_name || "America/Havana", now),
+    () =>
+      buildRecentActivity(
+        products,
+        events,
+        store.monedas,
+        MonedaDefault,
+        store.timezone_name || "America/Havana",
+        now,
+      ),
     [products, events, store.monedas, MonedaDefault, store.timezone_name, now],
   );
 
   const today = useMemo(
-    () => buildToday(events, MonedaDefault, store.timezone_name || "America/Havana", now),
+    () =>
+      buildToday(
+        events,
+        MonedaDefault,
+        store.timezone_name || "America/Havana",
+        now,
+      ),
     [events, MonedaDefault, store.timezone_name, now],
   );
   const clientesGranos = useMemo(

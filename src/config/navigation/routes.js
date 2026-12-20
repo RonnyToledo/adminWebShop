@@ -113,31 +113,14 @@ export const NAVIGATION_GROUPS = [
         requiredAction: "analytics",
       },
       {
-        label: "Auditoría de inventario",
-        href: "/inventory/audits",
-        icon: "Inventory2RoundedIcon",
-        requiredAction: "write",
-      },
-    ],
-  },
-  {
-    group: "Marketing",
-    requiredAction: "write",
-    links: [
-      {
         label: "Descuentos",
         href: "/marketing/discounts",
         icon: "AttachMoneyRoundedIcon",
         requiredAction: "write",
       },
-      {
-        label: "Clientes premium",
-        href: "/marketing/premium-customers",
-        icon: "GroupIcon",
-        requiredAction: "write",
-      },
     ],
   },
+
   {
     group: "Contenido",
     requiredAction: "write",
@@ -154,12 +137,7 @@ export const NAVIGATION_GROUPS = [
         icon: "CalendarDays",
         requiredAction: "write",
       },
-    ],
-  },
-  {
-    group: "Opiniones",
-    requiredAction: "moderate_reviews",
-    links: [
+
       {
         label: "Opiniones",
         href: "/reviews",
