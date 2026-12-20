@@ -131,24 +131,34 @@ export function formatStoreTime(value, timeZone = DEFAULT_STORE_TIME_ZONE, opts 
  * Interpreta una fecha civil YYYY-MM-DD como día de la tienda y devuelve
  * inicio/fin (instantes UTC) de ese día comercial en la TZ dada.
  */
+function shiftStoreDateKey(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    shifted.getUTCFullYear(),
+    String(shifted.getUTCMonth() + 1).padStart(2, "0"),
+    String(shifted.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
 export function getStoreDayRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE) {
   const tz = resolveStoreTimeZone(timeZone).timeZone;
   let dateKey;
   if (typeof anchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(anchor.trim())) {
     dateKey = anchor.trim();
+    if (shiftStoreDateKey(dateKey, 0) !== dateKey) return null;
   } else {
     dateKey = getStoreDateKey(anchor, tz);
   }
   if (!dateKey) return null;
-  // Medianoche de la tienda para ese dateKey, expresada como instante UTC.
   const start = tzDate(`${dateKey}T00:00:00`, tz);
-  const nextDayKey = getStoreDateKey(new Date(start.getTime() + 36 * 3600 * 1000), tz);
-  // Compute next midnight by walking to next local day.
-  let nextStart = tzDate(`${nextDayKey}T00:00:00`, tz);
-  // Guard: if same (shouldn't happen), add 24h.
-  if (nextStart.getTime() <= start.getTime()) {
-    nextStart = new Date(start.getTime() + 24 * 3600 * 1000);
-  }
+  const nextDayKey = shiftStoreDateKey(dateKey, 1);
+  const nextStart = tzDate(`${nextDayKey}T00:00:00`, tz);
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(nextStart.getTime()) ||
+    nextStart.getTime() <= start.getTime()
+  ) return null;
   return {
     startUtc: start.toISOString(),
     endUtc: nextStart.toISOString(),
@@ -166,12 +176,14 @@ export function getStoreWeekRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE, we
     : toUTC(anchor);
   if (!d) return null;
   const parts = getStoreParts(d, tz);
-  const day = parts.weekday; // 0=Sun
-  const diff = (day - weekStartsOn + 7) % 7;
-  const startDateKey = getStoreDateKey(new Date(tzDate(`${parts.dateKey}T00:00:00`, tz).getTime() - diff * 86400000), tz);
+  if (!parts) return null;
+  const diff = (parts.weekday - weekStartsOn + 7) % 7;
+  const startDateKey = shiftStoreDateKey(parts.dateKey, -diff);
   const start = getStoreDayRange(startDateKey, tz);
-  const endAnchor = new Date(start.start.getTime() + 6 * 86400000);
-  const endDay = getStoreDayRange(getStoreDateKey(endAnchor, tz), tz);
+  if (!start) return null;
+  const endDateKey = shiftStoreDateKey(start.dateKey, 6);
+  const endDay = getStoreDayRange(endDateKey, tz);
+  if (!endDay) return null;
   return {
     startUtc: start.startUtc,
     endUtc: endDay.endUtc,
@@ -189,24 +201,79 @@ export function getStoreWeekRange(anchor, timeZone = DEFAULT_STORE_TIME_ZONE, we
  */
 export function parseStoreWallDateTime(value, timeZone = DEFAULT_STORE_TIME_ZONE) {
   if (typeof value !== "string") return null;
-  const s = value.trim();
-  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}))?$/.exec(s);
-  if (!m) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+  if (!match) return null;
+
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText ?? "0");
+  if (
+    month < 1 || month > 12 || day < 1 || day > 31 ||
+    hour > 23 || minute > 59 || second > 59
+  ) return null;
+
   const tz = resolveStoreTimeZone(timeZone).timeZone;
-  const isoLocal = `${m[1]}T${m[2]}:${m[3] ?? "00"}`;
-  const d = tzDate(isoLocal, tz);
-  if (Number.isNaN(d.getTime())) return null;
-
-  // Reject invalid dates and local wall times inside a DST spring-forward gap.
-  const roundTrip = tempoFormat({
-    date: d,
-    format: "YYYY-MM-DDTHH:mm:ss",
-    tz,
-    locale: "en-US",
+  const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
   });
-  if (roundTrip !== isoLocal) return null;
 
-  return d;
+  const readWallParts = (instantMs) => {
+    const parts = Object.fromEntries(
+      formatter.formatToParts(new Date(instantMs))
+        .filter((part) => part.type !== "literal")
+        .map((part) => [part.type, Number(part.value)]),
+    );
+    return {
+      year: parts.year,
+      month: parts.month,
+      day: parts.day,
+      hour: parts.hour,
+      minute: parts.minute,
+      second: parts.second,
+    };
+  };
+
+  // Discover offsets on both sides of a nearby DST transition.
+  const offsets = new Set();
+  for (let hours = -36; hours <= 36; hours += 6) {
+    const sampleMs = targetUtcMs + hours * 60 * 60 * 1000;
+    const local = readWallParts(sampleMs);
+    const localAsUtcMs = Date.UTC(
+      local.year, local.month - 1, local.day,
+      local.hour, local.minute, local.second,
+    );
+    offsets.add(localAsUtcMs - sampleMs);
+  }
+
+  const candidates = [...offsets]
+    .map((offsetMs) => new Date(targetUtcMs - offsetMs))
+    .filter((candidate) => {
+      const actual = readWallParts(candidate.getTime());
+      return (
+        actual.year === year &&
+        actual.month === month &&
+        actual.day === day &&
+        actual.hour === hour &&
+        actual.minute === minute &&
+        actual.second === second
+      );
+    })
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  // DST gaps have no matching instant; repeated fall-back hours choose first.
+  return candidates[0] ?? null;
 }
 
 export function validateDateTime(value, kind = "instant") {
