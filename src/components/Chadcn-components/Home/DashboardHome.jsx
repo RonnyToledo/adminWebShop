@@ -168,7 +168,7 @@ export default function DashboardHome({ initialData }) {
   const serverNowMs = Date.parse(webshop?.server_now ?? "");
   const now = useMemo(
     () => new Date(Number.isFinite(serverNowMs) ? serverNowMs : Date.now()),
-    [webshop?.server_now],
+    [serverNowMs],
   );
 
   useEffect(() => {
