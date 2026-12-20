@@ -54,11 +54,7 @@ export const ROUTE_DATA_MIGRATED = [
   "/marketing",
   "/content",
   "/reviews",
-  "/notifications",
-  "/billing/plans",
   "/settings",
-  "/team",
-  "/help",
 ];
 
 export const NAVIGATION_GROUPS = [
@@ -314,6 +310,31 @@ export const ROUTE_METADATA = [
     route: "/legal/terms",
     title: "Condiciones de servicio",
     description: "Consulta las condiciones de servicio de RouAdmin.",
+  },
+  {
+    route: "/settings/account/feedback",
+    title: "Mi opinión sobre RouMenu",
+    description: "Consulta y administra tu opinión personal sobre RouMenu.",
+  },
+  {
+    route: "/settings/billing/plans",
+    title: "Planes y suscripción",
+    description: "Consulta los planes disponibles para tu tienda.",
+  },
+  {
+    route: "/settings/help/guide",
+    title: "Guía",
+    description: "Encuentra ayuda para configurar y administrar tu tienda.",
+  },
+  {
+    route: "/settings/help/rouai",
+    title: "RouAI Guide",
+    description: "Recibe orientación contextual para utilizar RouAdmin.",
+  },
+  {
+    route: "/settings/team",
+    title: "Equipo",
+    description: "Administra los miembros y permisos de tu tienda.",
   },
   {
     route: "/settings/general",
