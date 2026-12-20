@@ -103,9 +103,10 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
     setProducts((previous) => ({ ...previous, caja: category.id }));
   }, [categories, initialCategoryId]);
 
-  function getLocalISOString(date) {
-    const offset = date.getTimezoneOffset();
-    return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 19);
+  function toUtcISOString(date) {
+    // created_at es un instante absoluto; no se debe desplazar según el reloj
+    // ni la zona horaria del navegador.
+    return date.toISOString();
   }
 
   const handleCreateCategory = async (name) => {
@@ -152,7 +153,11 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
 
   const handleSubmit = async (publishAtOverride) => {
     if (submitLock.current) return;
-    const now = new Date();
+    const serverNowMs = Date.parse(webshop?.server_now ?? "");
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const now = new Date(Date.now() + serverOffsetMs);
 
     if (!webshop?.store?.sitioweb || !webshop?.store?.UUID) {
       toast.error("Configuración incompleta", {
@@ -226,7 +231,7 @@ export default function NewProduct({ initialData, initialCategoryId = "" }) {
       "info_sections",
       JSON.stringify(products.info_sections ?? []),
     );
-    formData.append("creado", getLocalISOString(now));
+    formData.append("creado", toUtcISOString(now));
 
     // ── Variantes — limpiar campos internos de UI ─────────────────────────
     // La imagen principal del producto sale de la variante default: si ya

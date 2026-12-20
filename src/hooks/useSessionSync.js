@@ -93,8 +93,11 @@ export function useSessionSync(options = {}) {
 
         return true;
       } catch (error) {
-        console.error("[useSessionSync] Error validando sesión:", error);
-        return false;
+        // Un fallo de red/timeout no demuestra que la sesión haya expirado.
+        // Mantener el estado actual evita expulsar al usuario por una validación
+        // temporalmente imposible; la siguiente comprobación volverá a intentar.
+        console.warn("[useSessionSync] Validación temporalmente no disponible:", error);
+        return true;
       } finally {
         validationRequestRef.current = null;
       }
@@ -135,7 +138,7 @@ export function useSessionSync(options = {}) {
  */
 export function useSessionSyncOnVisibility(options = {}) {
   const { validateSession } = useSessionSync({
-    interval: 60 * 60 * 1000, // 1 hora (menos frecuente)
+    interval: 5 * 60 * 1000, // 5 minutos: renovación preventiva en servidor
     onSessionInvalid: options.onSessionInvalid,
     enabled: options.enabled ?? true,
   });

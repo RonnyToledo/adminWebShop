@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ThemeContext } from "@/context/useContext";
+import { getStoreParts, parseStoreWallDateTime, resolveStoreTimeZone } from "@/lib/time";
 import ImageUploadDrag from "@/components/component/ImageDND";
 import { HTMLEditor } from "@/components/Chadcn-components/blog-admin/html-editor";
 import {
@@ -48,11 +49,9 @@ const STATUS_OPTIONS = [
   },
 ];
 
-function toLocalInput(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+function toLocalInput(value, timeZone) {
+  const parts = getStoreParts(value, timeZone);
+  return parts ? `${parts.dateKey}T${parts.timeKey.slice(0, 5)}` : "";
 }
 
 function slugify(value) {
@@ -64,16 +63,40 @@ function slugify(value) {
     .replace(/(^-|-$)/g, "");
 }
 
-function defaultDates(defaultStart, defaultEnd) {
-  const start = defaultStart ? new Date(defaultStart) : new Date();
-  if (Number.isNaN(start.getTime())) {
-    start.setTime(Date.now() + 24 * 60 * 60 * 1000);
+function addCalendarDays(dateKey, days) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return [
+    next.getUTCFullYear(),
+    String(next.getUTCMonth() + 1).padStart(2, "0"),
+    String(next.getUTCDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function defaultDates(defaultStart, defaultEnd, timeZone, serverNow) {
+  const serverInstant = serverNow ? new Date(serverNow) : new Date();
+  let start = defaultStart ? new Date(defaultStart) : null;
+
+  if (!start || Number.isNaN(start.getTime())) {
+    const storeParts = getStoreParts(serverInstant, timeZone);
+    const nextDate = storeParts ? addCalendarDays(storeParts.dateKey, 1) : null;
+    start = nextDate
+      ? parseStoreWallDateTime(`${nextDate}T18:00`, timeZone)
+      : null;
   }
-  const end = defaultEnd ? new Date(defaultEnd) : new Date(start);
-  if (Number.isNaN(end.getTime())) {
-    end.setTime(start.getTime() + 2 * 60 * 60 * 1000);
+  if (!start || Number.isNaN(start.getTime())) {
+    start = new Date(serverInstant.getTime() + 24 * 60 * 60 * 1000);
   }
-  return { start: toLocalInput(start), end: toLocalInput(end) };
+
+  let end = defaultEnd ? new Date(defaultEnd) : null;
+  if (!end || Number.isNaN(end.getTime())) {
+    end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  }
+
+  return {
+    start: toLocalInput(start, timeZone),
+    end: toLocalInput(end, timeZone),
+  };
 }
 
 function Section({ title, hint, children }) {
@@ -93,9 +116,11 @@ function Section({ title, hint, children }) {
 export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
   const router = useRouter();
   const { webshop } = useContext(ThemeContext);
+  const timeZone = resolveStoreTimeZone(webshop?.store?.timezone_name).timeZone;
+  const serverNow = webshop?.server_now ?? null;
   const dates = useMemo(
-    () => defaultDates(defaultStart, defaultEnd),
-    [defaultStart, defaultEnd],
+    () => defaultDates(defaultStart, defaultEnd, timeZone, serverNow),
+    [defaultStart, defaultEnd, timeZone, serverNow],
   );
 
   const [formData, setFormData] = useState({
@@ -105,10 +130,10 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
     location: initialEvent?.location ?? "",
     eventUrl: initialEvent?.event_url ?? "",
     startsAt: initialEvent?.starts_at
-      ? toLocalInput(initialEvent.starts_at)
+      ? toLocalInput(initialEvent.starts_at, timeZone)
       : dates.start,
     endsAt: initialEvent?.ends_at
-      ? toLocalInput(initialEvent.ends_at)
+      ? toLocalInput(initialEvent.ends_at, timeZone)
       : dates.end,
     status: initialEvent?.status ?? "draft",
   });
@@ -171,14 +196,14 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
       toast.error("Indica la fecha y hora de inicio");
       return false;
     }
-    const start = new Date(formData.startsAt);
-    if (Number.isNaN(start.getTime())) {
+    const start = parseStoreWallDateTime(formData.startsAt, timeZone);
+    if (!start || Number.isNaN(start.getTime())) {
       toast.error("La fecha de inicio no es válida");
       return false;
     }
     if (formData.endsAt) {
-      const end = new Date(formData.endsAt);
-      if (Number.isNaN(end.getTime())) {
+      const end = parseStoreWallDateTime(formData.endsAt, timeZone);
+      if (!end || Number.isNaN(end.getTime())) {
         toast.error("La fecha de fin no es válida");
         return false;
       }
@@ -217,10 +242,10 @@ export function EventForm({ initialEvent = null, defaultStart, defaultEnd }) {
       form.append("description", formData.description ?? "");
       form.append("location", formData.location.trim());
       form.append("event_url", formData.eventUrl.trim());
-      form.append("starts_at", new Date(formData.startsAt).toISOString());
+      form.append("starts_at", parseStoreWallDateTime(formData.startsAt, timeZone).toISOString());
       form.append(
         "ends_at",
-        formData.endsAt ? new Date(formData.endsAt).toISOString() : "",
+        formData.endsAt ? parseStoreWallDateTime(formData.endsAt, timeZone).toISOString() : "",
       );
       form.append("status", formData.status);
       form.append("remove_image", String(removeCurrentImage));

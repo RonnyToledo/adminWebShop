@@ -271,12 +271,12 @@ function safeHref(href) {
     "/content/events",
     "/content/events/new",
     "/reviews",
-    "/notifications",
-    "/team",
-    "/billing/plans",
-    "/account/feedback",
-    "/help/guide",
-    "/help/rouai",
+    "/settings/notifications",
+    "/settings/team",
+    "/settings/billing/plans",
+    "/settings/account/feedback",
+    "/settings/help/guide",
+    "/settings/help/rouai",
     "/legal/privacy",
     "/legal/terms",
     "/settings",
@@ -288,8 +288,6 @@ function safeHref(href) {
     "/settings/theme",
     "/settings/social",
     "/settings/legal",
-    "/team",
-    "/notifications",
   ]);
   if (knownRoutes.has(path)) return href;
   return /^\/(catalog\/products|catalog\/categories)\/[^/]+$/.test(path) ||

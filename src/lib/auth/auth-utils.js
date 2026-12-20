@@ -54,6 +54,10 @@ export function isMissingSessionError(error) {
 }
 
 export function isInvalidSessionError(error) {
+  // Un fallo transitorio de refresh nunca debe limpiar cookies aunque venga
+  // envuelto en un status HTTP que normalmente se trataría como 401.
+  if (isTransientAuthError(error)) return false;
+
   const status = Number(error?.status);
   const code = String(error?.code ?? "").toLowerCase();
   const message = String(error?.message ?? "").toLowerCase();
@@ -79,8 +83,13 @@ export function isInvalidSessionError(error) {
 
 export function isTransientAuthError(error) {
   const status = Number(error?.status ?? error?.statusCode);
+  const code = String(error?.code ?? "").toLowerCase();
+  const name = String(error?.name ?? "").toLowerCase();
   const message = String(error?.message ?? "").toLowerCase();
   return (
+    code === "refresh_token_already_used" ||
+    name === "aborterror" ||
+    name.includes("lockacquiretimeout") ||
     status >= 500 ||
     status === 408 ||
     status === 429 ||

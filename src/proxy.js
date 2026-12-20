@@ -82,6 +82,9 @@ export async function proxy(request) {
         responseHeaders.forEach((value, name) => {
           response.headers.set(name, value);
         });
+        if (cookiesToSet.length > 0) {
+          response.headers.set("Cache-Control", "private, no-store");
+        }
       },
     },
   });

@@ -245,12 +245,25 @@ export function usePlan({ productCount } = {}) {
       max_productos,
     };
 
-    // Calcular días restantes
-    const diasRestantes = plan_vence
-      ? Math.max(0, Math.ceil((new Date(plan_vence) - Date.now()) / 86_400_000))
-      : null;
+    // La hora del dispositivo puede estar desfasada. El shell aporta un
+    // instante UTC del servidor; conservamos su offset para cálculos relativos.
+    const serverNowMs = Date.parse(webshop?.server_now ?? "");
+    const serverOffsetMs = Number.isFinite(serverNowMs)
+      ? serverNowMs - Date.now()
+      : 0;
+    const nowMs = Date.now() + serverOffsetMs;
+    const expiresAtMs = plan_vence ? new Date(plan_vence).getTime() : null;
 
-    const vencido = plan_vence ? new Date(plan_vence) < new Date() : false;
+    // Calcular días restantes usando la referencia temporal del servidor.
+    const diasRestantes =
+      expiresAtMs != null && Number.isFinite(expiresAtMs)
+        ? Math.max(0, Math.ceil((expiresAtMs - nowMs) / 86_400_000))
+        : null;
+
+    const vencido =
+      expiresAtMs != null && Number.isFinite(expiresAtMs)
+        ? expiresAtMs < nowMs
+        : false;
 
     // Cuántos productos tiene actualmente
     const productosActuales =
@@ -299,6 +312,7 @@ export function usePlan({ productCount } = {}) {
     webshop?.products?.length,
     webshop?.store,
     webshop?.subscription?.billing_period,
+    webshop?.server_now,
     productCount,
     plan,
     storedPlan,

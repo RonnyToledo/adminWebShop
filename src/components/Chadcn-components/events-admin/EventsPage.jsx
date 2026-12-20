@@ -32,35 +32,33 @@ import {
   AlertDialogDescription,
 } from "@/components/ui/alert-dialog";
 import { useRouter } from "next/navigation";
+import { getStoreDateKey, resolveStoreTimeZone } from "@/lib/time";
 
 const logoAdmin = "/icon-192x192.svg";
 
-// Zona fija: el componente se renderiza en servidor con initialData y evita
-// errores de hidratación por diferencias de zona horaria.
-const TIME_ZONE = "America/Havana";
-
-const DATE_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  day: "2-digit",
-  month: "short",
-  year: "numeric",
-  timeZone: TIME_ZONE,
-});
-
-const TIME_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: TIME_ZONE,
-});
-
-const MONTH_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  month: "short",
-  timeZone: TIME_ZONE,
-});
-
-const DAY_FORMAT = new Intl.DateTimeFormat("es-ES", {
-  day: "numeric",
-  timeZone: TIME_ZONE,
-});
+function createEventFormatters(timeZone) {
+  return {
+    date: new Intl.DateTimeFormat("es-ES", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone,
+    }),
+    time: new Intl.DateTimeFormat("es-ES", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+    }),
+    month: new Intl.DateTimeFormat("es-ES", {
+      month: "short",
+      timeZone,
+    }),
+    day: new Intl.DateTimeFormat("es-ES", {
+      day: "numeric",
+      timeZone,
+    }),
+  };
+}
 
 const FILTERS = [
   { id: "all", label: "Todos" },
@@ -121,19 +119,20 @@ function getEventState(event, now = Date.now()) {
   };
 }
 
-function formatEventDate(event) {
+function formatEventDate(event, timeZone) {
   const start = new Date(event.starts_at);
   if (Number.isNaN(start.getTime())) return "Fecha pendiente";
-  const startLabel = `${DATE_FORMAT.format(start)} · ${TIME_FORMAT.format(start)}`;
+  const formatters = createEventFormatters(timeZone);
+  const startLabel = `${formatters.date.format(start)} · ${formatters.time.format(start)}`;
   if (!event.ends_at) return startLabel;
 
   const end = new Date(event.ends_at);
   if (Number.isNaN(end.getTime())) return startLabel;
 
-  const sameDay = start.toDateString() === end.toDateString();
+  const sameDay = getStoreDateKey(start, timeZone) === getStoreDateKey(end, timeZone);
   return sameDay
-    ? `${startLabel} – ${TIME_FORMAT.format(end)}`
-    : `${startLabel} – ${DATE_FORMAT.format(end)} · ${TIME_FORMAT.format(end)}`;
+    ? `${startLabel} – ${formatters.time.format(end)}`
+    : `${startLabel} – ${formatters.date.format(end)} · ${formatters.time.format(end)}`;
 }
 
 // Determinar si mostrar el botón "Nuevo evento" según el plan
@@ -148,11 +147,28 @@ export default function EventsPage({ initialData }) {
   const { webshop } = useContext(ThemeContext);
   const router = useRouter();
   const store = initialData?.store ?? webshop?.store ?? {};
+  const timeZone = resolveStoreTimeZone(store?.timezone_name).timeZone;
+  const formatters = useMemo(() => createEventFormatters(timeZone), [timeZone]);
   const [events, setEvents] = useState(initialData?.store?.events ?? []);
   const [filter, setFilter] = useState("all");
   const [deletingId, setDeletingId] = useState(null);
   const [pendingEvent, setPendingEvent] = useState(null);
-  const [now] = useState(() => Date.now());
+  const serverNowMs = Date.parse(
+    initialData?.server_now ?? webshop?.server_now ?? "",
+  );
+  const serverOffsetMs = useMemo(
+    () => (Number.isFinite(serverNowMs) ? serverNowMs - Date.now() : 0),
+    [serverNowMs],
+  );
+  const [now, setNow] = useState(() => Date.now() + serverOffsetMs);
+
+  useEffect(() => {
+    const timer = setInterval(
+      () => setNow(Date.now() + serverOffsetMs),
+      30_000,
+    );
+    return () => clearInterval(timer);
+  }, [serverOffsetMs]);
   const [planAllowsEvents, setPlanAllowsEvents] = useState(null);
 
   // Cargar validación de plan al montar el componente
@@ -352,10 +368,10 @@ export default function EventsPage({ initialData }) {
                 {validStart && (
                   <div className="absolute right-3 top-3 flex w-11 flex-col items-center rounded-lg border border-border bg-background/90 py-1 backdrop-blur">
                     <span className="text-[9px] font-medium uppercase tracking-wider text-primary">
-                      {MONTH_FORMAT.format(start).replace(".", "")}
+                      {formatters.month.format(start).replace(".", "")}
                     </span>
                     <span className="text-base font-medium leading-none text-foreground">
-                      {DAY_FORMAT.format(start)}
+                      {formatters.day.format(start)}
                     </span>
                   </div>
                 )}
@@ -369,7 +385,7 @@ export default function EventsPage({ initialData }) {
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <CalendarDays size={12} className="shrink-0" />
                     <span className="line-clamp-1">
-                      {formatEventDate(event)}
+                      {formatEventDate(event, timeZone)}
                     </span>
                   </p>
                   {event.location && (
