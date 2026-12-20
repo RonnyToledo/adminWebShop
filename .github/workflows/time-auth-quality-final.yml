@@ -34,6 +34,10 @@ jobs:
           src/hooks/usePlan.js
           src/hooks/useSessionSync.js
           src/lib/auth/auth-utils.js
+          src/lib/auth/normalize-auth-response.js
+          src/lib/auth/server-refresh-fetch.js
+          src/lib/supabase-server.js
+          src/proxy.js
           src/lib/supabase.js
           src/lib/supabaseApi.js
           src/lib/time/index.js
