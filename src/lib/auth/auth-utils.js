@@ -54,6 +54,10 @@ export function isMissingSessionError(error) {
 }
 
 export function isInvalidSessionError(error) {
+  // Un fallo transitorio de refresh nunca debe limpiar cookies aunque venga
+  // envuelto en un status HTTP que normalmente se trataría como 401.
+  if (isTransientAuthError(error)) return false;
+
   const status = Number(error?.status);
   const code = String(error?.code ?? "").toLowerCase();
   const message = String(error?.message ?? "").toLowerCase();
