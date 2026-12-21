@@ -27,7 +27,8 @@ const FEATURE_LABELS = {
   marketing: "Marketing y descuentos",
   transactional_email: "Correo a clientes",
   stocks: "Control de stock",
-  inventory: "Auditoría de inventario",
+  inventory: "Inventario real",
+  inventory_audit: "Auditoría de inventario",
   domicilio: "Envíos a domicilio",
   soporte_prioritario: "Soporte prioritario",
   productos: "Límite de productos alcanzado",
@@ -42,6 +43,7 @@ const FEATURE_PLAN_MINIMO = {
   domicilio: "pro",
   stocks: "pro",
   inventory: "pro",
+  inventory_audit: "business",
   soporte_prioritario: "pro",
   analitycs: "pro",
   theme: "growth",
@@ -60,8 +62,16 @@ function minimumPlanForProducts(requiredProducts) {
 }
 
 export default function PlanGuard({ feature, requirePro = false, children }) {
-  const { plan, config, puedeAgregarProducto, productosActuales, vencido } =
+  const { plan, config, puedeAgregarProducto, productosActuales, vencido, planFeaturesLoading } =
     usePlan();
+
+  if (planFeaturesLoading) {
+    return (
+      <div role="status" aria-live="polite" className="my-4 flex min-h-24 items-center justify-center rounded-xl border border-border bg-muted/20 text-sm text-muted-foreground">
+        Comprobando las funciones incluidas en tu plan…
+      </div>
+    );
+  }
   // Plan vencido — bloquear todo
   if (vencido) {
     return (
@@ -101,7 +111,7 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
   }
 
   // requirePro explícito
-  if (requirePro && plan !== "pro") {
+  if (requirePro && plan !== "pro" && plan !== "business") {
     return (
       <FeatureLocked
         titulo="Función exclusiva Pro"
