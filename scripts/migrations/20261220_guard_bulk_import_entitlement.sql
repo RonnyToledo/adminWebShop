@@ -41,8 +41,8 @@ begin
 end;
 $function$;
 
-revoke all on function public.import_catalog_products(uuid, jsonb)
-  from public, anon, authenticated;
+-- Keep the legacy RPC permission during the rolling deployment. Revoke it
+-- only after the API has been deployed to call this guarded wrapper.
 
 revoke all on function public.import_catalog_products_guarded(uuid, jsonb)
   from public, anon;
