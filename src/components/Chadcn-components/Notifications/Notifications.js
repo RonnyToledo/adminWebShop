@@ -134,7 +134,8 @@ export default function NotificationsPage({ userId, initialNotifications = [], i
           .from("notifications")
           .select("*")
           .eq("user_id", userId)
-          .order("created_at", { ascending: false });
+          .order("created_at", { ascending: false })
+          .abortSignal(AbortSignal.timeout(8000));
 
         if (error) throw error;
         if (!active) return;
@@ -311,7 +312,7 @@ export default function NotificationsPage({ userId, initialNotifications = [], i
         ))}
       </div>
 
-      {loadError ? (
+      {loadError && !loading ? (
         <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           No se pudieron cargar las notificaciones. {loadError}
         </p>
