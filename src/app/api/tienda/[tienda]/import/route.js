@@ -81,8 +81,25 @@ export async function POST(request) {
       );
     }
 
+    const { data: importEnabled, error: featureError } = await supabase.rpc(
+      "store_has_feature",
+      { p_store_id: storeId, p_feature_key: "bulk_product_import" },
+    );
+    if (featureError) {
+      return NextResponse.json(
+        { message: "No se pudo verificar el plan para la importación." },
+        { status: 503 },
+      );
+    }
+    if (importEnabled !== true) {
+      return NextResponse.json(
+        { message: "La importación masiva requiere un plan Growth o superior." },
+        { status: 403 },
+      );
+    }
+
     if (preflight === true) {
-      const { error } = await supabase.rpc("import_catalog_products", {
+      const { error } = await supabase.rpc("import_catalog_products_guarded", {
         _store_id: storeId,
         _products: [],
       });
@@ -112,7 +129,7 @@ export async function POST(request) {
 
     for (let offset = 0; offset < products.length; offset += RPC_BATCH_SIZE) {
       const batch = products.slice(offset, offset + RPC_BATCH_SIZE);
-      const { data, error } = await supabase.rpc("import_catalog_products", {
+      const { data, error } = await supabase.rpc("import_catalog_products_guarded", {
         _store_id: storeId,
         _products: batch,
       });
