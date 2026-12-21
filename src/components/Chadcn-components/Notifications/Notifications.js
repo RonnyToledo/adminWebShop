@@ -115,17 +115,56 @@ function NotificationItem({ notif, onMarkRead }) {
 // ─── Página principal ─────────────────────────────────────────────────────────
 export default function NotificationsPage({ userId, initialNotifications = [], initialError = "" }) {
   const [notifications, setNotifications] = useState(() => initialNotifications);
-  const [loading] = useState(false);
-  const [loadError] = useState(initialError);
+  const [loading, setLoading] = useState(Boolean(initialError));
+  const [loadError, setLoadError] = useState(initialError);
+  const [realtimeStatus, setRealtimeStatus] = useState("connecting");
   const [marking, setMarking] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
-  // Los datos iniciales llegan desde page.js. El cliente solo mantiene
-  // la suscripción realtime para reflejar cambios posteriores.
-  useEffect(() => {
-    if (!userId) return;
 
+  // La carga inicial procede del servidor. Si falla, se intenta recuperar
+  // desde el cliente sin convertir Realtime en un requisito para renderizar.
+  useEffect(() => {
+    if (!userId || !initialError) return;
+    let active = true;
+
+    async function retryInitialLoad() {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from("notifications")
+          .select("*")
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false });
+
+        if (error) throw error;
+        if (!active) return;
+        setNotifications((data ?? []).map(mapNotification));
+        setLoadError("");
+      } catch (error) {
+        if (!active) return;
+        setLoadError(error?.message ?? "No se pudieron cargar las notificaciones.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    retryInitialLoad();
+    return () => {
+      active = false;
+    };
+  }, [userId, initialError]);
+
+  // Realtime solo sincroniza cambios posteriores. Sus errores no bloquean
+  // la página ni invalidan los datos iniciales ya entregados por el servidor.
+  useEffect(() => {
+    if (!userId) {
+      setRealtimeStatus("closed");
+      return;
+    }
+
+    let active = true;
     const channel = supabase
-      .channel("notifications-realtime")
+      .channel(`notifications-realtime-${userId}`)
       .on(
         "postgres_changes",
         {
@@ -135,25 +174,37 @@ export default function NotificationsPage({ userId, initialNotifications = [], i
           filter: `user_id=eq.${userId}`,
         },
         (payload) => {
+          if (!active) return;
           if (payload.eventType === "INSERT") {
-            setNotifications((prev) => [mapNotification(payload.new), ...prev]);
+            setNotifications((prev) => {
+              if (prev.some((item) => String(item.id) === String(payload.new.id))) return prev;
+              return [mapNotification(payload.new), ...prev];
+            });
           }
           if (payload.eventType === "UPDATE") {
             setNotifications((prev) =>
-              prev.map((n) => (n.id === payload.new.id ? mapNotification(payload.new) : n)),
+              prev.map((n) => (String(n.id) === String(payload.new.id) ? mapNotification(payload.new) : n)),
             );
           }
           if (payload.eventType === "DELETE") {
             setNotifications((prev) =>
-              prev.filter((n) => n.id !== payload.old.id),
+              prev.filter((n) => String(n.id) !== String(payload.old.id)),
             );
           }
         },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") setRealtimeStatus("connected");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setRealtimeStatus("error");
+        else if (status === "CLOSED") setRealtimeStatus("closed");
+        else setRealtimeStatus("connecting");
+      });
 
     return () => {
-      supabase.removeChannel(channel);
+      active = false;
+      setRealtimeStatus("closed");
+      void supabase.removeChannel(channel);
     };
   }, [userId]);
 
@@ -262,7 +313,12 @@ export default function NotificationsPage({ userId, initialNotifications = [], i
 
       {loadError ? (
         <p role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          No se pudieron cargar las notificaciones. Actualiza la página para volver a intentarlo.
+          No se pudieron cargar las notificaciones. {loadError}
+        </p>
+      ) : null}
+      {realtimeStatus === "error" || realtimeStatus === "closed" ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          Las notificaciones ya cargadas siguen disponibles; la actualización en tiempo real está temporalmente desconectada.
         </p>
       ) : null}
 
