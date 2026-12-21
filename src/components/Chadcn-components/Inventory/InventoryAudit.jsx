@@ -138,7 +138,7 @@ export default function InventoryAudit({ initialData, initialError = "" }) {
   }
 
   return (
-    <PlanGuard feature="inventory">
+    <PlanGuard feature="inventory_audit">
       <div className="mx-auto max-w-6xl space-y-6 pb-12">
         <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
