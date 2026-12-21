@@ -73,6 +73,12 @@ function PlanCard({
       planMinimo: "pro",
     },
     {
+      key: "inventory_audit",
+      label: "Auditoría física de inventario",
+      active: config.inventory_audit,
+      planMinimo: "business",
+    },
+    {
       key: "domicilio",
       label: "Envíos a domicilio",
       active: config.domicilio,
