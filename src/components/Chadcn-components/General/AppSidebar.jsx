@@ -37,6 +37,7 @@ import {
 import { NAVIGATION_GROUPS as navLinks } from "@/config/navigation/routes";
 import { cn } from "@/lib/utils";
 import { can } from "@/lib/permissions";
+import { usePlan } from "@/hooks/usePlan";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   Sidebar,
@@ -90,7 +91,8 @@ const HEADER_MENU_HREFS = new Set(["/settings/notifications"]);
 export default function AppSidebar({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
   const pathname = usePathname();
-  const storeRole = webshop?.store_role ?? "owner";
+  const storeRole = webshop?.store_role ?? null;
+  const { config: planConfig, planFeaturesLoading } = usePlan();
   // La moderación comercial es exclusiva del propietario titular de la tienda
   // (stores.editor_id). El rol de membresía por sí solo no la habilita.
   const canModerateReviews = webshop?.is_store_owner === true;
@@ -112,12 +114,13 @@ export default function AppSidebar({ ThemeContext }) {
             !HEADER_MENU_HREFS.has(pathOf(item.href)) &&
             (item.requiredAction === "moderate_reviews"
               ? canModerateReviews
-              : !item.requiredAction || can(storeRole, item.requiredAction)),
+              : !item.requiredAction || can(storeRole, item.requiredAction)) &&
+            (!item.feature || (!planFeaturesLoading && planConfig[item.feature] === true)),
         );
         return links.length ? { ...section, links } : null;
       })
       .filter(Boolean);
-  }, [canModerateReviews, storeRole]);
+  }, [canModerateReviews, storeRole, planConfig, planFeaturesLoading]);
 
   // Solo el enlace más específico queda activo (p. ej. /blog/new no enciende /blog)
   const activeHref = useMemo(() => {
