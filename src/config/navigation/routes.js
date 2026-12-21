@@ -117,6 +117,7 @@ export const NAVIGATION_GROUPS = [
         href: "/marketing/discounts",
         icon: "AttachMoneyRoundedIcon",
         requiredAction: "write",
+        feature: "promotions",
       },
     ],
   },
@@ -130,12 +131,14 @@ export const NAVIGATION_GROUPS = [
         href: "/content/blog",
         icon: "BookIcon",
         requiredAction: "write",
+        feature: "blog",
       },
       {
         label: "Eventos",
         href: "/content/events",
         icon: "CalendarDays",
         requiredAction: "write",
+        feature: "events",
       },
 
       {
@@ -551,6 +554,12 @@ export function getRouteMetadata(pathname) {
   );
 }
 
+const ROUTE_ACCESS = [
+  // Los permisos de páginas no dependen de que exista un enlace visible en el menú.
+  { href: "/inventory/audits", requiredAction: "write", requiresStore: true },
+  { href: "/marketing/premium-customers", requiredAction: "read", requiresStore: true },
+];
+
 const NAVIGATION_ROUTE_ITEMS = NAVIGATION_GROUPS.flatMap((section) =>
   section.links.map((item) => ({
     ...item,
@@ -569,20 +578,26 @@ export function getRouteDefinition(pathname) {
   const navigationRoute = [...NAVIGATION_ROUTE_ITEMS]
     .sort((first, second) => second.href.length - first.href.length)
     .find((item) => matchesNavigationPath(pathname, item.href));
+  const accessRoute = [...ROUTE_ACCESS]
+    .sort((first, second) => second.href.length - first.href.length)
+    .find((item) => matchesNavigationPath(pathname, item.href));
 
   const group =
     navigationRoute?.group ??
     (pathname.startsWith("/legal/") ? "Legal" : "Administración");
-  const requiredAction = navigationRoute
-    ? Object.prototype.hasOwnProperty.call(navigationRoute, "requiredAction")
-      ? navigationRoute.requiredAction
-      : navigationRoute.groupRequiredAction
-    : null;
+  const requiredAction = accessRoute
+    ? accessRoute.requiredAction
+    : navigationRoute
+      ? Object.prototype.hasOwnProperty.call(navigationRoute, "requiredAction")
+        ? navigationRoute.requiredAction
+        : navigationRoute.groupRequiredAction
+      : null;
 
   return {
     ...metadata,
     group,
     requiredAction,
-    requiresStore: navigationRoute?.requiresStore !== false,
+    requiresStore:
+      accessRoute?.requiresStore !== false && navigationRoute?.requiresStore !== false,
   };
 }
