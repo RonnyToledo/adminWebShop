@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import { NAVIGATION_GROUPS as navLinks } from "@/config/navigation/routes";
 import { can } from "@/lib/permissions";
+import { usePlan } from "@/hooks/usePlan";
 import {
   Popover,
   PopoverContent,
@@ -96,6 +97,7 @@ const NEW_OPTIONS = [
     short: "Post",
     href: "/content/blog/new",
     icon: Newspaper,
+    feature: "blog",
   },
 ];
 
@@ -118,9 +120,15 @@ export default function MobileNav({ ThemeContext }) {
   const { webshop } = useContext(ThemeContext);
   const pathname = usePathname();
   const router = useRouter();
-  const storeRole = webshop?.store_role ?? "owner";
+  const storeRole = webshop?.store_role ?? null;
+  const { config: planConfig, planFeaturesLoading } = usePlan();
   const canModerateReviews = webshop?.is_store_owner === true;
   const canWrite = can(storeRole, "write");
+  const availableNewOptions = useMemo(
+    () => NEW_OPTIONS.filter((option) => !option.feature || (!planFeaturesLoading && planConfig[option.feature] === true)),
+    [planConfig, planFeaturesLoading],
+  );
+  const canWriteBlog = canWrite && !planFeaturesLoading && planConfig.blog === true;
   const isMobile = useIsMobile();
   const [fanOpen, setFanOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(false);
@@ -197,10 +205,11 @@ export default function MobileNav({ ThemeContext }) {
             !HEADER_MENU_HREFS.has(item.href.split("?")[0]) &&
             (item.requiredAction === "moderate_reviews"
               ? canModerateReviews
-              : !item.requiredAction || can(storeRole, item.requiredAction)),
+              : !item.requiredAction || can(storeRole, item.requiredAction)) &&
+            (!item.feature || (!planFeaturesLoading && planConfig[item.feature] === true)),
         );
       }),
-    [canModerateReviews, storeRole],
+    [canModerateReviews, storeRole, planConfig, planFeaturesLoading],
   );
 
   // Opción "Nuevo" que corresponde a la sección actual (se resalta en el abanico)
@@ -284,13 +293,13 @@ export default function MobileNav({ ThemeContext }) {
           />
 
           <div ref={fanRef} role="menu" aria-label="Crear contenido nuevo">
-            {NEW_OPTIONS.map((option, index) => {
+            {availableNewOptions.map((option, index) => {
               const Icon = option.icon;
               const { x, y } = FAN_OFFSETS[index];
               const highlighted = newContext === option.key;
               const delay = fanOpen
                 ? index * 55
-                : (NEW_OPTIONS.length - 1 - index) * 30;
+                : (availableNewOptions.length - 1 - index) * 30;
 
               return (
                 <button
@@ -399,7 +408,7 @@ export default function MobileNav({ ThemeContext }) {
             </li>
           )}
 
-          {canWrite && (
+          {canWriteBlog && (
             <li className="flex-1">
               <NavItem
                 href="/content/blog"

@@ -584,7 +584,8 @@ export async function fetchNotificationsData(userId) {
     .from("notifications")
     .select("*")
     .eq("user_id", userId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .abortSignal(AbortSignal.timeout(8000));
 
   if (error) return { data: null, error };
   return { data: (data ?? []).map(mapNotification), error: null };

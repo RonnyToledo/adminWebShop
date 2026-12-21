@@ -73,6 +73,48 @@ function PlanCard({
       planMinimo: "pro",
     },
     {
+      key: "inventory_audit",
+      label: "Auditoría física de inventario",
+      active: config.inventory_audit,
+      planMinimo: "business",
+    },
+    {
+      key: "stock_alerts",
+      label: "Alertas de stock por correo",
+      active: config.stock_alerts,
+      planMinimo: "pro",
+    },
+    {
+      key: "product_comparison",
+      label: "Comparación de productos",
+      active: config.product_comparison,
+      planMinimo: "growth",
+    },
+    {
+      key: "discount_codes",
+      label: "Códigos de descuento",
+      active: config.discount_codes,
+      planMinimo: "growth",
+    },
+    {
+      key: "blog",
+      label: "Blog",
+      active: config.blog,
+      planMinimo: "growth",
+    },
+    {
+      key: "events",
+      label: "Eventos",
+      active: config.events,
+      planMinimo: "growth",
+    },
+    {
+      key: "marketing_subscriptions",
+      label: "Suscripción por correo",
+      active: config.marketing_subscriptions,
+      planMinimo: "business",
+    },
+    {
       key: "domicilio",
       label: "Envíos a domicilio",
       active: config.domicilio,

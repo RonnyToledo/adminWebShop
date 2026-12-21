@@ -33,6 +33,15 @@ function errorResponse(error, fallbackStatus = 500) {
   );
 }
 
+async function assertStoreFeature(supabase, storeId) {
+  const { data, error } = await supabase.rpc("store_has_feature", {
+    p_store_id: storeId,
+    p_feature_key: "events",
+  });
+  if (error) throw routeError("No se pudo verificar el plan de la tienda.", 503);
+  if (data !== true) throw routeError("Los eventos no están incluidos en el plan activo.", 403);
+}
+
 async function assertStoreAccess(supabase, userId, storeId) {
   if (!storeId) throw routeError("La tienda es obligatoria.");
 
@@ -46,7 +55,10 @@ async function assertStoreAccess(supabase, userId, storeId) {
 
   if (memberError) throw memberError;
   if (membership) {
-    if (can(membership.store_role, "write")) return;
+    if (can(membership.store_role, "write")) {
+      await assertStoreFeature(supabase, storeId);
+      return;
+    }
     throw routeError("Tu rol no tiene permiso para administrar los eventos.", 403);
   }
 
@@ -61,6 +73,7 @@ async function assertStoreAccess(supabase, userId, storeId) {
   if (!legacyStore) {
     throw routeError("No tienes acceso a esta tienda.", 403);
   }
+  await assertStoreFeature(supabase, storeId);
 }
 
 function readDate(value, label, required = false) {
@@ -147,6 +160,7 @@ export async function OPTIONS() {
 }
 
 export async function POST(req) {
+  let uploadedImage = null;
   try {
     const { supabase, user } = await requireRouteUser();
     const formData = await req.formData();
@@ -160,6 +174,7 @@ export async function POST(req) {
     if (img) {
       const uploadedRes = await UploadNewImage(img);
       coverImage = uploadedRes?.secure_url ?? uploadedRes;
+      uploadedImage = uploadedRes?.secure_url ?? null;
     }
 
     const { data, error } = await supabase
@@ -173,6 +188,7 @@ export async function POST(req) {
         await DestroyImage(uploadedImage).catch((cleanupError) =>
           console.error("Error limpiando portada del evento:", cleanupError)
         );
+        uploadedImage = null;
       }
       throw error;
     }
@@ -190,6 +206,7 @@ export async function POST(req) {
 }
 
 export async function PATCH(req) {
+  let uploadedImage = null;
   try {
     const { supabase, user } = await requireRouteUser();
     const formData = await req.formData();
@@ -214,6 +231,7 @@ export async function PATCH(req) {
     if (img) {
       const uploadedRes = await UploadNewImage(img);
       coverImage = uploadedRes?.secure_url ?? uploadedRes;
+      uploadedImage = uploadedRes?.secure_url ?? null;
     } else if (formData.get("remove_image") === "true") {
       coverImage = null;
     }

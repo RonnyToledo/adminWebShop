@@ -34,6 +34,15 @@ function errorResponse(error, fallbackStatus = 500) {
   );
 }
 
+async function assertStoreFeature(supabase, storeId, featureKey) {
+  const { data, error } = await supabase.rpc("store_has_feature", {
+    p_store_id: storeId,
+    p_feature_key: featureKey,
+  });
+  if (error) throw routeError("No se pudo verificar el plan de la tienda.", 503);
+  if (data !== true) throw routeError("Esta función no está incluida en el plan activo.", 403);
+}
+
 async function assertStoreAccess(supabase, userId, storeId) {
   if (!storeId) throw routeError("La tienda es obligatoria.");
 
@@ -47,7 +56,10 @@ async function assertStoreAccess(supabase, userId, storeId) {
 
   if (memberError) throw memberError;
   if (membership) {
-    if (can(membership.store_role, "write")) return;
+    if (can(membership.store_role, "write")) {
+      await assertStoreFeature(supabase, storeId, "blog");
+      return;
+    }
     throw routeError("Tu rol no tiene permiso para administrar el blog.", 403);
   }
 
@@ -62,6 +74,7 @@ async function assertStoreAccess(supabase, userId, storeId) {
   if (!legacyStore) {
     throw routeError("No tienes acceso a esta tienda.", 403);
   }
+  await assertStoreFeature(supabase, storeId, "blog");
 }
 
 async function resolveBlogReference(supabase, storeId, reference, label) {

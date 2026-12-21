@@ -27,7 +27,14 @@ const FEATURE_LABELS = {
   marketing: "Marketing y descuentos",
   transactional_email: "Correo a clientes",
   stocks: "Control de stock",
-  inventory: "Auditoría de inventario",
+  inventory: "Inventario real",
+  inventory_audit: "Auditoría de inventario",
+  blog: "Blog",
+  events: "Eventos",
+  stock_alerts: "Alertas de stock por correo",
+  product_comparison: "Comparación de productos",
+  discount_codes: "Códigos de descuento",
+  marketing_subscriptions: "Suscripción por correo",
   domicilio: "Envíos a domicilio",
   soporte_prioritario: "Soporte prioritario",
   productos: "Límite de productos alcanzado",
@@ -42,6 +49,13 @@ const FEATURE_PLAN_MINIMO = {
   domicilio: "pro",
   stocks: "pro",
   inventory: "pro",
+  inventory_audit: "business",
+  blog: "growth",
+  events: "growth",
+  stock_alerts: "pro",
+  product_comparison: "growth",
+  discount_codes: "growth",
+  marketing_subscriptions: "business",
   soporte_prioritario: "pro",
   analitycs: "pro",
   theme: "growth",
@@ -60,8 +74,16 @@ function minimumPlanForProducts(requiredProducts) {
 }
 
 export default function PlanGuard({ feature, requirePro = false, children }) {
-  const { plan, config, puedeAgregarProducto, productosActuales, vencido } =
+  const { plan, config, puedeAgregarProducto, productosActuales, vencido, planFeaturesLoading } =
     usePlan();
+
+  if (planFeaturesLoading) {
+    return (
+      <div role="status" aria-live="polite" className="my-4 flex min-h-24 items-center justify-center rounded-xl border border-border bg-muted/20 text-sm text-muted-foreground">
+        Comprobando las funciones incluidas en tu plan…
+      </div>
+    );
+  }
   // Plan vencido — bloquear todo
   if (vencido) {
     return (
@@ -101,11 +123,11 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
   }
 
   // requirePro explícito
-  if (requirePro && plan !== "pro") {
+  if (requirePro && plan !== "pro" && plan !== "business") {
     return (
       <FeatureLocked
-        titulo="Función exclusiva Pro"
-        descripcion="Esta función está disponible únicamente en el plan Pro."
+        titulo="Función exclusiva Pro o Business"
+        descripcion="Esta función está disponible en los planes Pro y Business."
         planMinimo="pro"
       />
     );

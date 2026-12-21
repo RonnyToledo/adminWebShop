@@ -6,9 +6,18 @@ export const metadata = { title: "Notificaciones | RouAdmin", robots: { index: f
 
 export default async function Page() {
   const user = await getServerUser();
-  const result = user?.userId
-    ? await fetchNotificationsData(user.userId)
-    : { data: [], error: null };
+  let result = { data: [], error: null };
+
+  if (user?.userId) {
+    try {
+      result = await fetchNotificationsData(user.userId);
+    } catch (error) {
+      result = {
+        data: [],
+        error: error instanceof Error ? error : new Error("No se pudieron cargar las notificaciones."),
+      };
+    }
+  }
 
   return (
     <NotificationsPage
