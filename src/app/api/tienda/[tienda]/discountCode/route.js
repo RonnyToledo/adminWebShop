@@ -12,6 +12,21 @@ async function activeStoreForUser(supabase, userId) {
   return access.context?.store_id ?? null;
 }
 
+async function assertDiscountFeature(supabase, storeId) {
+  const { data, error } = await supabase.rpc("store_has_feature", {
+    p_store_id: storeId,
+    p_feature_key: "discount_codes",
+  });
+  if (error) {
+    console.error("[discount-codes] Could not verify plan feature:", error);
+    return NextResponse.json({ message: "No se pudo verificar el plan de la tienda." }, { status: 503 });
+  }
+  if (data !== true) {
+    return NextResponse.json({ message: "Los códigos de descuento no están incluidos en el plan activo." }, { status: 403 });
+  }
+  return null;
+}
+
 export async function GET(request) {
   let supabase;
   let user;
@@ -31,6 +46,8 @@ export async function GET(request) {
   if (!access.granted) {
     return NextResponse.json({ message: access.message }, { status: access.status });
   }
+  const featureResponse = await assertDiscountFeature(supabase, storeId);
+  if (featureResponse) return featureResponse;
 
   const { data, error } = await supabase
     .from("discount_codes")
@@ -66,6 +83,8 @@ export async function POST(request) {
   if (!access.granted) {
     return NextResponse.json({ message: access.message }, { status: access.status });
   }
+  const featureResponse = await assertDiscountFeature(supabase, storeId);
+  if (featureResponse) return featureResponse;
 
   const { data: codeDiscount, error1 } = await supabase
     .from("discount_codes")
@@ -137,6 +156,8 @@ export async function DELETE(request) {
   if (!access.granted) {
     return NextResponse.json({ message: access.message }, { status: access.status });
   }
+  const featureResponse = await assertDiscountFeature(supabase, codeRow.store_id);
+  if (featureResponse) return featureResponse;
 
   const { error } = await supabase.from("discount_codes").delete().eq("id", id);
   if (error) {
