@@ -188,6 +188,7 @@ export async function POST(req) {
         await DestroyImage(uploadedImage).catch((cleanupError) =>
           console.error("Error limpiando portada del evento:", cleanupError)
         );
+        uploadedImage = null;
       }
       throw error;
     }
