@@ -126,8 +126,8 @@ export default function PlanGuard({ feature, requirePro = false, children }) {
   if (requirePro && plan !== "pro" && plan !== "business") {
     return (
       <FeatureLocked
-        titulo="Función exclusiva Pro"
-        descripcion="Esta función está disponible únicamente en el plan Pro."
+        titulo="Función exclusiva Pro o Business"
+        descripcion="Esta función está disponible en los planes Pro y Business."
         planMinimo="pro"
       />
     );
