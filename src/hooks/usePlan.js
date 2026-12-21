@@ -106,6 +106,7 @@ const PLAN_FEATURE_KEYS = {
   inventory: "inventory",
   inventory_audit: "inventory_audit",
   stock_alerts: "stock_alerts",
+  product_comparison: "product_comparison",
   domicilio: "delivery",
   delivery: "delivery",
   soporte_prioritario: "priority_support",
