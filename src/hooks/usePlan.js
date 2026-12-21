@@ -102,6 +102,7 @@ const PLAN_FEATURE_KEYS = {
   theme_advanced: "theme_advanced",
   stocks: "inventory",
   inventory: "inventory",
+  inventory_audit: "inventory_audit",
   stock_alerts: "stock_alerts",
   domicilio: "delivery",
   delivery: "delivery",
