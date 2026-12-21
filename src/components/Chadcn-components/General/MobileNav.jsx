@@ -408,7 +408,7 @@ export default function MobileNav({ ThemeContext }) {
             </li>
           )}
 
-          {canWrite && (
+          {canWriteBlog && (
             <li className="flex-1">
               <NavItem
                 href="/content/blog"
