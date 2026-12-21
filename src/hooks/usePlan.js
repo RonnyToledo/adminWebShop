@@ -94,6 +94,8 @@ const PLAN_FEATURE_KEYS = {
   promotions: "promotions",
   transactional_email: "transactional_email",
   marketing_subscriptions: "marketing_subscriptions",
+  blog: "blog",
+  events: "events",
   analitycs: "analytics_advanced",
   analytics_basic: "analytics_basic",
   analytics_advanced: "analytics_advanced",
