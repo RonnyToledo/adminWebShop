@@ -97,6 +97,7 @@ const NEW_OPTIONS = [
     short: "Post",
     href: "/content/blog/new",
     icon: Newspaper,
+    feature: "blog",
   },
 ];
 
@@ -204,7 +205,8 @@ export default function MobileNav({ ThemeContext }) {
             !HEADER_MENU_HREFS.has(item.href.split("?")[0]) &&
             (item.requiredAction === "moderate_reviews"
               ? canModerateReviews
-              : !item.requiredAction || can(storeRole, item.requiredAction)),
+              : !item.requiredAction || can(storeRole, item.requiredAction)) &&
+            (!item.feature || (!planFeaturesLoading && planConfig[item.feature] === true)),
         );
       }),
     [canModerateReviews, storeRole, planConfig, planFeaturesLoading],
