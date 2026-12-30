@@ -50,7 +50,7 @@ export const groups = [
       "Opciones de suscripción, tarifas y métodos de pago para tu tienda.",
     items: [
       {
-        href: "/settings/billings/plans",
+        href: "/settings/billing/plans",
         title: "Planes y precios",
         detail: "Opciones de suscripción y tarifas",
         icon: ListChecks,
@@ -80,13 +80,13 @@ export const groups = [
         icon: GroupIcon,
       },
       {
-        href: "/help/guide",
+        href: "/settings/help/guide",
         title: "Guía",
         detail: "Guia manual del uso de la tienda",
         icon: BookIcon,
       },
       {
-        href: "/help/rouai",
+        href: "/settings/help/rouai",
         title: "RouAI",
         detail: "Agente de asistencia de las funciones de RouAdmin",
         icon: MdSupportAgent,

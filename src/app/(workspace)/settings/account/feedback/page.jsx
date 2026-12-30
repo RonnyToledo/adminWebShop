@@ -11,7 +11,7 @@ export const metadata = {
 
 export default async function PlatformReviewPage() {
   const userData = await getServerUser();
-  if (!userData?.userId) redirect("/login?next=%2Faccount%2Ffeedback");
+  if (!userData?.userId) redirect("/login?next=%2Fsettings%2Faccount%2Ffeedback");
 
   const supabase = await createServerSupabase();
   const { data: review, error } = await supabase

@@ -131,8 +131,10 @@ export function CreatePostForm({ initialPost = null, availablePosts = [] }) {
         <PostBasicInfo
           initialData={formData}
           availablePosts={posts}
+          storeTimeZone={webshop?.store?.timezone_name}
+          serverNow={webshop?.server_now}
           onComplete={handleBasicInfoComplete}
-        />
+/>
       )}
       {step === 2 && (
         <PostContentEditor

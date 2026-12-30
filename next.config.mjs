@@ -24,11 +24,10 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      { source: "/planes", destination: "/billing/plans", permanent: true },
+      { source: "/planes", destination: "/settings/billing/plans", permanent: true },
       { source: "/settings/reviews", destination: "/reviews", permanent: true },
-      { source: "/settings/notifications", destination: "/notifications", permanent: true },
-      { source: "/settings/feedback", destination: "/account/feedback", permanent: true },
-      { source: "/mi-opinion", destination: "/account/feedback", permanent: true },
+      { source: "/settings/feedback", destination: "/settings/account/feedback", permanent: true },
+      { source: "/mi-opinion", destination: "/settings/account/feedback", permanent: true },
           {
                 "source": "/products",
                 "destination": "/catalog/products",
@@ -121,12 +120,12 @@ const nextConfig = {
           },
           {
                 "source": "/guia",
-                "destination": "/help/guide",
+                "destination": "/settings/help/guide",
                 "permanent": true
           },
           {
                 "source": "/rouai-guide",
-                "destination": "/help/rouai",
+                "destination": "/settings/help/rouai",
                 "permanent": true
           },
           {

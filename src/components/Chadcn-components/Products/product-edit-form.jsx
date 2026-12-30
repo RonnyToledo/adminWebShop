@@ -42,6 +42,8 @@ export function ProductEditForm({
   progress,
 }) {
   const { webshop } = useContext(ThemeContext);
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : null;
   // Fallback a webshop si no vienen por props (compatible con Specific.jsx)
   const currencies = currenciesProp ?? webshop?.store?.monedas ?? [];
   const categories = categoriesProp ?? webshop?.store?.categoria ?? [];
@@ -553,7 +555,7 @@ export function ProductEditForm({
           canSave &&
           (!product.productId ||
             !product.visible ||
-            (product.publish_at && new Date(product.publish_at) > new Date()))
+            (product.publish_at && now && new Date(product.publish_at) > now))
         }
         scheduledAt={product.publish_at}
       />

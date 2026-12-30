@@ -80,7 +80,6 @@ import {
 } from "../shared/workbench";
 import { ThemeContext } from "@/context/useContext";
 import { logoAdmin } from "@/utils/image";
-import { format } from "@formkit/tempo";
 import AppImage from "@/components/ui/AppImage";
 import apiClient from "@/lib/apiClient";
 import { toast } from "sonner";
@@ -153,13 +152,30 @@ function getStockText(product, webshop) {
   return "Agotado";
 }
 
-function getPublicationInfo(product) {
+function getStoreClock(webshop) {
+  const timeZone = webshop?.store?.timezone_name || "America/Havana";
+  const serverNowMs = Date.parse(webshop?.server_now ?? "");
+  const now = Number.isFinite(serverNowMs) ? new Date(serverNowMs) : null;
+  return { timeZone, now };
+}
+
+function formatStoreDate(value, timeZone) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "N/A";
+  return new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "short",
+    timeZone,
+  }).format(date);
+}
+
+function getPublicationInfo(product, now) {
   const scheduledAt = product.publish_at ? new Date(product.publish_at) : null;
   const isScheduled =
     product.visible &&
     scheduledAt &&
     !Number.isNaN(scheduledAt.getTime()) &&
-    scheduledAt > new Date();
+    now &&
+    scheduledAt > now;
   if (isScheduled) return { type: "scheduled", scheduledAt };
   if (!product.visible) return { type: "hidden", scheduledAt: null };
   return { type: "published", scheduledAt: null };
@@ -175,8 +191,8 @@ function ProductPriceLabel({ product, webshop }) {
   return <p className="text-sm text-primary">{text}</p>;
 }
 
-function PublicationBadge({ product }) {
-  const info = getPublicationInfo(product);
+function PublicationBadge({ product, timeZone, now }) {
+  const info = getPublicationInfo(product, now);
 
   if (info.type === "scheduled") {
     return (
@@ -185,7 +201,7 @@ function PublicationBadge({ product }) {
         className="text-xs border-amber-300 text-amber-700"
       >
         <CalendarClock className="w-3 h-3 mr-1" />
-        Programado {info.scheduledAt.toLocaleDateString("es-ES")}
+        Programado {formatStoreDate(info.scheduledAt, timeZone)}
       </Badge>
     );
   }
@@ -212,8 +228,8 @@ const STATE_DOT = {
   published: "bg-emerald-500",
 };
 
-function PublicationState({ product }) {
-  const info = getPublicationInfo(product);
+function PublicationState({ product, timeZone, now }) {
+  const info = getPublicationInfo(product, now);
   const label =
     info.type === "scheduled"
       ? `Programado ${info.scheduledAt.toLocaleDateString("es-ES")}`
@@ -746,6 +762,7 @@ function ProductPreviewDialog({
 
   if (!product) return null;
 
+  const { timeZone, now } = getStoreClock(webshop);
   const totalStock = getTotalStock(product);
   const multiVariant = isMultiVariant(product);
   const image = product.product_variants?.find((v) => v.image)?.image;
@@ -772,7 +789,7 @@ function ProductPreviewDialog({
             />
             <Badge className="absolute top-2 left-2 text-sm bg-white text-muted-foreground">
               {product.creado
-                ? format(new Date(product.creado), "short")
+                ? formatStoreDate(product.creado, timeZone)
                 : "N/A"}
               {multiVariant && ` · ${getVariantSummary(product)}`}
             </Badge>
@@ -790,7 +807,7 @@ function ProductPreviewDialog({
           </DialogHeader>
 
           <div className="flex flex-wrap items-center gap-2">
-            <PublicationBadge product={product} />
+            <PublicationBadge product={product} timeZone={timeZone} now={now} />
             <StockBadge product={product} webshop={webshop} />
           </div>
 
@@ -912,11 +929,12 @@ const ProductCard = React.memo(function ProductCard({
   onToggleStatus,
   onOpenPreview,
 }) {
+  const { timeZone, now } = getStoreClock(webshop);
   const totalStock = getTotalStock(product);
   const soldOut = !getVariantSummary(product) && totalStock === 0;
   const priceText = formatPrice(product, webshop) ?? "Sin precio";
   const dateText = product.creado
-    ? format(new Date(product.creado), "short")
+    ? formatStoreDate(product.creado, timeZone)
     : "N/A";
 
   // En modo selección, tocar la fila entera alterna la selección
@@ -931,7 +949,7 @@ const ProductCard = React.memo(function ProductCard({
     <div
       onClick={handleRowClick}
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 py-1.5 md:gap-3 md:py-2",
+        "flex w-full min-w-0 flex-1 items-center gap-2 py-1.5 md:gap-3 md:py-2",
         selectMode && "cursor-pointer",
       )}
     >
@@ -968,8 +986,8 @@ const ProductCard = React.memo(function ProductCard({
         }}
       />
 
-      <div className="min-w-0 flex-1 leading-tight">
-        <h3 className="truncate text-sm font-semibold text-foreground">
+      <div className="min-w-0 flex-[1_1_0%] overflow-hidden leading-tight">
+        <h3 className="line-clamp-2 break-words text-sm font-semibold text-foreground md:line-clamp-1 md:break-normal">
           {product.title || "Sin título"}
         </h3>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -985,7 +1003,7 @@ const ProductCard = React.memo(function ProductCard({
         {dateText}
       </span>
 
-      <PublicationState product={product} />
+      <PublicationState product={product} timeZone={timeZone} now={now} />
 
       <Switch
         className="hidden scale-90 data-[state=checked]:bg-primary data-[state=unchecked]:bg-red-800 md:inline-flex"
@@ -1057,7 +1075,7 @@ const SortableProductItem = React.memo(function SortableProductItem({
         onDelete={() => onSwipeDelete(product)}
         onToggleVisible={() => onToggleStatus(product.productId, "visible")}
         contentClassName={cn(
-          "group flex items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 md:pr-3",
+          "group flex w-full min-w-0 items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 md:pr-3",
           isSelected && "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
         )}
       >

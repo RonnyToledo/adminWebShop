@@ -146,6 +146,7 @@ const getCachedStoreShellData = cache(async (userId) => {
       data: {
         user,
         store: null,
+        server_now: new Date().toISOString(),
         ...accessResult(access),
       },
       error: null,
@@ -155,7 +156,7 @@ const getCachedStoreShellData = cache(async (userId) => {
   const { data: store, error: storeError } = await supabase
     .from("stores")
     .select(
-      "id_uuid, slug, name, editor_id, plan_id, plan_expires_at, stock_enabled, marketing, monedas(*)",
+      "id_uuid, slug, name, editor_id, plan_id, plan_expires_at, stock_enabled, marketing, timezone_name, monedas(*)",
     )
     .eq("id_uuid", selectedContext.store_id)
     .single();
@@ -166,6 +167,7 @@ const getCachedStoreShellData = cache(async (userId) => {
     data: {
       user,
       store: mapStore(store),
+      server_now: new Date().toISOString(),
       ...accessResult(access),
       // Solo el propietario titular (stores.editor_id) puede moderar opiniones.
       is_store_owner:

@@ -1,11 +1,5 @@
 "use client";
-import React, {
-  useEffect,
-  useState,
-  useContext,
-  useRef,
-  useMemo,
-} from "react";
+import React, { useEffect, useState, useContext, useRef, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -42,6 +36,7 @@ import {
   Search,
   Calendar,
   Percent,
+  GroupIcon,
   Trash2,
   Mail,
   Send,
@@ -187,7 +182,9 @@ export function Marketing({ ThemeContext, initialData }) {
       console.error("Error al crear código de descuento:", error);
       toast.error("No se pudo guardar el código", {
         description:
-          error?.response?.data?.message ?? error?.message ?? "Inténtalo de nuevo.",
+          error?.response?.data?.message ??
+          error?.message ??
+          "Inténtalo de nuevo.",
       });
     } finally {
       addDiscountLock.current = false;
@@ -244,9 +241,10 @@ export function Marketing({ ThemeContext, initialData }) {
     isExpired(expiryOf(c), 7),
   ).length;
   const canSendCampaign = ["owner", "admin"].includes(webshop?.store_role);
+  const canWrite = ["owner", "admin", "write"].includes(webshop?.store_role);
   const audienceCount =
     campaignAudience === "buyers"
-      ? buyerSubscriberCount ?? 0
+      ? (buyerSubscriberCount ?? 0)
       : subscriberCount;
   const pageActions = useMemo(
     () => [
@@ -256,6 +254,13 @@ export function Marketing({ ThemeContext, initialData }) {
         icon: Plus,
         disabled: !webshop?.store?.marketing,
         onSelect: () => setIsAddDialogOpen(true),
+      },
+      {
+        id: "premium-customers",
+        label: "Clientes premium",
+        icon: GroupIcon,
+        disabled: canWrite,
+        href: "/marketing/premium-customers",
       },
       {
         id: "create-email-campaign",
@@ -268,7 +273,7 @@ export function Marketing({ ThemeContext, initialData }) {
             ?.scrollIntoView({ behavior: "smooth", block: "start" }),
       },
     ],
-    [canSendCampaign, webshop?.store?.marketing],
+    [canSendCampaign, canWrite, webshop?.store?.marketing],
   );
   useHeaderActions(pageActions);
 
@@ -367,7 +372,9 @@ export function Marketing({ ThemeContext, initialData }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.message || "No se pudo enviar el correo de prueba.");
+        throw new Error(
+          data.message || "No se pudo enviar el correo de prueba.",
+        );
       }
 
       toast.success(data.message, {
@@ -555,184 +562,186 @@ export function Marketing({ ThemeContext, initialData }) {
         <PlanGuard feature="transactional_email">
           <Card id="email-campaign" className="scroll-mt-20">
             <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Mail size={17} />
-              Correo a clientes
-            </CardTitle>
-            <CardDescription>
-              {subscriberLoading
-                ? "Consultando destinatarios con consentimiento confirmado…"
-                : !webshop?.store?.marketing
-                  ? "Activa el sistema de marketing para enviar campañas."
-                  : subscriberError
-                    ? subscriberError
-                    : `${subscriberCount} suscriptores confirmados · ${
-                        buyerSubscriberCount ?? "—"
-                      } compradores con pedido`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSendCampaign} className="space-y-4">
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">
-                  Destinatarios
-                </legend>
-                <div className="grid gap-2 sm:grid-cols-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Mail size={17} />
+                Correo a clientes
+              </CardTitle>
+              <CardDescription>
+                {subscriberLoading
+                  ? "Consultando destinatarios con consentimiento confirmado…"
+                  : !webshop?.store?.marketing
+                    ? "Activa el sistema de marketing para enviar campañas."
+                    : subscriberError
+                      ? subscriberError
+                      : `${subscriberCount} suscriptores confirmados · ${
+                          buyerSubscriberCount ?? "—"
+                        } compradores con pedido`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSendCampaign} className="space-y-4">
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Destinatarios</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      aria-pressed={campaignAudience === "subscribers"}
+                      onClick={() => setCampaignAudience("subscribers")}
+                      disabled={subscriberLoading}
+                      className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+                        campaignAudience === "subscribers"
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "border-border hover:bg-accent"
+                      }`}
+                    >
+                      <span>Suscriptores confirmados</span>
+                      <span className="tabular-nums">{subscriberCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={campaignAudience === "buyers"}
+                      onClick={() => setCampaignAudience("buyers")}
+                      disabled={
+                        subscriberLoading ||
+                        buyerSubscriberCount === null ||
+                        !!buyerAudienceError
+                      }
+                      className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
+                        campaignAudience === "buyers"
+                          ? "border-primary bg-primary/5 text-primary"
+                          : "border-border hover:bg-accent"
+                      }`}
+                    >
+                      <span>Compradores con consentimiento</span>
+                      <span className="tabular-nums">
+                        {buyerSubscriberCount ?? "—"}
+                      </span>
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Los compradores deben tener un pedido no cancelado, una
+                    cuenta con email y la suscripción promocional confirmada. La
+                    dirección bloqueada por el propietario nunca se incluye.
+                  </p>
+                  {buyerAudienceError && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {buyerAudienceError}
+                    </p>
+                  )}
+                </fieldset>
+                <div className="space-y-2">
+                  <Label htmlFor="campaign-instructions">
+                    Instrucciones para RouAI
+                  </Label>
+                  <Textarea
+                    id="campaign-instructions"
+                    value={campaignInstructions}
+                    onChange={(event) =>
+                      setCampaignInstructions(event.target.value)
+                    }
+                    maxLength={1000}
+                    rows={2}
+                    placeholder="Objetivo, tono y datos verificados de la oferta"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    No se comparte con RouAI la lista de clientes. Sus
+                    sugerencias no se envían hasta que las revises y confirmes.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="campaign-subject">Asunto</Label>
+                  <Input
+                    id="campaign-subject"
+                    value={campaignSubject}
+                    onChange={(event) => setCampaignSubject(event.target.value)}
+                    maxLength={120}
+                    required
+                    placeholder="Una oferta para esta semana"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="campaign-message">Mensaje</Label>
+                  <Textarea
+                    id="campaign-message"
+                    value={campaignMessage}
+                    onChange={(event) => setCampaignMessage(event.target.value)}
+                    maxLength={10000}
+                    required
+                    rows={5}
+                    placeholder="Escribe una oferta o novedad para tus clientes…"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    aria-pressed={campaignAudience === "subscribers"}
-                    onClick={() => setCampaignAudience("subscribers")}
-                    disabled={subscriberLoading}
-                    className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-                      campaignAudience === "subscribers"
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "border-border hover:bg-accent"
-                    }`}
+                    onClick={handleImproveCampaign}
+                    disabled={
+                      improvingCampaign ||
+                      sendingCampaign ||
+                      sendingTest ||
+                      !canSendCampaign ||
+                      (!campaignInstructions.trim() &&
+                        !campaignSubject.trim() &&
+                        !campaignMessage.trim())
+                    }
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <span>Suscriptores confirmados</span>
-                    <span className="tabular-nums">{subscriberCount}</span>
+                    <Sparkles size={15} aria-hidden="true" />
+                    {improvingCampaign
+                      ? "RouAI está escribiendo…"
+                      : "Mejorar con RouAI"}
                   </button>
                   <button
                     type="button"
-                    aria-pressed={campaignAudience === "buyers"}
-                    onClick={() => setCampaignAudience("buyers")}
+                    onClick={handleSendTest}
                     disabled={
-                      subscriberLoading ||
-                      buyerSubscriberCount === null ||
-                      !!buyerAudienceError
+                      sendingTest ||
+                      sendingCampaign ||
+                      improvingCampaign ||
+                      !canSendCampaign ||
+                      !campaignSubject.trim() ||
+                      !campaignMessage.trim()
                     }
-                    className={`flex min-h-11 items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50 ${
-                      campaignAudience === "buyers"
-                        ? "border-primary bg-primary/5 text-primary"
-                        : "border-border hover:bg-accent"
-                    }`}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <span>Compradores con consentimiento</span>
-                    <span className="tabular-nums">
-                      {buyerSubscriberCount ?? "—"}
-                    </span>
+                    <Mail size={15} aria-hidden="true" />
+                    {sendingTest
+                      ? "Probando conexión…"
+                      : "Probar conexión con Resend"}
                   </button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Los compradores deben tener un pedido no cancelado, una
-                  cuenta con email y la suscripción promocional confirmada. La
-                  dirección bloqueada por el propietario nunca se incluye.
+                  La prueba usa el simulador fijo de Resend
+                  (delivered@resend.dev) en todos los entornos. No se envía a
+                  clientes ni a una bandeja personal.
                 </p>
-                {buyerAudienceError && (
+                <p className="text-xs text-muted-foreground">
+                  El correo promocional solo se envía a personas que confirmaron
+                  su suscripción. Cada mensaje incluye un enlace para cancelar.
+                </p>
+                {!canSendCampaign && (
                   <p role="alert" className="text-sm text-destructive">
-                    {buyerAudienceError}
+                    Solo owner y admin pueden enviar campañas.
                   </p>
                 )}
-              </fieldset>
-              <div className="space-y-2">
-                <Label htmlFor="campaign-instructions">
-                  Instrucciones para RouAI
-                </Label>
-                <Textarea
-                  id="campaign-instructions"
-                  value={campaignInstructions}
-                  onChange={(event) =>
-                    setCampaignInstructions(event.target.value)
-                  }
-                  maxLength={1000}
-                  rows={2}
-                  placeholder="Objetivo, tono y datos verificados de la oferta"
-                />
-                <p className="text-xs text-muted-foreground">
-                  No se comparte con RouAI la lista de clientes. Sus sugerencias
-                  no se envían hasta que las revises y confirmes.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="campaign-subject">Asunto</Label>
-                <Input
-                  id="campaign-subject"
-                  value={campaignSubject}
-                  onChange={(event) => setCampaignSubject(event.target.value)}
-                  maxLength={120}
-                  required
-                  placeholder="Una oferta para esta semana"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="campaign-message">Mensaje</Label>
-                <Textarea
-                  id="campaign-message"
-                  value={campaignMessage}
-                  onChange={(event) => setCampaignMessage(event.target.value)}
-                  maxLength={10000}
-                  required
-                  rows={5}
-                  placeholder="Escribe una oferta o novedad para tus clientes…"
-                />
-              </div>
-              <div className="flex flex-wrap gap-2">
                 <button
-                  type="button"
-                  onClick={handleImproveCampaign}
+                  type="submit"
                   disabled={
-                    improvingCampaign ||
                     sendingCampaign ||
-                    sendingTest ||
+                    subscriberLoading ||
+                    audienceCount === 0 ||
+                    !webshop?.store?.marketing ||
                     !canSendCampaign ||
-                    (!campaignInstructions.trim() &&
-                      !campaignSubject.trim() &&
-                      !campaignMessage.trim())
+                    (campaignAudience === "buyers" &&
+                      (buyerSubscriberCount === null || !!buyerAudienceError))
                   }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Sparkles size={15} aria-hidden="true" />
-                  {improvingCampaign ? "RouAI está escribiendo…" : "Mejorar con RouAI"}
+                  <Send size={15} />
+                  {sendingCampaign ? "Enviando…" : "Enviar correo promocional"}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSendTest}
-                  disabled={
-                    sendingTest ||
-                    sendingCampaign ||
-                    improvingCampaign ||
-                    !canSendCampaign ||
-                    !campaignSubject.trim() ||
-                    !campaignMessage.trim()
-                  }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Mail size={15} aria-hidden="true" />
-                  {sendingTest ? "Probando conexión…" : "Probar conexión con Resend"}
-                </button>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                La prueba usa el simulador fijo de Resend
-                (delivered@resend.dev) en todos los entornos. No se envía a
-                clientes ni a una bandeja personal.
-              </p>
-              <p className="text-xs text-muted-foreground">
-                El correo promocional solo se envía a personas que confirmaron
-                su suscripción. Cada mensaje incluye un enlace para cancelar.
-              </p>
-              {!canSendCampaign && (
-                <p role="alert" className="text-sm text-destructive">
-                  Solo owner y admin pueden enviar campañas.
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={
-                  sendingCampaign ||
-                  subscriberLoading ||
-                  audienceCount === 0 ||
-                  !webshop?.store?.marketing ||
-                  !canSendCampaign ||
-                  (campaignAudience === "buyers" &&
-                    (buyerSubscriberCount === null || !!buyerAudienceError))
-                }
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Send size={15} />
-                {sendingCampaign ? "Enviando…" : "Enviar correo promocional"}
-              </button>
-            </form>
-          </CardContent>
+              </form>
+            </CardContent>
           </Card>
         </PlanGuard>
 

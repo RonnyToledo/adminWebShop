@@ -15,10 +15,10 @@ export default async function RouAIGuidePage({ searchParams }) {
   const access = await getRouAIGuideAccess({ allowDisabledPlan: true });
   if (access.response) {
     if (access.response.status === 401) redirect("/login");
-    if (access.response.status === 403) redirect("/configuracion");
+    if (access.response.status === 403) redirect("/settings");
     throw new Error("No se pudo verificar el acceso a RouAI Guide.");
   }
-  if (access.guideMode === "disabled") redirect("/planes");
+  if (access.guideMode === "disabled") redirect("/settings/billing/plans");
 
   const params = await searchParams;
   const initialPath = getSafeReturnPath(params?.from ?? "/");

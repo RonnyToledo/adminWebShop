@@ -176,6 +176,10 @@ function isLoginRateLimited(request, email) {
 export async function GET() {
   try {
     const supabase = await createServerSupabase();
+
+    // Permite que SSR renueve el JWT cuando se aproxima a su expiración.
+    await supabase.auth.getClaims();
+
     const {
       data: { user },
       error,
@@ -223,8 +227,29 @@ export async function GET() {
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
-    console.error("[GET /api/login]", err.message);
-    return errorResponse("SERVER_ERROR", { detail: err.message });
+    if (isInvalidSessionError(err) || isMissingSessionError(err)) {
+      const authCookieNames = getAuthCookieNames(await cookies());
+      return clearAuthCookiesOnResponse(noAuthResponse(), authCookieNames);
+    }
+
+    if (isTransientAuthError(err)) {
+      console.warn(
+        "[GET /api/login] Error temporal validando sesión:",
+        err?.message ?? err,
+      );
+      return NextResponse.json(
+        {
+          error: true,
+          code: "AUTH_TEMPORARY_ERROR",
+          message: "No se pudo validar la sesión",
+          retryable: true,
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    console.error("[GET /api/login]", err?.message ?? err);
+    return errorResponse("SERVER_ERROR");
   }
 }
 

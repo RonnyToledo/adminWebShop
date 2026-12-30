@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildAuthCallbackUrl,
   classifySignInError,
+  isInvalidSessionError,
   isTransientAuthError,
   safeAuthRedirect,
 } from "./auth-utils.js";
@@ -56,4 +57,16 @@ test("isTransientAuthError recognizes gateway failures and network errors", () =
   assert.equal(isTransientAuthError({ status: 504 }), true);
   assert.equal(isTransientAuthError({ message: "Failed to fetch" }), true);
   assert.equal(isTransientAuthError({ status: 401 }), false);
+});
+
+test("refresh-token reuse and browser lock aborts remain transient", () => {
+  const reuseError = { status: 400, code: "refresh_token_already_used" };
+  assert.equal(isTransientAuthError(reuseError), true);
+  assert.equal(isInvalidSessionError(reuseError), false);
+  assert.equal(
+    isInvalidSessionError({ status: 401, code: "refresh_token_already_used" }),
+    false,
+  );
+  assert.equal(isTransientAuthError({ name: "AbortError" }), true);
+  assert.equal(isTransientAuthError({ name: "LockAcquireTimeoutError" }), true);
 });
