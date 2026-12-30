@@ -949,7 +949,7 @@ const ProductCard = React.memo(function ProductCard({
     <div
       onClick={handleRowClick}
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 py-1.5 md:gap-3 md:py-2",
+        "flex w-full min-w-0 flex-1 items-center gap-2 py-1.5 md:gap-3 md:py-2",
         selectMode && "cursor-pointer",
       )}
     >
@@ -986,8 +986,8 @@ const ProductCard = React.memo(function ProductCard({
         }}
       />
 
-      <div className="min-w-0 flex-1 leading-tight">
-        <h3 className="truncate text-sm font-semibold text-foreground">
+      <div className="min-w-0 flex-[1_1_0%] overflow-hidden leading-tight">
+        <h3 className="line-clamp-2 break-words text-sm font-semibold text-foreground md:line-clamp-1 md:break-normal">
           {product.title || "Sin título"}
         </h3>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -1075,7 +1075,7 @@ const SortableProductItem = React.memo(function SortableProductItem({
         onDelete={() => onSwipeDelete(product)}
         onToggleVisible={() => onToggleStatus(product.productId, "visible")}
         contentClassName={cn(
-          "group flex items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 md:pr-3",
+          "group flex w-full min-w-0 items-stretch gap-1 rounded-xl border border-border bg-background pr-2 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/30 md:pr-3",
           isSelected && "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
         )}
       >
